@@ -354,3 +354,123 @@ the borrowing log (C19).
 
 **Existing databases:** `ALTER TABLE items ADD COLUMN photo_path VARCHAR(255) NULL AFTER status_note;`
 or run `npm run db:reset`.
+
+## C28 — The client is SASO; the system manages many student organizations
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** For Round 2 the client changes from the Supreme Student Council to the **Student Affairs and
+Services Office (SASO)**, which oversees every student-led organization in CSPC. The SSC becomes
+**one organization among many** (organization #1 in the seed).
+
+**Data model (R1, to be built after the requirements are confirmed):**
+- New `organizations` table: name and acronym (both UNIQUE), category, status
+  (`pending`, `active`, `probation`, `inactive`), faculty adviser name and e-mail, description.
+- New `org_members` table: `org_id`, `user_id`, `position` ENUM
+  (`member`, `president`, `vp_internal`, `pro`, `treasurer`, `secretary`, `property_custodian`),
+  `status` (`pending`, `active`, `rejected`), `UNIQUE(org_id, user_id)`.
+  One student can be the Treasurer of one organization and a plain member of another.
+- `users.role` keeps only **system-wide** roles: `student` (default), `saso_staff`, `saso_admin`.
+  Officer positions move out of `users.role` into `org_members.position`.
+- Content tables (announcements, events, officers, committees, financial reports, resolutions, documents,
+  about) get an `org_id` foreign key.
+- Officer routes move under `/orgs/:orgId/manage/...` and are protected by a new
+  `requireOrgRole(...positions)` middleware that reads the position **for the organization in the URL**.
+  Every query on those pages adds `AND org_id = ?`, so another organization's record returns **404**.
+
+**Why:** organizations have their own officers, so a single global role cannot say "Treasurer *of which*
+organization". A membership table is the standard many-to-many design (W6: FOREIGN KEY, UNIQUE).
+
+**Alternative we did not choose:** keep `users.role` and add `users.org_id`. Simpler, but a student could
+belong to only one organization.
+
+## C29 — Campus services stay SSC-only
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** Concerns, transactions (appointments, item borrowing), items and office duty (C25, C26, C27)
+stay features of the **SSC organization only**. Announcements, events, the officer directory, committees,
+About, financial reports, resolutions and documents become **per organization**.
+
+**Why:** these services are run by the SSC office for the whole student body; other organizations do not
+run an office. Making them per-organization would multiply the testing without a stated need.
+
+## C30 — SASO oversight scope for Round 2 (to be confirmed in the SASO interview)
+
+**Date:** 2026-11-19 · **Status:** proposed; every item must be confirmed with SASO staff (see
+`docs/saso-interview.md`) before it is built. Anything SASO does not confirm moves to the Won't list.
+
+1. **Organization registry and accreditation.** SASO registers organizations and reviews a yearly
+   accreditation or renewal per school year. Default: the requirements are a **checklist** that SASO
+   ticks as received (paper copies at the office), so C2 still holds: no document uploads.
+2. **Activity proposal approval.** An organization's event goes to SASO after the organization's own
+   approval and before it is published.
+3. **Financial report review.** An organization's liquidation report goes to SASO after the
+   organization's President and before it is published.
+4. **Officer roster and adviser.** SASO sees each organization's active officers and its faculty adviser.
+   Default: the adviser is a name and e-mail only; advisers do not log in (Won't for Round 2).
+
+## C31 — The technical boundary now covers Weeks 2–16
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** Round 2 is graded on the whole course, so the Week 11–16 topics are now allowed: CSRF tokens,
+security headers and a Content-Security-Policy, login rate limiting, server-side validation helpers,
+e-mail notification, automated tests (Vitest + SuperTest), and deployment. CLAUDE.md §1 is updated.
+
+**Still true:** every new npm package is asked for **before** it is installed, and the reason is written here.
+**Note for R4:** the handout shows `csurf`, which its authors have **deprecated** and no longer maintain.
+When R4 starts we choose between a maintained package and a short hand-written token middleware.
+
+## C32 — Three system-level roles: SASO moderator, SASO admin, external superadmin (changes C28)
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** `users.role` becomes `student` (default), `saso_moderator`, `saso_admin`, `superadmin`.
+
+| Role | Who | Can | Cannot |
+|---|---|---|---|
+| `saso_moderator` | SASO staff | View every organization; review accreditations, activity proposals and financial reports; tick checklist items; **return with remarks** | Give the final approval; manage accounts |
+| `saso_admin` | SASO head | Everything a moderator can, plus **approve / reject**, create organizations, set organization status, assign an organization's President | Create or deactivate SASO accounts |
+| `superadmin` | Outside SASO (e.g. the CSPC IT office) | Create, deactivate and change SASO accounts; lock and unlock any account; read the whole audit log | Review, approve, return or edit any organization record (403) |
+
+**Rules:**
+- The seed script creates the first **superadmin** (password from `.env`, never in the repository). There is
+  no form that creates a superadmin, and the last active superadmin cannot be deactivated or locked.
+- The superadmin creates the SASO admin and moderator accounts. Students still self-register (C10).
+- Pages are protected at the mount: `/saso/...` → `requireRole('saso_moderator', 'saso_admin')`, approve and
+  reject routes → `requireRole('saso_admin')`, `/admin/...` → `requireRole('superadmin')`.
+
+**Why (separation of duties):** the person who manages accounts should not also be able to approve the work,
+otherwise one account could give itself a role and then approve its own organization's submission. Keeping the
+superadmin outside SASO, with no approval rights, means at least two different people are needed for both.
+This also matches Week 12 (A01 Broken access control) and Week 4 (the IT office is a stakeholder).
+
+## C33 — Additional Round 2 features
+
+**Date:** 2026-11-20 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** the team adds features #1–#20, #22 and #23 from the suggestion list. They are written as
+`docs/requirements.md` §4.5 (FR-CAL, FR-ACT, FR-ATT, FR-EVL, FR-MEM, FR-NOT, FR-CMP, FR-TRM, FR-PRV, FR-ACC,
+FR-RPT, FR-SRC, FR-DIR, FR-NTE, FR-AUD, FR-SES, FR-FRM, FR-DUE, FR-ARC, FR-PDF, FR-PWA). Rows marked
+**Interview** are built only after SASO confirms them. #21 (QR images in the app) and #24 (online elections)
+are in the Won't list.
+
+**Build order:** core first (R1 schema, R2 access control, R3 SASO functions), then the **Must** features, then
+Should, then Could. A Could feature that is not finished and tested by Week 17 moves to Known issues
+instead of being demonstrated half-done.
+
+**What R1 must already allow, so later features need no schema rewrite:**
+- `org_members.school_year` (FR-TRM-01), so a position belongs to a year
+- a `venues` table and `events.venue_id` (FR-ACT-01/02)
+- `users.privacy_consent_at` (FR-PRV-01)
+- later tables (`notifications`, `event_attendance`, `event_evaluations`, `memos` + `memo_acknowledgements`,
+  `org_notes`, `password_resets`, `membership_dues`, `saso_forms`) are added by their own milestones
+
+**Need approval before they start (C31 "ask before every install"):**
+- **#22 PDF:** a PDF library is a new package. Fallback with no package: a print page and the browser's
+  "Save as PDF".
+- **#23 PWA:** a web app manifest and a service worker, which is client-side JavaScript. CLAUDE.md allows
+  no JavaScript "for effects"; a service worker is for offline use, not effects, but the team must approve
+  it explicitly when R-milestone F3 starts.
+- **#11 password reset** depends on the e-mail integration (R5).
