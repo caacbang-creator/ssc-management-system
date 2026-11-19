@@ -33,7 +33,7 @@ const ORG_TASKS = {
   ],
   president: [
     ['Membership requests', 'members_pending', '/manage/members'],
-    ['Financial reports to publish', 'financial_pending', '/manage/financial-reports?status=pending'],
+    ['Financial reports to send to SASO', 'financial_pending', '/manage/financial-reports?status=pending'],
     ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
     ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
@@ -94,6 +94,9 @@ function daysUntil(dateText) {
 
 router.get('/dashboard', async (req, res, next) => {
   try {
+    // Office accounts have their own home page: SASO staff the SASO office, the superadmin the accounts
+    if (['saso_moderator', 'saso_admin'].includes(req.user.role)) return res.redirect(303, '/saso');
+    if (req.user.role === 'superadmin') return res.redirect(303, '/admin/accounts');
     const summary = await dashboardModel.getStudentSummary(req.user.id);
     const announcements = (await announcementModel.listPublished()).slice(0, 3);
     const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published');

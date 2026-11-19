@@ -61,9 +61,87 @@ async function findPasswordHash(id) {
   return rows[0] ? rows[0].password_hash : null;
 }
 
+// ---------- Superadmin: account management (C32, FR-SU-01..05) ----------
+// Office accounts (SASO staff and system administrators), locked ones too
+async function listStaff() {
+  const [rows] = await pool.query(
+    `SELECT id, first_name, last_name, email, role, is_active, created_at
+     FROM users WHERE role <> 'student'
+     ORDER BY FIELD(role, 'superadmin', 'saso_admin', 'saso_moderator'), last_name, first_name`
+  );
+  return rows;
+}
+
+// Find any account by name, e-mail or student number (to lock or unlock it). The search text is a
+// placeholder value, never part of the SQL.
+async function search(text) {
+  const like = `%${text}%`;
+  const [rows] = await pool.query(
+    `SELECT id, student_no, first_name, last_name, email, role, is_active
+     FROM users
+     WHERE CONCAT(first_name, ' ', last_name) LIKE ? OR email LIKE ? OR student_no LIKE ?
+     ORDER BY last_name, first_name LIMIT 50`,
+    [like, like, like]
+  );
+  return rows;
+}
+
+// Any account, locked ones too (findById above skips locked accounts)
+async function findAnyById(id) {
+  const [rows] = await pool.query(
+    'SELECT id, student_no, first_name, last_name, email, role, is_active FROM users WHERE id = ?',
+    [id]
+  );
+  return rows[0] || null;
+}
+
+// An office account has no student number; the superadmin sets the first password
+async function createStaff(user) {
+  const [result] = await pool.query(
+    `INSERT INTO users (first_name, last_name, email, password_hash, role, privacy_consent_at)
+     VALUES (?, ?, ?, ?, ?, NOW())`,
+    [user.firstName, user.lastName, user.email, user.passwordHash, user.role]
+  );
+  return result.insertId;
+}
+
+async function emailExists(email) {
+  const [rows] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
+  return rows.length > 0;
+}
+
+// The last active superadmin can never be locked or lose the role: the system would have no administrator.
+// Both updates below check this INSIDE the SQL, so two administrators acting at once cannot both succeed.
+const NOT_LAST_SUPERADMIN = `(role <> 'superadmin' OR
+  (SELECT n FROM (SELECT COUNT(*) AS n FROM users WHERE role = 'superadmin' AND is_active = 1) AS c) > 1)`;
+
+// Only office roles can be changed here; a student account stays a student (positions are per organization)
+async function setStaffRole(id, role) {
+  const [result] = await pool.query(
+    `UPDATE users SET role = ? WHERE id = ? AND role <> 'student' AND (? = 'superadmin' OR ${NOT_LAST_SUPERADMIN})`,
+    [role, id, role]
+  );
+  return result.affectedRows;
+}
+
+async function setActive(id, active) {
+  const [result] = await pool.query(
+    `UPDATE users SET is_active = ? WHERE id = ? AND (? = 1 OR ${NOT_LAST_SUPERADMIN})`,
+    [active ? 1 : 0, id, active ? 1 : 0]
+  );
+  return result.affectedRows;
+}
+
 module.exports = {
   SYSTEM_ROLES,
   SASO_ROLES,
+  listStaff,
+  search,
+  findAnyById,
+  createStaff,
+  emailExists,
+  setStaffRole,
+  setActive,
   findById,
   findByStudentNo,
   findPasswordHash,

@@ -16,7 +16,7 @@ const { requireOrgRole } = require('../middleware/auth');
 const router = express.Router();
 
 const BASE = '/manage/financial-reports';
-const STATUSES = ['draft', 'pending', 'published'];
+const STATUSES = ['draft', 'pending', 'saso_review', 'published'];
 const writersOnly = requireOrgRole('treasurer', 'president');
 const publisherOnly = requireOrgRole('president');
 // Money: up to 10 digits and 2 decimals, e.g. 15000 or 12350.50 (commas are allowed and removed)
@@ -496,9 +496,9 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.publish(req.org.id, id, req.user.id);
-    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be published.');
-    req.session.flash = { type: 'success', message: 'Report published on the SSC Documents page.' };
+    const changed = await financialReportModel.sendToSaso(req.org.id, id, req.user.id);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be sent to SASO.');
+    req.session.flash = { type: 'success', message: 'Report sent to SASO. It is published when SASO acknowledges it.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
     next(err);

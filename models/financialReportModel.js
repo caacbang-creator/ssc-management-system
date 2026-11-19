@@ -149,11 +149,11 @@ async function submit(orgId, id) {
   return result.affectedRows;
 }
 
-// pending -> published (President)
-async function publish(orgId, id, reviewerId) {
+// pending -> saso_review (President): sent to SASO, which acknowledges it = published (C30c)
+async function sendToSaso(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE financial_reports
-     SET status = 'published', reviewed_by = ?, review_remarks = NULL, published_at = NOW()
+     SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
      WHERE id = ? AND org_id = ? AND status = 'pending'`,
     [reviewerId, id, orgId]
   );
@@ -182,5 +182,5 @@ async function unpublish(orgId, id, reviewerId) {
 
 module.exports = {
   listPublished, findPublishedById, yearTotals, listForManage, findById, saveSheet,
-  deleteDraft, submit, publish, returnToDraft, unpublish
+  deleteDraft, submit, sendToSaso, returnToDraft, unpublish
 };

@@ -1,0 +1,117 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  // Buttons are a convenience only: every action is checked again on the server
+  const isAdmin = currentUser.role === 'saso_admin';
+  const allReceived = items.every((i) => i.is_received);
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/accreditations"><span aria-hidden="true">&larr;</span> Accreditation</a>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Accreditation &middot; <%= a.school_year %></p>
+      <h1><%= a.org_name %> (<%= a.org_acronym %>)</h1>
+      <p class="page-lead">
+        Sent <%= a.submitted_at ? formatDate(a.submitted_at) : '—' %><% if (a.submitter_name) { %> by <%= a.submitter_name %><% } %>
+        &middot; <a href="/saso/organizations/<%= a.org_id %>">Registry page</a>
+      </p>
+    </div>
+    <%- include('../../partials/status-pill', { status: a.status }) %>
+  </div>
+
+  <div class="split">
+    <div>
+      <% if (a.org_remarks) { %>
+        <div class="card"><h2>Note from the organization</h2><p class="keep-lines"><%= a.org_remarks %></p></div>
+      <% } %>
+      <% if (a.saso_remarks) { %>
+        <div class="alert alert-info"><p><strong>SASO remarks:</strong></p><p class="keep-lines"><%= a.saso_remarks %></p></div>
+      <% } %>
+
+      <section class="card section-gap" aria-labelledby="checklist-title">
+        <h2 id="checklist-title">Documents received (<%= items.filter((i) => i.is_received).length %> of <%= items.length %>)</h2>
+        <% if (a.status === 'under_review' && !isAdmin) { %>
+          <form method="post" action="/saso/accreditations/<%= a.id %>/items">
+            <fieldset class="checklist">
+              <legend class="visually-hidden">Tick the documents that arrived at the office</legend>
+              <% items.forEach((i) => { %>
+                <div class="form-check">
+                  <input type="checkbox" id="item-<%= i.key %>" name="received" value="<%= i.key %>"<% if (i.is_received) { %> checked<% } %>>
+                  <label for="item-<%= i.key %>"><%= i.label %></label>
+                </div>
+              <% }) %>
+            </fieldset>
+            <button type="submit" class="btn btn-secondary">Save checklist</button>
+          </form>
+        <% } else { %>
+          <ul class="plain-list">
+            <% items.forEach((i) => { %>
+              <li>
+                <strong><%= i.is_received ? 'Received' : 'Missing' %>:</strong> <%= i.label %>
+                <% if (i.is_received && i.receiver_name) { %><span class="meta"> &middot; <%= i.receiver_name %>, <%= formatDate(i.received_at) %></span><% } %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+      <p class="meta">
+        <% if (a.reviewer_name) { %>Reviewed by <%= a.reviewer_name %><% } %>
+        <% if (a.decider_name) { %> &middot; decided by <%= a.decider_name %> on <%= formatDate(a.decided_at) %><% } %>
+      </p>
+    </div>
+
+    <aside class="split-aside" aria-label="SASO decision">
+      <div class="card">
+        <h2>Next step</h2>
+        <% if (a.status === 'submitted') { %>
+          <% if (!isAdmin) { %>
+            <form method="post" action="/saso/accreditations/<%= a.id %>/start">
+              <button type="submit" class="btn btn-primary">Take for review <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            </form>
+          <% } else { %>
+            <p class="muted">Waiting for a SASO moderator to take it for review.</p>
+          <% } %>
+        <% } else if (a.status === 'under_review') { %>
+          <% if (isAdmin) { %>
+            <% if (allReceived) { %>
+              <form method="post" action="/saso/accreditations/<%= a.id %>/approve">
+                <button type="submit" class="btn btn-primary">Approve accreditation <span class="arrow" aria-hidden="true">&rarr;</span></button>
+              </form>
+            <% } else { %>
+              <p class="muted">You can approve once every document is received.</p>
+            <% } %>
+          <% } else { %>
+            <p class="muted">Tick the documents as they arrive. When all are in, the SASO head can approve.</p>
+          <% } %>
+
+          <h3 class="section-gap">Needs changes?</h3>
+          <%- include('../../partials/form-errors') %>
+          <form method="post" action="/saso/accreditations/<%= a.id %>/return" novalidate>
+            <div class="form-field">
+              <label for="remarks">Remarks to the organization</label>
+              <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>
+              <p class="hint" id="remarks-hint">Required, up to 500 characters. Used to return<%= isAdmin ? ' or reject' : '' %>.</p>
+            </div>
+            <div class="action-row">
+              <button type="submit" class="btn btn-secondary">Return with remarks</button>
+              <% if (isAdmin) { %>
+                <button type="submit" class="btn btn-danger" formaction="/saso/accreditations/<%= a.id %>/reject">Reject</button>
+              <% } %>
+            </div>
+          </form>
+        <% } else { %>
+          <p class="muted">
+            <% if (a.status === 'returned') { %>Returned to the organization. It comes back when they send it again.<% } %>
+            <% if (a.status === 'approved') { %>Accredited for <%= a.school_year %>.<% } %>
+            <% if (a.status === 'rejected') { %>Rejected. Set the organization's status on its registry page.<% } %>
+          </p>
+        <% } %>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

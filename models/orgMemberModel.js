@@ -98,6 +98,33 @@ async function remove(orgId, memberId) {
   return result.affectedRows;
 }
 
+// SASO admin assigns or replaces an organization's President for a school year (FR-OR-06).
+// In one transaction: the current President becomes a member, then the chosen student becomes
+// the active President (a new row, or their existing row of that year is updated).
+async function assignPresident(orgId, userId, schoolYear, deciderId) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query(
+      `UPDATE org_members SET position = 'member'
+       WHERE org_id = ? AND school_year = ? AND position = 'president' AND user_id <> ?`,
+      [orgId, schoolYear, userId]
+    );
+    await conn.query(
+      `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+       VALUES (?, ?, ?, 'president', 'active', ?, NOW())
+       ON DUPLICATE KEY UPDATE position = 'president', status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
+      [orgId, userId, schoolYear, deciderId]
+    );
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 // ---------- SSC officers (office duty C25, appointments C26) ----------
 // A user's current SSC officer position, as a column of a query that has the users row as "u".
 // SSC_ORG_ID is a number written in our own code, never user input, so it is safe in the SQL text.
@@ -138,6 +165,7 @@ module.exports = {
   decide,
   setPosition,
   remove,
+  assignPresident,
   listSscOfficers,
   findSscOfficer
 };

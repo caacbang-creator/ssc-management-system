@@ -1,0 +1,51 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# Used by the SASO head (SASO decisions only) and the superadmin (everything). Read-only. %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Audit</p>
+      <h1><%= title %></h1>
+      <p class="page-lead">Who did what, and when. Newest first. Passwords and session ids are never recorded.</p>
+    </div>
+  </div>
+
+  <% if (rows.length === 0) { %>
+    <div class="card empty-state"><p>Nothing recorded yet.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Who</th>
+            <th scope="col">Action</th>
+            <th scope="col">Record</th>
+            <th scope="col">Organization</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+            <tr>
+              <td><%= formatDate(r.created_at) %> <%= formatTime(r.created_at.slice(11, 16)) %></td>
+              <td><%= r.actor_name || 'Not logged in' %><% if (r.actor_role) { %><span class="meta"> &middot; <%= roleLabels[r.actor_role] %></span><% } %></td>
+              <td><code><%= r.action %></code></td>
+              <td><%= r.target_type ? r.target_type + ' #' + r.target_id : '—' %></td>
+              <td><%= r.org_acronym || '—' %></td>
+              <td><%= r.details || '' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <nav class="action-row section-gap" aria-label="Pages">
+    <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page - 1 %>">Newer</a><% } %>
+    <% if (hasNext) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page + 1 %>">Older</a><% } %>
+  </nav>
+</main>
+
+<%- include('../partials/foot') %>

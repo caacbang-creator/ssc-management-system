@@ -1,14 +1,17 @@
 <%
   // Draft -> pending -> published actions, shared by financial reports, resolutions and documents.
-  // Usage: include('partials/review-actions', { base, id, status, canWrite, canPublish, publicUrl, label })
+  // Usage: include('partials/review-actions', { base, id, status, canWrite, canPublish, publicUrl, label, sasoStep })
+  // sasoStep: true for financial reports, which the President sends to SASO instead of publishing (C30c)
+  const withSaso = locals.sasoStep === true;
+  const flow = withSaso ? ['draft', 'pending', 'saso_review', 'published'] : ['draft', 'pending', 'published'];
   // Shown as the "Next step" box beside the record. Buttons are a convenience only -
   // every action is checked again on the server.
 %>
 <div class="card">
   <h2>Next step</h2>
   <%- include('steps', {
-    steps: ['Draft', 'With the President', 'Published'],
-    current: ['draft', 'pending', 'published'].indexOf(status),
+    steps: withSaso ? ['Draft', 'With the President', 'With SASO', 'Published'] : ['Draft', 'With the President', 'Published'],
+    current: flow.indexOf(status),
     stopped: false
   }) %>
 
@@ -29,7 +32,7 @@
 
   <% if (status === 'pending' && canPublish) { %>
     <form method="post" action="<%= base %>/<%= id %>/publish">
-      <button type="submit" class="btn btn-primary">Publish <span class="arrow" aria-hidden="true">&rarr;</span></button>
+      <button type="submit" class="btn btn-primary"><%= withSaso ? 'Send to SASO' : 'Publish' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
     </form>
 
     <h3 class="section-gap">Needs changes?</h3>
@@ -43,7 +46,11 @@
       <button type="submit" class="btn btn-secondary">Send back with notes</button>
     </form>
   <% } else if (status === 'pending') { %>
-    <p class="muted">Waiting for the President to publish or return this <%= label %>.</p>
+    <p class="muted">Waiting for the President to <%= withSaso ? 'send' : 'publish' %> or return this <%= label %>.</p>
+  <% } %>
+
+  <% if (status === 'saso_review') { %>
+    <p class="muted">With SASO. It is published when SASO acknowledges it; if SASO asks for changes, it comes back as a draft with their remarks.</p>
   <% } %>
 
   <% if (status === 'published') { %>

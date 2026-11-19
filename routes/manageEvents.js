@@ -14,7 +14,7 @@ const {
 
 const router = express.Router();
 
-const STATUSES = ['draft', 'pending', 'published', 'completed', 'cancelled'];
+const STATUSES = ['draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled'];
 const writersOnly = requireOrgRole('pro', 'president');
 const reviewersOnly = requireOrgRole('vp_internal', 'president');
 const presidentOnly = requireOrgRole('president');
@@ -254,21 +254,16 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   }
 });
 
-// ---------- Approve: pending -> published ----------
+// ---------- Approve: pending -> saso_review (SASO publishes it, C30b) ----------
 router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const existing = await eventModel.findById(req.org.id, id);
     const changed = await eventModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
-    // A past event is published for the record only (C20): registration stays closed
-    const isPast = existing.event_date < today();
     req.session.flash = {
       type: 'success',
-      message: isPast
-        ? 'Event approved and published. It already happened, so registration is closed. The PRO can now mark it completed.'
-        : 'Event approved and published. Students can now register.'
+      message: 'Approved and sent to SASO. It is published when the SASO head approves the activity.'
     };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {

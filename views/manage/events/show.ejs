@@ -6,9 +6,9 @@
   const e = event;
   const canWrite = ['pro', 'president'].includes(orgPosition);
   const canReview = ['vp_internal', 'president'].includes(orgPosition);
-  const flow = ['draft', 'pending', 'published', 'completed'];
+  const flow = ['draft', 'pending', 'saso_review', 'published', 'completed'];
   const stopped = e.status === 'cancelled';
-  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'Published', 'Completed'];
+  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'With SASO', 'Published', 'Completed'];
   const current = stopped ? 2 : flow.indexOf(e.status);
 %>
 
@@ -81,7 +81,7 @@
 
         <% if (e.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/events/<%= e.id %>/approve">
-            <button type="submit" class="btn btn-primary">Approve and publish <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            <button type="submit" class="btn btn-primary">Approve and send to SASO <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
 
           <h3 class="section-gap">Needs changes?</h3>
@@ -96,6 +96,10 @@
           </form>
         <% } else if (e.status === 'pending') { %>
           <p class="muted">Waiting for the VP for Internal Affairs or the President.</p>
+        <% } %>
+
+        <% if (e.status === 'saso_review') { %>
+          <p class="muted">Approved by <%= activeOrg.acronym %>. Waiting for SASO's activity approval. If SASO asks for changes, it comes back as a draft with their remarks.</p>
         <% } %>
 
         <% if (e.status === 'published') { %>
@@ -150,7 +154,7 @@
             <p class="muted">Not available for a cancelled event.</p>
           <% } else { %>
             <p class="muted">
-              Locked while the event is <%= e.status === 'pending' ? 'waiting for approval' : 'live' %>.
+              Locked while the event is <%= ['pending', 'saso_review'].includes(e.status) ? 'waiting for approval' : 'live' %>.
               They open again once it is marked completed<%= e.status === 'published' && e.event_date > today ? ' (on or after ' + formatDate(e.event_date) + ')' : '' %>.
             </p>
           <% } %>

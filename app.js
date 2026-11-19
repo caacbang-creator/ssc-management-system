@@ -4,10 +4,16 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
-const { loadUser, requireLogin, requireOrgRole, requireSscRole } = require('./middleware/auth');
+const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
 const manageMemberRoutes = require('./routes/manageMembers');
+const manageAccreditationRoutes = require('./routes/manageAccreditation');
+const sasoRoutes = require('./routes/saso');
+const sasoOrganizationRoutes = require('./routes/sasoOrganizations');
+const sasoAccreditationRoutes = require('./routes/sasoAccreditations');
+const sasoReviewRoutes = require('./routes/sasoReviews');
+const adminRoutes = require('./routes/adminAccounts');
 const aboutRoutes = require('./routes/about');
 const officerRoutes = require('./routes/officers');
 const manageAboutRoutes = require('./routes/manageAbout');
@@ -165,9 +171,10 @@ app.use(loadUser);
 // Officers get a left sidebar with their tools on My dashboard and the officer pages
 // (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check positions.
 app.use((req, res, next) => {
-  const officerPage = req.path === '/dashboard' || req.path.startsWith('/manage/') || req.path.startsWith('/office/');
+  const toolPage = req.path === '/dashboard' || /^\/(manage|office|saso|admin)(\/|$)/.test(req.path);
   const isOfficer = Boolean(req.org) || orgMemberModel.OFFICER_POSITIONS.includes(req.sscPosition);
-  res.locals.showSidebar = Boolean(req.user && isOfficer && officerPage);
+  const isOffice = Boolean(req.user && req.user.role !== 'student');   // SASO staff and administrators
+  res.locals.showSidebar = Boolean(req.user && (isOfficer || isOffice) && toolPage);
   // Shown or hidden with the header's Menu button (POST /preferences/sidebar); hidden by default
   res.locals.sidebarOpen = Boolean(req.session.sidebarOpen);
   next();
@@ -210,6 +217,7 @@ app.use('/', dashboardRoutes);
 // protected, and it is the position in the ACTIVE organization (req.org, see middleware/auth.js).
 // Every query inside uses req.org.id, so another organization's record is not found (404).
 app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
+app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
@@ -224,6 +232,16 @@ app.use('/manage/concerns', requireSscRole('pro', 'vp_internal', 'president'), m
 app.use('/manage/transactions', requireSscRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
 app.use('/manage/items', requireSscRole('property_custodian', 'president'), manageItemRoutes);
 app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
+
+// SASO office (C30, C32): staff and head. Admin-only actions add requireRole('saso_admin') inside.
+const sasoStaff = requireRole('saso_moderator', 'saso_admin');
+app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
+app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
+app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
+app.use('/saso', sasoStaff, sasoRoutes);
+
+// System administrator (C32): accounts and the audit log only, never organization records
+app.use('/admin', requireRole('superadmin'), adminRoutes);
 
 // TEMPORARY: lets us test the 500 page. Remove before Round 1 submission.
 app.get('/error-test', (req, res) => {

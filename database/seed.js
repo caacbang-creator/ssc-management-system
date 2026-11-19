@@ -582,6 +582,63 @@ async function main() {
       }
     }
 
+    // ---------- SASO review demo (C30): fake YEC and LAKBAY records waiting for SASO ----------
+    const YEC = orgIds.YEC;
+    await conn.query(
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
+         status, created_by, reviewed_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?)`,
+      [YEC, 'Teaching Demo Workshop', 'Future teachers practise a 15-minute demonstration lesson and get feedback.',
+        'Audio-Visual Room', dayFromToday(18), '13:00', '16:00', 40, ids.mika, ids.mika]
+    );
+    // Already checked by the SASO moderator: the SASO head can approve it
+    await conn.query(
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity,
+         status, created_by, reviewed_by, saso_endorsed_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?, ?)`,
+      [YEC, 'Storytelling for Young Learners', 'A reading session with pupils of a nearby elementary school.',
+        'Library Function Hall', dayFromToday(25), '09:00', 30, ids.mika, ids.mika, ids.sasoModerator]
+    );
+    const [yecReport] = await conn.query(
+      `INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, notes,
+         status, created_by, reviewed_by)
+       VALUES (?, ?, '2026-2027', ?, ?, ?, 'saso_review', ?, ?)`,
+      [YEC, 'Book Drive Liquidation', '2026-08-01', '2026-08-15', 'Fake sample report for the SASO review demo.',
+        ids.rafael, ids.mika]
+    );
+    for (const [item, receiptNo, particulars, amount] of [
+      ['Boxes and tape', '00412', 'Sample Hardware', 180.00],
+      ['Posters', '10087', 'Sample Print Shop', 350.00]
+    ]) {
+      await conn.query(
+        `INSERT INTO financial_report_expenses (report_id, item, receipt_no, receipt_date, particulars, amount)
+         VALUES (?, ?, ?, '2026-08-10', ?, ?)`,
+        [yecReport.insertId, item, receiptNo, particulars, amount]
+      );
+    }
+
+    // Accreditation SY 2026-2027: YEC approved (all documents in), LAKBAY sent and waiting
+    // The same keys as accreditationModel.ITEMS
+    const ITEM_KEYS = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan', 'financial_statement'];
+    const [yecAccr] = await conn.query(
+      `INSERT INTO accreditations (org_id, school_year, status, submitted_by, submitted_at, reviewed_by, decided_by, decided_at)
+       VALUES (?, ?, 'approved', ?, ?, ?, ?, ?)`,
+      [YEC, schoolYear, ids.mika, dayFromToday(-40), ids.sasoModerator, ids.sasoAdmin, dayFromToday(-35)]
+    );
+    const [lakbayAccr] = await conn.query(
+      `INSERT INTO accreditations (org_id, school_year, status, org_remarks, submitted_by, submitted_at)
+       VALUES (?, ?, 'submitted', ?, ?, ?)`,
+      [orgIds.LAKBAY, schoolYear, 'We will bring the documents on Friday.', ids.joshua, dayFromToday(-2)]
+    );
+    for (const key of ITEM_KEYS) {
+      await conn.query(
+        `INSERT INTO accreditation_items (accreditation_id, item_key, is_received, received_by, received_at)
+         VALUES (?, ?, 1, ?, ?)`,
+        [yecAccr.insertId, key, ids.sasoModerator, dayFromToday(-37)]
+      );
+      await conn.query('INSERT INTO accreditation_items (accreditation_id, item_key) VALUES (?, ?)', [lakbayAccr.insertId, key]);
+    }
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

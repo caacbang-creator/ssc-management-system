@@ -53,7 +53,8 @@
         base: '/manage/financial-reports', id: r.id, status: r.status, label: 'report',
         canWrite,
         canPublish: orgPosition === 'president',
-        publicUrl: '/documents/financial-reports/' + r.id
+        publicUrl: '/documents/financial-reports/' + r.id,
+        sasoStep: true
       }) %>
       <% if (canWrite && r.status !== 'draft') { %>
         <p class="hint">Receipts and sales can only be changed on a draft. The President can unpublish or return it.</p>

@@ -237,11 +237,12 @@ async function submit(orgId, id) {
   return result.affectedRows;
 }
 
-// pending -> published
+// pending -> saso_review: approved by the organization, sent to SASO (C30b).
+// SASO publishes it (models/sasoReviewModel.js).
 async function approve(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE events
-     SET status = 'published', reviewed_by = ?, review_remarks = NULL, published_at = NOW()
+     SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
      WHERE id = ? AND org_id = ? AND status = 'pending'`,
     [reviewerId, id, orgId]
   );

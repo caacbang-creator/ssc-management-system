@@ -1,0 +1,74 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %></p>
+      <h1>Accreditation <%= schoolYear %></h1>
+      <p class="page-lead">Apply each school year. SASO checks the paper documents and the SASO head approves.</p>
+    </div>
+    <% if (current) { %><%- include('../../partials/status-pill', { status: current.status }) %><% } %>
+  </div>
+
+  <% if (!current) { %>
+    <div class="card empty-state">
+      <p>No application for <%= schoolYear %> yet.</p>
+      <form method="post" action="/manage/accreditation/start">
+        <button type="submit" class="btn btn-primary">Start the application</button>
+      </form>
+    </div>
+  <% } else { %>
+    <div class="split">
+      <div>
+        <% if (current.saso_remarks) { %>
+          <div class="alert alert-info"><p><strong>Remarks from SASO:</strong></p><p class="keep-lines"><%= current.saso_remarks %></p></div>
+        <% } %>
+        <section class="card" aria-labelledby="docs-title">
+          <h2 id="docs-title">Documents to bring to the SASO office</h2>
+          <ul class="plain-list">
+            <% items.forEach((i) => { %>
+              <li><strong><%= i.is_received ? 'Received' : 'Not yet received' %>:</strong> <%= i.label %></li>
+            <% }) %>
+          </ul>
+        </section>
+      </div>
+
+      <aside class="split-aside" aria-label="Next step">
+        <div class="card">
+          <h2>Next step</h2>
+          <% if (['draft', 'returned'].includes(current.status)) { %>
+            <%- include('../../partials/form-errors') %>
+            <form method="post" action="/manage/accreditation/submit" novalidate>
+              <div class="form-field">
+                <label for="remarks">Note to SASO (optional)</label>
+                <textarea id="remarks" name="remarks" rows="4" maxlength="1000" aria-describedby="remarks-hint"><%= oldRemarks %></textarea>
+                <p class="hint" id="remarks-hint">For example, when you will bring the documents. Up to 1000 characters.</p>
+              </div>
+              <button type="submit" class="btn btn-primary"><%= current.status === 'returned' ? 'Send again' : 'Send to SASO' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            </form>
+          <% } else if (current.status === 'approved') { %>
+            <p>Accredited for <%= schoolYear %>.</p>
+          <% } else if (current.status === 'rejected') { %>
+            <p>Not approved this school year. Please talk to the SASO office.</p>
+          <% } else { %>
+            <p class="muted">With SASO. You will see their remarks here if something must change.</p>
+          <% } %>
+        </div>
+      </aside>
+    </div>
+  <% } %>
+
+  <% if (history.length > 0) { %>
+    <section class="section-gap" aria-labelledby="history-title">
+      <div class="section-heading"><h2 id="history-title">Earlier school years</h2></div>
+      <ul class="card plain-list">
+        <% history.forEach((h) => { %>
+          <li><%= h.school_year %> &middot; <%- include('../../partials/status-pill', { status: h.status }) %></li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

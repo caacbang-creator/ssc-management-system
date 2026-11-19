@@ -498,3 +498,21 @@ SSC position (`requireSscRole`), whatever the active organization is (C29).
 removed — joining is a membership request that the organization President approves (`/manage/members`);
 `about_ssc` became `org_about` (one row per organization); public About, Officers and Documents pages take
 `?org=` (default the SSC); a pending or inactive organization is hidden from the public (404).
+
+## C35 — How the SASO review works (R3)
+
+**Date:** 2026-11-20 · **Status:** AI-suggested defaults built in R3; **each row must still be confirmed in the
+SASO interview** (C30). If SASO answers differently, the change is small and recorded here.
+
+| Topic | Built as |
+|---|---|
+| Two SASO steps | A SASO moderator **endorses** an activity proposal or financial report; the SASO admin can approve **only an endorsed** record (the SQL requires `saso_endorsed_by`). Either may return it to the organization as a draft; the remarks start with "SASO:". |
+| Events | The organization's VP Internal or President "approve" now sends the event to `saso_review`; it is public only after the SASO admin approves. |
+| Financial reports | The President's "publish" is now "Send to SASO"; the SASO admin's acknowledgement publishes it. Resolutions and documents are **not** sent to SASO. |
+| Accreditation | One application per organization per school year (UNIQUE). Six paper documents (constitution, officer list, member list, adviser letter, plan of activities, previous financial statement), ticked by the moderator as they arrive. The admin can approve only when all six are in; approval makes the organization **active**. Rejection does not change the organization's status: the admin sets it on the registry page. |
+| Registry | Only the SASO admin creates organizations (they start **pending**), sets status and assigns the President by student number. The SSC can never be made inactive (it runs the campus services, C29). |
+| Office accounts | Created by the superadmin with a `@cspc.edu.ph` staff e-mail and a first password given in person (no e-mail yet; R5). Student accounts keep the student role. The last active superadmin can never be locked or lose the role (checked in the SQL). Nobody can lock or change their own account. |
+| Audit log | `audit_log` rows for every SASO decision, organization registry change, accreditation submission and account change. The SASO admin sees `saso.*` rows; the superadmin sees all. No passwords, session ids or form bodies. |
+
+**Why the endorse step:** C32 says the moderator reviews and only the admin approves. Without the endorse
+step the admin could approve a record nobody checked; with it, two different SASO people are always involved.

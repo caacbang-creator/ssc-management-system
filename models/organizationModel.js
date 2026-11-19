@@ -57,7 +57,61 @@ async function listPublicNames() {
   return rows;
 }
 
+// ---------- SASO registry (C30a) ----------
+// Every organization with its President and member count this school year
+async function listAll(status, schoolYear) {
+  const params = [schoolYear, schoolYear];
+  let where = '';
+  if (status) {
+    where = 'WHERE o.status = ?';
+    params.push(status);
+  }
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS},
+            (SELECT CONCAT(u.first_name, ' ', u.last_name) FROM org_members m JOIN users u ON u.id = m.user_id
+             WHERE m.org_id = o.id AND m.school_year = ? AND m.position = 'president' AND m.status = 'active'
+             LIMIT 1) AS president_name,
+            (SELECT COUNT(*) FROM org_members m
+             WHERE m.org_id = o.id AND m.school_year = ? AND m.status = 'active') AS member_count
+     FROM organizations o ${where}
+     ORDER BY FIELD(o.status, 'pending', 'probation', 'active', 'inactive'), o.name`,
+    params
+  );
+  return rows;
+}
+
+async function nameOrAcronymTaken(name, acronym, excludeId) {
+  const [rows] = await pool.query(
+    'SELECT name, acronym FROM organizations WHERE (name = ? OR acronym = ?) AND id <> ?',
+    [name, acronym, excludeId || 0]
+  );
+  return rows;
+}
+
+// A new organization starts as 'pending' until its accreditation is approved
+async function create(org) {
+  const [result] = await pool.query(
+    `INSERT INTO organizations (name, acronym, category, status, description, adviser_name, adviser_email)
+     VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
+    [org.name, org.acronym, org.category, org.description, org.adviserName, org.adviserEmail]
+  );
+  return result.insertId;
+}
+
+// The SSC runs the campus services for everyone (C29), so it can never be made inactive here
+async function setStatus(id, status) {
+  const [result] = await pool.query(
+    "UPDATE organizations SET status = ? WHERE id = ? AND NOT (id = ? AND ? = 'inactive')",
+    [status, id, SSC_ORG_ID, status]
+  );
+  return result.affectedRows;
+}
+
 module.exports = {
+  listAll,
+  nameOrAcronymTaken,
+  create,
+  setStatus,
   SSC_ORG_ID,
   CATEGORIES,
   STATUSES,

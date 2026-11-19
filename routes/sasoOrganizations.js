@@ -1,0 +1,157 @@
+// SASO registry of organizations (C30a, FR-OR-06).
+// Mounted in app.js with requireRole('saso_moderator', 'saso_admin'): both can view.
+// Creating an organization, changing its status and assigning its President: SASO admin only.
+const express = require('express');
+const organizationModel = require('../models/organizationModel');
+const orgMemberModel = require('../models/orgMemberModel');
+const accreditationModel = require('../models/accreditationModel');
+const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
+const { requireRole } = require('../middleware/auth');
+
+const router = express.Router();
+const adminOnly = requireRole('saso_admin');
+const EMAIL_PATTERN = /^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$/;
+
+// Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
+function parseId(value) {
+  return /^[1-9]\d*$/.test(value) ? Number(value) : null;
+}
+
+function notFound(res) {
+  return res.status(404).render('errors/404', { title: 'Page not found' });
+}
+
+router.get('/', async (req, res, next) => {
+  try {
+    const status = organizationModel.STATUSES.includes(req.query.status) ? req.query.status : '';
+    const organizations = await organizationModel.listAll(status, req.app.locals.schoolYearOf());
+    res.render('saso/organizations/index', { title: 'Organization registry', organizations, status });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- New organization (admin) ----------
+function renderForm(res, status, old, errors) {
+  return res.status(status).render('saso/organizations/new', {
+    title: 'Register an organization', old, errors, categories: organizationModel.CATEGORIES
+  });
+}
+
+router.get('/new', adminOnly, (req, res) => renderForm(res, 200, {}, []));
+
+router.post('/', adminOnly, async (req, res, next) => {
+  try {
+    const old = {
+      name: String(req.body.name ?? '').trim(),
+      acronym: String(req.body.acronym ?? '').trim().toUpperCase(),
+      category: String(req.body.category ?? '').trim(),
+      description: String(req.body.description ?? '').trim(),
+      adviserName: String(req.body.adviserName ?? '').trim(),
+      adviserEmail: String(req.body.adviserEmail ?? '').trim().toLowerCase()
+    };
+    const errors = [];
+    if (old.name.length < 3 || old.name.length > 150) errors.push('Name must be 3 to 150 characters.');
+    if (!/^[A-Z0-9&-]{2,20}$/.test(old.acronym)) errors.push('Acronym must be 2 to 20 letters or numbers (A-Z, 0-9, & or -).');
+    if (!organizationModel.CATEGORIES.includes(old.category)) errors.push('Choose a category.');
+    if (old.description.length > 1000) errors.push('Description must be 1000 characters or fewer.');
+    if (old.adviserName.length > 120) errors.push("Adviser's name must be 120 characters or fewer.");
+    if (old.adviserEmail && (old.adviserEmail.length > 120 || !EMAIL_PATTERN.test(old.adviserEmail))) {
+      errors.push("Enter a valid adviser's e-mail, or leave it empty.");
+    }
+    if (errors.length === 0) {
+      const taken = await organizationModel.nameOrAcronymTaken(old.name, old.acronym);
+      if (taken.some((o) => o.name.toLowerCase() === old.name.toLowerCase())) errors.push('An organization with this name already exists.');
+      if (taken.some((o) => o.acronym.toUpperCase() === old.acronym)) errors.push('This acronym is already used.');
+    }
+    if (errors.length > 0) return renderForm(res, 422, old, errors);
+
+    const id = await organizationModel.create({
+      ...old,
+      description: old.description || null,
+      adviserName: old.adviserName || null,
+      adviserEmail: old.adviserEmail || null
+    });
+    await auditModel.record(req, 'saso.org.create', { targetType: 'organization', targetId: id, orgId: id, details: old.acronym });
+    req.session.flash = { type: 'success', message: `${old.acronym} registered as pending. Assign its President next.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    // UNIQUE name / acronym: two admins saving the same organization at once
+    if (err.code === 'ER_DUP_ENTRY') {
+      req.session.flash = { type: 'error', message: 'That name or acronym was just used. Please check the registry.' };
+      return res.redirect(303, '/saso/organizations');
+    }
+    next(err);
+  }
+});
+
+// ---------- One organization: profile, roster, accreditation history ----------
+router.get('/:id', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org) return notFound(res);
+    const schoolYear = req.app.locals.schoolYearOf();
+    const members = (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active');
+    const accreditations = await accreditationModel.listForOrg(id);
+    res.render('saso/organizations/show', {
+      title: org.acronym, org, members, accreditations, schoolYear,
+      statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/status', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const status = String(req.body.status ?? '').trim();
+    if (!organizationModel.STATUSES.includes(status)) {
+      req.session.flash = { type: 'error', message: 'Choose a status from the list.' };
+      return res.redirect(303, `/saso/organizations/${id || ''}`);
+    }
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org) return notFound(res);
+    const changed = await organizationModel.setStatus(id, status);
+    if (changed === 0) {
+      req.session.flash = { type: 'error', message: 'The SSC runs the campus services and cannot be made inactive.' };
+      return res.redirect(303, `/saso/organizations/${id}`);
+    }
+    await auditModel.record(req, 'saso.org.status', { targetType: 'organization', targetId: id, orgId: id, details: `${org.status} -> ${status}` });
+    req.session.flash = { type: 'success', message: `${org.acronym} is now: ${req.app.locals.orgStatusLabels[status]}.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Assign or replace the President for this school year, found by student number
+router.post('/:id/president', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org) return notFound(res);
+    const studentNo = String(req.body.studentNo ?? '').trim();
+    const student = /^[A-Za-z0-9-]{4,20}$/.test(studentNo) ? await userModel.findByStudentNo(studentNo) : null;
+    if (!student) {
+      const schoolYear = req.app.locals.schoolYearOf();
+      return res.status(422).render('saso/organizations/show', {
+        title: org.acronym, org, schoolYear, statuses: organizationModel.STATUSES,
+        members: (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active'),
+        accreditations: await accreditationModel.listForOrg(id),
+        oldStudentNo: studentNo,
+        errors: ['No active student account has that student number. The student must register first.']
+      });
+    }
+    await orgMemberModel.assignPresident(id, student.id, req.app.locals.schoolYearOf(), req.user.id);
+    await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `President of ${org.acronym}` });
+    req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the President of ${org.acronym}.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

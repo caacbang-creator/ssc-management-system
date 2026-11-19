@@ -190,9 +190,9 @@ Defaults until the SASO interview says otherwise. These rows are **proposals** (
 | concerns | submitted → under_review → responded (response required) → resolved | PRO, VP, President |
 | officer requests | none → pending → approved (role set) / rejected | user requests; President decides |
 | org membership (R2) | pending → active / rejected | student requests; org President decides |
-| accreditations (R2, proposed) | draft → submitted → under_review → approved / returned (→ submitted) / rejected | org President submits; SASO moderator reviews/returns; SASO admin approves/rejects |
-| events (R2, proposed) | … pending → **saso_review** → published (saso_review → draft + remarks) | org approves first, then SASO |
-| financial_reports (R2, proposed) | draft → pending → **saso_review** → published | org President sends to SASO; SASO acknowledges or returns |
+| accreditations (R3, C35) | draft → submitted → under_review → approved / returned (→ submitted) / rejected | org President submits; SASO moderator takes for review, ticks documents, returns; SASO admin approves (all documents in) / rejects |
+| events (R3, C35) | … pending → **saso_review** → published (saso_review → draft + "SASO:" remarks) | org VP/President approve → SASO; moderator endorses; admin approves only endorsed |
+| financial_reports (R3, C35) | draft → pending → **saso_review** → published | org President sends to SASO; moderator endorses; admin acknowledges (= published) or returns |
 
 Only **draft** records may be edited or deleted. Concerns and transactions are never deleted.
 Event registration is open when the event is published, the date is today or later, and capacity is not full.

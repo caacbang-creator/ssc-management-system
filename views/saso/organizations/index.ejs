@@ -1,0 +1,61 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  const filters = [{ value: '', label: 'All' }].concat(
+    ['pending', 'active', 'probation', 'inactive'].map((s) => ({ value: s, label: orgStatusLabels[s] }))
+  );
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO</p>
+      <h1>Organization registry</h1>
+      <p class="page-lead">Every student organization in CSPC, with this school year's President and members.</p>
+    </div>
+    <% if (currentUser.role === 'saso_admin') { %>
+      <a class="btn btn-primary" href="/saso/organizations/new">Register an organization</a>
+    <% } %>
+  </div>
+
+  <nav aria-label="Filter by status">
+    <ul class="filter-links">
+      <% filters.forEach((f) => { %>
+        <li><a href="/saso/organizations<%= f.value ? '?status=' + f.value : '' %>"<% if (status === f.value) { %> aria-current="page"<% } %>><%= f.label %></a></li>
+      <% }) %>
+    </ul>
+  </nav>
+
+  <% if (organizations.length === 0) { %>
+    <div class="card empty-state"><p>No organizations with this status.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col">Category</th>
+            <th scope="col">Status</th>
+            <th scope="col">President</th>
+            <th scope="col" class="num">Active members</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% organizations.forEach((o) => { %>
+            <tr>
+              <td><a href="/saso/organizations/<%= o.id %>"><%= o.name %> (<%= o.acronym %>)</a></td>
+              <td><%= orgCategoryLabels[o.category] %></td>
+              <td><%= orgStatusLabels[o.status] %></td>
+              <td><%= o.president_name || 'Not assigned' %></td>
+              <td class="num"><%= o.member_count %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

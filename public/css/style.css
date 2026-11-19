@@ -1570,7 +1570,9 @@ a.stat-card:active {
 .pill-draft { background: #E2E8F0; color: #334155; }
 .pill-pending,
 .pill-submitted { background: #FEF3C7; color: #92400E; }
-.pill-under-review { background: #DBEAFE; color: #1E3A8A; }
+.pill-under-review,
+.pill-saso-review { background: #DBEAFE; color: #1E3A8A; }
+.pill-returned { background: #FEF3C7; color: #92400E; }
 .pill-responded { background: #E0E7FF; color: #3730A3; }
 .pill-approved,
 .pill-active,

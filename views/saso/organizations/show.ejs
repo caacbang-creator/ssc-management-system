@@ -1,0 +1,89 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<% const isAdmin = currentUser.role === 'saso_admin'; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/organizations"><span aria-hidden="true">&larr;</span> Organization registry</a>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= orgCategoryLabels[org.category] %> &middot; <%= orgStatusLabels[org.status] %></p>
+      <h1><%= org.name %> (<%= org.acronym %>)</h1>
+      <% if (org.description) { %><p class="page-lead"><%= org.description %></p><% } %>
+      <p class="meta">Adviser: <%= org.adviser_name || 'not recorded' %><% if (org.adviser_email) { %> &middot; <%= org.adviser_email %><% } %></p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <section class="card" aria-labelledby="roster-title">
+        <h2 id="roster-title">Roster <%= schoolYear %> (<%= members.length %> active)</h2>
+        <% if (members.length === 0) { %>
+          <p class="muted">No active members this school year.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Name</th><th scope="col">Student number</th><th scope="col">Position</th></tr></thead>
+              <tbody>
+                <% members.forEach((m) => { %>
+                  <tr><td><%= m.first_name %> <%= m.last_name %></td><td><%= m.student_no %></td><td><%= positionLabels[m.position] %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+
+      <section class="card section-gap" aria-labelledby="accr-title">
+        <h2 id="accr-title">Accreditation</h2>
+        <% if (accreditations.length === 0) { %>
+          <p class="muted">No applications yet.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% accreditations.forEach((a) => { %>
+              <li>
+                <% if (a.status === 'draft') { %><%= a.school_year %> &middot; not sent yet<% } else { %><a href="/saso/accreditations/<%= a.id %>"><%= a.school_year %></a><% } %>
+                <%- include('../../partials/status-pill', { status: a.status }) %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
+
+    <% if (isAdmin) { %>
+      <aside class="split-aside" aria-label="SASO head actions">
+        <div class="card">
+          <h2>Status</h2>
+          <form method="post" action="/saso/organizations/<%= org.id %>/status">
+            <div class="form-field">
+              <label for="status">Organization status</label>
+              <select id="status" name="status">
+                <% statuses.forEach((s) => { %>
+                  <option value="<%= s %>"<% if (s === org.status) { %> selected<% } %>><%= orgStatusLabels[s] %></option>
+                <% }) %>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save status</button>
+          </form>
+        </div>
+
+        <div class="card section-gap">
+          <h2>President <%= schoolYear %></h2>
+          <%- include('../../partials/form-errors') %>
+          <form method="post" action="/saso/organizations/<%= org.id %>/president" novalidate>
+            <div class="form-field">
+              <label for="studentNo">Student number</label>
+              <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>
+              <p class="hint" id="sn-hint">The current President (if any) becomes a member.</p>
+            </div>
+            <button type="submit" class="btn btn-primary">Assign President</button>
+          </form>
+        </div>
+      </aside>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

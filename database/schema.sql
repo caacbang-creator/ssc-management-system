@@ -10,6 +10,9 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS accreditation_items;
+DROP TABLE IF EXISTS accreditations;
 DROP TABLE IF EXISTS org_members;
 DROP TABLE IF EXISTS office_logs;
 DROP TABLE IF EXISTS duty_schedule;
@@ -251,10 +254,12 @@ CREATE TABLE events (
   end_time TIME NULL,
   capacity INT UNSIGNED NULL,            -- optional; NULL = no limit on registrations (C22)
   documentation TEXT NULL,
-  status ENUM('draft', 'pending', 'published', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
+  -- saso_review (C30b): approved by the organization, waiting for SASO's activity approval
+  status ENUM('draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,
   created_by INT UNSIGNED NOT NULL,
   reviewed_by INT UNSIGNED NULL,
+  saso_endorsed_by INT UNSIGNED NULL,    -- the SASO moderator who checked it; the SASO admin approves after
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -267,6 +272,8 @@ CREATE TABLE events (
   CONSTRAINT fk_events_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_events_reviewer FOREIGN KEY (reviewed_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_events_saso_endorser FOREIGN KEY (saso_endorsed_by)
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_events_venue FOREIGN KEY (venue_id)
     REFERENCES venues (id) ON DELETE RESTRICT
@@ -453,10 +460,12 @@ CREATE TABLE financial_reports (
   period_start DATE NOT NULL,
   period_end DATE NOT NULL,
   notes TEXT NULL,
-  status ENUM('draft', 'pending', 'published') NOT NULL DEFAULT 'draft',
+  -- saso_review (C30c): sent by the organization President, waiting for SASO's acknowledgement
+  status ENUM('draft', 'pending', 'saso_review', 'published') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,
   created_by INT UNSIGNED NOT NULL,
   reviewed_by INT UNSIGNED NULL,
+  saso_endorsed_by INT UNSIGNED NULL,
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -469,6 +478,8 @@ CREATE TABLE financial_reports (
   CONSTRAINT fk_financial_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_financial_reviewer FOREIGN KEY (reviewed_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_financial_saso_endorser FOREIGN KEY (saso_endorsed_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -607,4 +618,72 @@ CREATE TABLE office_logs (
   -- Attendance history is kept: a user with office logs cannot be deleted
   CONSTRAINT fk_office_logs_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- accreditations (C30a): one application per organization per school year.
+-- draft -> submitted -> under_review -> approved / rejected; under_review -> returned -> submitted.
+-- The documents themselves are on paper at the SASO office; the checklist records which arrived.
+CREATE TABLE accreditations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,
+  status ENUM('draft', 'submitted', 'under_review', 'returned', 'approved', 'rejected') NOT NULL DEFAULT 'draft',
+  org_remarks VARCHAR(1000) NULL,          -- what the organization tells SASO
+  saso_remarks VARCHAR(500) NULL,          -- why SASO returned or rejected it
+  submitted_by INT UNSIGNED NULL,
+  submitted_at DATETIME NULL,
+  reviewed_by INT UNSIGNED NULL,           -- the SASO moderator who checked it
+  decided_by INT UNSIGNED NULL,            -- the SASO admin (approve / reject)
+  decided_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_accreditations_org_year (org_id, school_year),
+  INDEX idx_accreditations_status (status),
+  CONSTRAINT fk_accreditations_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_accreditations_submitter FOREIGN KEY (submitted_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_accreditations_reviewer FOREIGN KEY (reviewed_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_accreditations_decider FOREIGN KEY (decided_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT chk_accreditations_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One checklist line of an application. item_key is allow-listed in accreditationModel.ITEMS.
+-- The SASO moderator ticks "received" when the paper document arrives at the office.
+CREATE TABLE accreditation_items (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  accreditation_id INT UNSIGNED NOT NULL,
+  item_key VARCHAR(40) NOT NULL,
+  is_received TINYINT(1) NOT NULL DEFAULT 0,
+  received_by INT UNSIGNED NULL,
+  received_at DATETIME NULL,
+  UNIQUE KEY uq_accreditation_items (accreditation_id, item_key),
+  CONSTRAINT fk_accreditation_items_app FOREIGN KEY (accreditation_id)
+    REFERENCES accreditations (id) ON DELETE CASCADE,
+  CONSTRAINT fk_accreditation_items_receiver FOREIGN KEY (received_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- audit_log (C32, W12): who did what, and when. Never passwords, session ids or form bodies.
+-- The app only adds rows; it never changes or deletes them.
+CREATE TABLE audit_log (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  actor_id INT UNSIGNED NULL,              -- NULL = not logged in (e.g. a failed login)
+  action VARCHAR(60) NOT NULL,             -- e.g. 'saso.event.approve', 'account.lock'
+  target_type VARCHAR(40) NULL,
+  target_id INT UNSIGNED NULL,
+  org_id INT UNSIGNED NULL,
+  details VARCHAR(255) NULL,
+  ip VARCHAR(45) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_created (created_at),
+  INDEX idx_audit_action (action, created_at),
+  CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_audit_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

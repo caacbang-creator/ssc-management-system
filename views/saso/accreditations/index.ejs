@@ -1,0 +1,63 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  const filters = [
+    { value: '', label: 'All' },
+    { value: 'submitted', label: 'New' },
+    { value: 'under_review', label: 'Under review' },
+    { value: 'returned', label: 'Returned' },
+    { value: 'approved', label: 'Approved' },
+    { value: 'rejected', label: 'Rejected' }
+  ];
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Per school year</p>
+      <h1>Accreditation</h1>
+      <p class="page-lead">Organizations apply each school year. The paper documents come to the SASO office; tick them here as they arrive.</p>
+    </div>
+  </div>
+
+  <nav aria-label="Filter by status">
+    <ul class="filter-links">
+      <% filters.forEach((f) => { %>
+        <li><a href="/saso/accreditations<%= f.value ? '?status=' + f.value : '' %>"<% if (status === f.value) { %> aria-current="page"<% } %>><%= f.label %></a></li>
+      <% }) %>
+    </ul>
+  </nav>
+
+  <% if (accreditations.length === 0) { %>
+    <div class="card empty-state"><p>No applications here.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col">School year</th>
+            <th scope="col">Status</th>
+            <th scope="col">Documents</th>
+            <th scope="col">Sent</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% accreditations.forEach((a) => { %>
+            <tr>
+              <td><a href="/saso/accreditations/<%= a.id %>"><%= a.org_name %> (<%= a.org_acronym %>)</a></td>
+              <td><%= a.school_year %></td>
+              <td><%- include('../../partials/status-pill', { status: a.status }) %></td>
+              <td><%= a.received_count %> received</td>
+              <td><%= a.submitted_at ? formatDate(a.submitted_at) : '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>
