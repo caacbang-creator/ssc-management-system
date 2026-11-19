@@ -5650,3 +5650,30 @@ img.team-avatar {
 .prose h2 { margin-top: 1.5rem; font-size: 1.2rem; color: var(--navy); }
 
 .prose ul { padding-left: 1.25rem; }
+
+/* Bar sizes for the office duty charts (style="" is blocked by the Content-Security-Policy) */
+.pct-0 { --pct: 0%; }
+.pct-5 { --pct: 5%; }
+.pct-10 { --pct: 10%; }
+.pct-15 { --pct: 15%; }
+.pct-20 { --pct: 20%; }
+.pct-25 { --pct: 25%; }
+.pct-30 { --pct: 30%; }
+.pct-35 { --pct: 35%; }
+.pct-40 { --pct: 40%; }
+.pct-45 { --pct: 45%; }
+.pct-50 { --pct: 50%; }
+.pct-55 { --pct: 55%; }
+.pct-60 { --pct: 60%; }
+.pct-65 { --pct: 65%; }
+.pct-70 { --pct: 70%; }
+.pct-75 { --pct: 75%; }
+.pct-80 { --pct: 80%; }
+.pct-85 { --pct: 85%; }
+.pct-90 { --pct: 90%; }
+.pct-95 { --pct: 95%; }
+.pct-100 { --pct: 100%; }
+.bar-col-fill { height: var(--pct, 0%); }
+.bar-fill,
+.hours-duty,
+.hours-visit { width: var(--pct, 0%); }

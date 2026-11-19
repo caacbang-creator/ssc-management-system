@@ -126,6 +126,7 @@
           </p>
 
           <form method="post" action="<%= base %>" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="preferred_date" value="<%= sel.date %>">
             <div class="form-field">
               <label for="preferred_time">Preferred time</label>

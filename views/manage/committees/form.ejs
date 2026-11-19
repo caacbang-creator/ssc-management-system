@@ -9,6 +9,7 @@
     <%- include('../../partials/form-errors') %>
 
     <form method="post" action="<%= action %>" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="name">Committee name</label>
         <input type="text" id="name" name="name" value="<%= old.name || '' %>" maxlength="100" required>

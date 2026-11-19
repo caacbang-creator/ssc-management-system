@@ -35,6 +35,7 @@
         <h2 id="checklist-title">Documents received (<%= items.filter((i) => i.is_received).length %> of <%= items.length %>)</h2>
         <% if (a.status === 'under_review' && !isAdmin) { %>
           <form method="post" action="/saso/accreditations/<%= a.id %>/items">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <fieldset class="checklist">
               <legend class="visually-hidden">Tick the documents that arrived at the office</legend>
               <% items.forEach((i) => { %>
@@ -69,6 +70,7 @@
         <% if (a.status === 'submitted') { %>
           <% if (!isAdmin) { %>
             <form method="post" action="/saso/accreditations/<%= a.id %>/start">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary">Take for review <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
           <% } else { %>
@@ -78,6 +80,7 @@
           <% if (isAdmin) { %>
             <% if (allReceived) { %>
               <form method="post" action="/saso/accreditations/<%= a.id %>/approve">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-primary">Approve accreditation <span class="arrow" aria-hidden="true">&rarr;</span></button>
               </form>
             <% } else { %>
@@ -90,6 +93,7 @@
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/saso/accreditations/<%= a.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks to the organization</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>

@@ -38,6 +38,7 @@
             </div>
             <% if (errorFor === 'release-' + r.id) { %><%- include('../../partials/form-errors') %><% } %>
             <form method="post" action="/manage/items/loans/release/<%= r.id %>" class="loan-form" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
                 <label for="due-<%= r.id %>">Due back</label>
                 <input type="date" id="due-<%= r.id %>" name="due_date" value="<%= String(r.return_date).slice(0, 10) %>" min="<%= minDate %>" required>
@@ -75,6 +76,7 @@
             </div>
             <% if (errorFor === 'return-' + l.id) { %><%- include('../../partials/form-errors') %><% } %>
             <form method="post" action="/manage/items/loans/<%= l.id %>/return" class="loan-form" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
                 <label for="cond-<%= l.id %>">Came back</label>
                 <select id="cond-<%= l.id %>" name="condition">

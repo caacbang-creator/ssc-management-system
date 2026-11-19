@@ -39,6 +39,7 @@
               <td class="actions">
                 <a class="btn btn-secondary btn-sm" href="/manage/officers/<%= o.id %>/edit">Edit</a>
                 <form method="post" action="/manage/officers/<%= o.id %>/delete" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </form>
               </td>

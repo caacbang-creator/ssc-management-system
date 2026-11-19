@@ -4,6 +4,7 @@
 // org_id = req.org.id, so a member id of another organization is not found (404).
 const express = require('express');
 const orgMemberModel = require('../models/orgMemberModel');
+const auditModel = require('../models/auditModel');
 const { SSC_ORG_ID } = require('../models/organizationModel');
 
 const router = express.Router();
@@ -44,6 +45,7 @@ async function decide(req, res, next, status, message) {
     const id = parseId(req.params.id);
     const changed = id ? await orgMemberModel.decide(req.org.id, id, status, req.user.id) : 0;
     if (changed === 0) return notFound(res);
+    await auditModel.record(req, `org.member.${status === 'active' ? 'approve' : 'reject'}`, { targetType: 'org_member', targetId: id, orgId: req.org.id });
     req.session.flash = { type: 'success', message };
     res.redirect(303, '/manage/members');
   } catch (err) {
@@ -65,6 +67,7 @@ router.post('/:id/position', async (req, res, next) => {
     }
     const changed = id ? await orgMemberModel.setPosition(req.org.id, id, position) : 0;
     if (changed === 0) return notFound(res);
+    await auditModel.record(req, 'org.member.position', { targetType: 'org_member', targetId: id, orgId: req.org.id, details: position });
     req.session.flash = { type: 'success', message: 'Position updated.' };
     res.redirect(303, '/manage/members');
   } catch (err) {
@@ -77,6 +80,7 @@ router.post('/:id/remove', async (req, res, next) => {
     const id = parseId(req.params.id);
     const changed = id ? await orgMemberModel.remove(req.org.id, id) : 0;
     if (changed === 0) return notFound(res);
+    await auditModel.record(req, 'org.member.remove', { targetType: 'org_member', targetId: id, orgId: req.org.id });
     req.session.flash = { type: 'success', message: 'Member removed from this school year.' };
     res.redirect(303, '/manage/members');
   } catch (err) {

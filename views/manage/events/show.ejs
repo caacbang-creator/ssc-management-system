@@ -67,11 +67,13 @@
         <% if (e.status === 'draft' && canWrite) { %>
           <p class="hint">Ready? Send it to the VP or President for approval.</p>
           <form method="post" action="/manage/events/<%= e.id %>/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Send for approval <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
           <div class="action-row section-gap">
             <a class="btn btn-secondary btn-sm" href="/manage/events/<%= e.id %>/edit">Edit draft</a>
             <form method="post" action="/manage/events/<%= e.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Delete draft</button>
             </form>
           </div>
@@ -81,12 +83,14 @@
 
         <% if (e.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/events/<%= e.id %>/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Approve and send to SASO <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
 
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/events/<%= e.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>
@@ -107,6 +111,7 @@
           <% if (canWrite) { %>
             <% if (e.event_date <= today) { %>
               <form method="post" action="/manage/events/<%= e.id %>/complete">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-primary">Mark as completed</button>
               </form>
             <% } else { %>
@@ -117,6 +122,7 @@
           <% } %>
           <% if (canReview) { %>
             <form method="post" action="/manage/events/<%= e.id %>/cancel" class="section-gap">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Cancel event</button>
             </form>
           <% } %>

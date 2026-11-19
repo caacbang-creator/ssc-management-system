@@ -1,9 +1,16 @@
 // Registration, login and logout
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
+const { loginLimiter } = require('../middleware/security');
 
 const router = express.Router();
+
+// Compared against when the e-mail is unknown, so every login takes about the same time.
+// It is the hash of random bytes made at start-up: no password can ever match it.
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
 
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@my\.cspc\.edu\.ph$/;
 const STUDENT_NO_PATTERN = /^[A-Za-z0-9-]{4,20}$/;
@@ -129,27 +136,49 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
       });
     }
 
+    // Too many wrong tries (W12): refuse before even checking the password
+    const waitMinutes = loginLimiter.blockedMinutes(req, old.email);
+    if (waitMinutes > 0) {
+      await auditModel.record(req, 'auth.login_blocked');
+      return res.status(429).render('auth/login', {
+        title: 'Log in',
+        errors: [`Too many tries. Please wait ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'} and try again.`],
+        old
+      });
+    }
+
     const user = await userModel.findByEmailForLogin(old.email);
-    const passwordOk = user ? await bcrypt.compare(password, user.password_hash) : false;
+    // bcrypt runs even when the e-mail does not exist, so the answer takes the same time
+    // and its speed does not tell anyone which e-mails are registered
+    const passwordOk = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
 
     // Same message for "no such e-mail", "wrong password" and "locked account", so the page
     // never tells anyone which e-mails exist (account enumeration)
-    if (!passwordOk || !user.is_active) {
+    if (!user || !passwordOk || !user.is_active) {
+      loginLimiter.fail(req, old.email);
+      // The e-mail typed is not logged (it may be someone's password typed in the wrong box)
+      await auditModel.record(req, 'auth.login_failed', { targetType: user ? 'user' : null, targetId: user ? user.id : null });
       return res.status(401).render('auth/login', {
         title: 'Log in',
         errors: ['Incorrect e-mail or password.'],
         old
       });
     }
+    loginLimiter.succeed(req, old.email);
 
     // New session id on login prevents session fixation. regenerate() empties the session,
     // so the page to return to is read first.
     const returnTo = safeReturnTo(req.session.returnTo);
-    req.session.regenerate((err) => {
+    req.session.regenerate(async (err) => {
       if (err) return next(err);
-      req.session.userId = user.id;
-      req.session.flash = { type: 'success', message: 'You are now logged in.' };
-      res.redirect(303, returnTo);
+      try {
+        req.session.userId = user.id;
+        req.session.flash = { type: 'success', message: 'You are now logged in.' };
+        await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
+        res.redirect(303, returnTo);
+      } catch (auditErr) {
+        next(auditErr);
+      }
     });
   } catch (err) {
     next(err);
@@ -157,8 +186,15 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
 });
 
 // ---------- Logout (POST, because it changes state) ----------
-router.post('/logout', (req, res, next) => {
-  // regenerate() throws away all session data, including userId
+router.post('/logout', async (req, res, next) => {
+  if (req.user) {
+    try {
+      await auditModel.record(req, 'auth.logout', { targetType: 'user', targetId: req.user.id });
+    } catch (err) {
+      return next(err);
+    }
+  }
+  // regenerate() destroys the old session (userId, CSRF token, everything) and starts an empty one
   req.session.regenerate((err) => {
     if (err) return next(err);
     req.session.flash = { type: 'success', message: 'You have been logged out.' };

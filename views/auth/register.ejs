@@ -9,6 +9,7 @@
     <%- include('../partials/form-errors') %>
 
     <form method="post" action="/register" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-row">
         <div class="form-field">
           <label for="firstName">First name</label>

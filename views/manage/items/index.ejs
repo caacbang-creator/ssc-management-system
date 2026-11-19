@@ -65,6 +65,7 @@
             <% } %>
             <a class="btn btn-secondary btn-sm" href="/manage/items/<%= i.id %>/edit">Edit</a>
             <form method="post" action="/manage/items/<%= i.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Delete <span class="visually-hidden"><%= i.name %></span></button>
             </form>
           </div>

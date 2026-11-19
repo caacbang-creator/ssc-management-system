@@ -10,6 +10,7 @@
     <%- include('../../partials/form-errors') %>
 
     <form method="post" action="/manage/about" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="mission">Mission</label>
         <textarea id="mission" name="mission" rows="3" maxlength="2000" required><%= old.mission %></textarea>

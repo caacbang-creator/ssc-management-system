@@ -12,6 +12,7 @@
     <%- include('../../partials/form-errors') %>
 
     <form method="post" action="/manage/events/<%= event.id %>/documentation" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="documentation">Write-up</label>
         <textarea id="documentation" name="documentation" rows="8" maxlength="5000"

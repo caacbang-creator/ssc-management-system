@@ -4,7 +4,9 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
+const crypto = require('crypto');
 const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole } = require('./middleware/auth');
+const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
 const manageMemberRoutes = require('./routes/manageMembers');
@@ -41,13 +43,18 @@ const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
 const { SSC_ORG_ID } = require('./models/organizationModel');
 
-if (!process.env.SESSION_SECRET) {
-  console.error('SESSION_SECRET is missing in .env. See .env.example.');
+// A short secret can be guessed, and then anyone could sign a session cookie (W12)
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+  console.error('SESSION_SECRET is missing or shorter than 32 characters in .env. See .env.example.');
   process.exit(1);
 }
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Do not announce "X-Powered-By: Express"; send the security headers on every response
+app.disable('x-powered-by');
+app.use(securityHeaders);
 
 // EJS view engine; pages live in /views
 app.set('view engine', 'ejs');
@@ -102,6 +109,10 @@ app.locals.orgStatusLabels = {
 };
 
 // Used in views: '12350.5' -> '₱12,350.50' and '-500' -> '-₱500.00'
+// Bar widths and heights (office duty charts) as a CSS class, e.g. 47 -> 'pct-45'.
+// The Content-Security-Policy forbids inline style="" attributes, so style.css has a class per 5%.
+app.locals.pctClass = (value) => `pct-${Math.round(Math.min(100, Math.max(0, Number(value) || 0)) / 5) * 5}`;
+
 app.locals.formatMoney = (value) => {
   const amount = Number(value);
   const text = Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -156,6 +167,11 @@ app.use(session({
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   }
 }));
+
+// CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
+app.locals.csrfToken = '';   // fallback for a page rendered before the session exists
+app.use(csrfToken);
+app.use(verifyCsrf);
 
 // Values every view can use: the current path and a one-time flash message
 app.use((req, res, next) => {
@@ -243,23 +259,23 @@ app.use('/saso', sasoStaff, sasoRoutes);
 // System administrator (C32): accounts and the audit log only, never organization records
 app.use('/admin', requireRole('superadmin'), adminRoutes);
 
-// TEMPORARY: lets us test the 500 page. Remove before Round 1 submission.
-app.get('/error-test', (req, res) => {
-  throw new Error('Test error from /error-test');
-});
-
 // 404 handler: runs only when no route above matched
 app.use((req, res) => {
   res.status(404).render('errors/404', { title: 'Page not found' });
 });
 
 // Error handler: 4 parameters so Express knows it handles errors. Registered LAST.
+// The details (stack, SQL message) go to the server log with a short reference id; the page shows
+// only the id, so a user can report it and we can find the log line, without seeing any internals.
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  const ref = crypto.randomBytes(4).toString('hex').toUpperCase();
+  console.error(`[error ${ref}] ${req.method} ${req.originalUrl}\n${err.stack}`);
   if (res.headersSent) {
     return next(err);
   }
-  res.status(500).render('errors/500', { title: 'Something went wrong' });
+  // A form that is too large (body-parser) is the visitor's mistake, not ours
+  const status = err.type === 'entity.too.large' ? 413 : 500;
+  res.status(status).render('errors/500', { title: 'Something went wrong', ref });
 });
 
 const server = app.listen(PORT, () => {

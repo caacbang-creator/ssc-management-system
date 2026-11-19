@@ -8,6 +8,7 @@
 
   <%# enctype="multipart/form-data" is required to send a file %>
   <form method="post" action="<%= basePath %>" enctype="multipart/form-data" class="video-form" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="form-field">
       <label for="video">Video file</label>
       <input type="file" id="video" name="video" accept="video/mp4,video/webm,video/quicktime" aria-describedby="video-hint">
@@ -34,6 +35,7 @@
             <p class="video-title"><%= v.title %></p>
             <p class="meta">Added <%= formatDate(v.created_at) %></p>
             <form method="post" action="<%= basePath %>/<%= v.id %>/delete">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Remove <span class="visually-hidden"><%= v.title %></span></button>
             </form>
           </div>

@@ -57,6 +57,7 @@
         <div class="card">
           <h2>Status</h2>
           <form method="post" action="/saso/organizations/<%= org.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="status">Organization status</label>
               <select id="status" name="status">
@@ -73,6 +74,7 @@
           <h2>President <%= schoolYear %></h2>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/saso/organizations/<%= org.id %>/president" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="studentNo">Student number</label>
               <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>

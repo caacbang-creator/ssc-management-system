@@ -13,6 +13,7 @@
   <a class="back-link" href="<%= cancelHref %>"><span aria-hidden="true">&larr;</span> <%= isNew ? 'Financial reports' : 'Back to the report' %></a>
 
   <form method="post" action="<%= action %>" class="report-sheet" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <%# ---------- Heading: the same place as the published report's title and period ---------- %>
     <div class="page-heading sheet-heading">
       <div>

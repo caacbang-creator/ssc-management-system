@@ -27,6 +27,7 @@
       <%- include('../../partials/form-errors') %>
       <%# multipart/form-data is required to send files %>
       <form method="post" action="/manage/resolutions/<%= r.id %>/files" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-field">
           <label for="photo">Photo (pubmat)</label>
           <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
@@ -52,6 +53,7 @@
         <% if (r.photo_path) { %>
           <img class="file-thumb" src="<%= r.photo_path %>" alt="Current photo of <%= r.resolution_no %>">
           <form method="post" action="/manage/resolutions/<%= r.id %>/files/remove">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="which" value="photo">
             <button type="submit" class="btn btn-danger btn-sm">Remove photo</button>
           </form>
@@ -64,6 +66,7 @@
           <div class="action-row">
             <a class="btn btn-secondary btn-sm" href="<%= r.pdf_path %>" target="_blank" rel="noopener">Preview <span class="visually-hidden">(opens in a new tab)</span></a>
             <form method="post" action="/manage/resolutions/<%= r.id %>/files/remove" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <input type="hidden" name="which" value="pdf">
               <button type="submit" class="btn btn-danger btn-sm">Remove PDF</button>
             </form>

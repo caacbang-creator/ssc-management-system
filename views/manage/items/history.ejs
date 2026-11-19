@@ -84,6 +84,7 @@
         <h2 id="status-title" class="aside-title">Can students borrow it?</h2>
         <%- include('../../partials/form-errors') %>
         <form method="post" action="/manage/items/<%= item.id %>/status" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <fieldset class="tile-picker">
             <legend class="visually-hidden">Availability</legend>
             <div class="status-choices">

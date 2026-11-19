@@ -96,7 +96,7 @@
             <% monthBars.forEach((b) => { %>
               <li class="bar-col">
                 <span class="bar-value"><%= b.count %></span>
-                <span class="bar-col-fill" style="height: <%= b.height %>%" aria-hidden="true"></span>
+                <span class="bar-col-fill <%= pctClass(b.height) %>" aria-hidden="true"></span>
                 <span class="visually-hidden"><%= b.label %>: <%= b.count %> duties</span>
               </li>
             <% }) %>
@@ -113,7 +113,7 @@
         <p class="hours-total"><%= stats.totalHours %> h</p>
         <% if (Number(stats.totalHours) > 0) { %>
           <span class="hours-bar" aria-hidden="true">
-            <span class="hours-duty" style="width: <%= stats.dutyPct %>%"></span><span class="hours-visit" style="width: <%= stats.visitPct %>%"></span>
+            <span class="hours-duty <%= pctClass(stats.dutyPct) %>"></span><span class="hours-visit <%= pctClass(stats.visitPct) %>"></span>
           </span>
         <% } %>
         <ul class="hours-legend">
@@ -136,7 +136,7 @@
               <%- include('../../partials/avatar', { person: b.person, size: 'sm', duty: false }) %>
               <span class="bar-row-name"><%= b.person.first_name.split(' ')[0] %></span>
               <span class="bar-track" aria-hidden="true">
-                <span class="bar-fill<%= b.selected ? ' bar-fill-selected' : (b.low ? ' bar-fill-low' : '') %>" style="width: <%= b.rate %>%"></span>
+                <span class="bar-fill<%= b.selected ? ' bar-fill-selected' : (b.low ? ' bar-fill-low' : '') %> <%= pctClass(b.rate) %>"></span>
               </span>
               <%# The number is always printed, so the meaning never depends on colour alone %>
               <span class="bar-row-value"><%= b.rateText %></span>

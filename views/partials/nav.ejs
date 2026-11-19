@@ -24,6 +24,7 @@
         session and comes back to this page (no JavaScript). %>
     <% if (locals.showSidebar) { %>
       <form method="post" action="/preferences/sidebar" class="sidebar-toggle">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="show" value="<%= locals.sidebarOpen ? '0' : '1' %>">
         <input type="hidden" name="returnTo" value="<%= locals.currentUrl || path %>">
         <button type="submit" aria-pressed="<%= locals.sidebarOpen ? 'true' : 'false' %>">
@@ -51,6 +52,7 @@
         <% if (user) { %>
           <li class="nav-user">
             <form method="post" action="/logout" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="link-button">Log out</button>
             </form>
             <a class="nav-cta" href="/dashboard"<% if (path === '/dashboard') { %> aria-current="page"<% } %>><span class="visually-hidden">Hi, <%= user.first_name %>. </span>My dashboard</a>
@@ -85,6 +87,7 @@
             <li class="nav-user">
               <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
               <form method="post" action="/logout" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="link-button">Log out</button>
               </form>
             </li>

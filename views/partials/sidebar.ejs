@@ -75,6 +75,7 @@
     <% if (officerOrgs.length > 1) { %>
       <%# A POST form; the server accepts only an organization where this user is an officer now %>
       <form method="post" action="/preferences/organization" class="org-switcher side-nav-label">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label for="org-switch-<%= variant %>">Working in</label>
         <select id="org-switch-<%= variant %>" name="orgId">
           <% officerOrgs.forEach((m) => { %>

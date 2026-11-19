@@ -22,6 +22,7 @@
       <a class="btn btn-primary" href="/login">Log in to join</a>
     <% } else if (currentUser.role === 'student') { %>
       <form method="post" action="/orgs/<%= org.id %>/join" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary">Ask to join</button>
       </form>
     <% } %>

@@ -15,6 +15,7 @@
     <div class="card empty-state">
       <p>No application for <%= schoolYear %> yet.</p>
       <form method="post" action="/manage/accreditation/start">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-primary">Start the application</button>
       </form>
     </div>
@@ -40,6 +41,7 @@
           <% if (['draft', 'returned'].includes(current.status)) { %>
             <%- include('../../partials/form-errors') %>
             <form method="post" action="/manage/accreditation/submit" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
                 <label for="remarks">Note to SASO (optional)</label>
                 <textarea id="remarks" name="remarks" rows="4" maxlength="1000" aria-describedby="remarks-hint"><%= oldRemarks %></textarea>

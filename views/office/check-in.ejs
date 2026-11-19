@@ -29,6 +29,7 @@
     <% if (openLog) { %>
       <%# ---------- Time Out: only the office code ---------- %>
       <form method="post" action="/office/check-out" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-field">
           <label for="code">Office code</label>
           <input type="text" id="code" name="code" value="<%= code %>" maxlength="10" autocomplete="off"
@@ -40,6 +41,7 @@
     <% } else { %>
       <%# ---------- Time In: office code + password ---------- %>
       <form method="post" action="/office/check-in" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-field">
           <label for="code">Office code</label>
           <input type="text" id="code" name="code" value="<%= code %>" maxlength="10" autocomplete="off"

@@ -37,6 +37,7 @@
                   <td class="nowrap"><%= formatTime(d.start_time) %></td>
                   <td class="actions">
                     <form method="post" action="/manage/duty/schedule/<%= d.id %>/delete" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                       <button type="submit" class="btn btn-danger btn-sm">Remove <span class="visually-hidden"><%= d.first_name %> on <%= dayNames[d.day_of_week] %></span></button>
                     </form>
                   </td>
@@ -50,6 +51,7 @@
       <h3 class="section-gap-sm">Add an officer to the schedule</h3>
       <%- include('../../partials/form-errors') %>
       <form method="post" action="/manage/duty/schedule" class="line-form" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-field">
           <label for="user_id">Officer</label>
           <select id="user_id" name="user_id">
@@ -98,6 +100,7 @@
         <h3 class="file-label section-gap-sm">Set your own code</h3>
         <% if (codeErrors.length > 0) { %><%- include('../../partials/form-errors', { errors: codeErrors }) %><% } %>
         <form method="post" action="/manage/duty/code/custom" class="code-form" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="form-field">
             <label for="custom-code">New office code</label>
             <input type="text" id="custom-code" name="code" value="<%= customCode %>" maxlength="10"
@@ -110,6 +113,7 @@
 
         <p class="code-or" aria-hidden="true">or</p>
         <form method="post" action="/manage/duty/code">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-secondary"><%= office ? 'Generate a random code' : 'Create a random code' %></button>
         </form>
         <p class="hint">Either way, the old code and old QR links stop working at once. Change it weekly, or right away if it leaks.</p>

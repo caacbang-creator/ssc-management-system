@@ -24,6 +24,7 @@
 
     <div class="form-actions">
       <form method="post" action="/manage/events/<%= event.id %>/remove" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-danger">Delete permanently</button>
       </form>
       <a class="btn btn-secondary" href="/manage/events/<%= event.id %>">Keep it</a>

@@ -5,10 +5,28 @@
 //   - only JPG, PNG and WebP, checked twice: the browser's type AND the file's first bytes
 //   - at most 10 files per upload, 5 MB each
 //   - the server picks the file name; the user's file name is never used
+//   - the CSRF token is checked right after multer reads the form (W12); a forged form's files are deleted
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { csrfMatches, csrfRefused } = require('./security');
+
+// Every file multer saved for this request: req.file, a req.files list, or req.files by field name
+function savedFiles(req) {
+  if (req.file) return [req.file];
+  if (Array.isArray(req.files)) return req.files;
+  return Object.values(req.files || {}).flat();
+}
+
+// A file form is multipart, so app.js cannot check its token before multer has read the body.
+// Returns true (and answers 403) when the token is missing or wrong.
+function refuseForgedUpload(req, res) {
+  if (csrfMatches(req)) return false;
+  removeFiles(savedFiles(req));
+  csrfRefused(res);
+  return true;
+}
 
 const MAX_FILES = 10;
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -40,6 +58,7 @@ function photoUpload(folder) {
   // so the route can show it on the form with status 422 instead of a 500 page
   return (req, res, next) => {
     upload.array('photos', MAX_FILES)(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'Each photo must be 5 MB or smaller.'
@@ -74,6 +93,7 @@ function singlePhotoUpload(folder) {
 
   return (req, res, next) => {
     upload.single('photo')(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'The photo must be 5 MB or smaller.'
@@ -112,6 +132,7 @@ function videoUpload(folder) {
 
   return (req, res, next) => {
     upload.single('video')(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'The video must be 250 MB or smaller.'
@@ -164,6 +185,7 @@ function resolutionFilesUpload() {
 
   return (req, res, next) => {
     upload.fields([{ name: 'photo', maxCount: 1 }, { name: 'pdf', maxCount: 1 }])(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'Each file must be 10 MB or smaller.'

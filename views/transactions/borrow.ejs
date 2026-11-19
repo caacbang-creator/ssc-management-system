@@ -57,6 +57,7 @@
         <p>This item can't be requested right now. <a href="/items">See other items</a>.</p>
       <% } else { %>
         <form method="post" action="/transactions/new/borrow" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="item_id" value="<%= item.id %>">
           <div class="form-field">
             <label for="quantity">How many?</label>

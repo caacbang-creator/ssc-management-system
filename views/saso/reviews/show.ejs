@@ -67,11 +67,13 @@
 
           <% if (!isAdmin && !endorsed) { %>
             <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/endorse">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary">Endorse to the SASO head <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
           <% } %>
           <% if (isAdmin && endorsed) { %>
             <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/approve">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary"><%= kind === 'events' ? 'Approve and publish' : 'Acknowledge and publish' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
           <% } else if (isAdmin) { %>
@@ -81,6 +83,7 @@
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks to the organization</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="494" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>

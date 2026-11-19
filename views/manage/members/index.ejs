@@ -35,6 +35,7 @@
               <td>
                 <% if (m.status === 'active' && m.position !== 'president') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/position" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <label for="position-<%= m.id %>" class="visually-hidden">Position of <%= m.first_name %> <%= m.last_name %></label>
                     <select id="position-<%= m.id %>" name="position">
                       <% positions.forEach((p) => { %>
@@ -50,13 +51,16 @@
               <td class="actions">
                 <% if (m.status === 'pending') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-secondary btn-sm">Approve</button>
                   </form>
                   <form method="post" action="/manage/members/<%= m.id %>/reject" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-danger btn-sm">Reject</button>
                   </form>
                 <% } else if (m.position !== 'president') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/remove" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-danger btn-sm">Remove</button>
                   </form>
                 <% } else { %>

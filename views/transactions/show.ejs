@@ -69,6 +69,7 @@
         <% if (t.status === 'pending') { %>
           <p class="hint">Changed your mind? You can cancel until we start reviewing it.</p>
           <form method="post" action="/transactions/<%= t.id %>/cancel">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-danger">Cancel request</button>
           </form>
         <% } %>

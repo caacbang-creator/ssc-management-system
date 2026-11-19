@@ -18,6 +18,7 @@
       <%- include('../partials/form-errors') %>
 
       <form method="post" action="/concerns" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <%# Topic tiles: real radio buttons inside a fieldset, so keyboards and screen readers work as usual %>
         <fieldset class="tile-picker">
           <legend>What is it about?</legend>

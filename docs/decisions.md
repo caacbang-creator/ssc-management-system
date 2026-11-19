@@ -516,3 +516,21 @@ SASO interview** (C30). If SASO answers differently, the change is small and rec
 
 **Why the endorse step:** C32 says the moderator reviews and only the admin approves. Without the endorse
 step the admin could approve a record nobody checked; with it, two different SASO people are always involved.
+
+## C36 — Security hardening without new packages (R4, W12)
+
+**Date:** 2026-11-20 · **Status:** AI-suggested during R4; the team confirms in the PR review.
+
+**Decision:** the W12 checklist is met with hand-written middleware (`middleware/security.js`), so **no new
+package** is installed (C31 still applies to later ones). Each piece is short enough to explain line by line.
+
+| W12 item | How |
+|---|---|
+| CSRF | A random 32-byte token per session (`crypto.randomBytes`), in a hidden `_csrf` field as the first field of all 90 POST forms; compared with `crypto.timingSafeEqual`. Wrong or missing → 403 "form expired". File forms (multipart) are checked in `middleware/upload.js` right after multer reads them, and the saved files are deleted if the token is wrong. `csurf` was not used (deprecated). |
+| Headers / CSP | `default-src 'self'`, no `unsafe-inline`, `object-src 'none'`, `form-action 'self'`, `frame-ancestors 'self'` (the resolution page frames its own PDF); `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin`, `Permissions-Policy`, HSTS only over HTTPS; `X-Powered-By` off. The three inline `style=""` bars on the duty performance page became `.pct-N` classes (steps of 5%). |
+| Login rate limit | In memory: 5 failed tries per (IP + e-mail) and 20 per IP within 15 minutes → 429 with a "wait N minutes" message, even with the right password. A restart clears it (acceptable for one server; a shared store is needed only with several servers). Trade-off: someone can block one account's logins for 15 minutes from the same IP. |
+| Timing | bcrypt runs against a dummy hash when the e-mail is unknown, so response time does not reveal which e-mails exist. |
+| No stack traces | The error handler logs `[error ABCD1234]` with the stack; the page shows only the reference id. A too-large form is 413. `/error-test` removed. |
+| Audit log | Added: `auth.login`, `auth.login_failed` (never the typed e-mail or password), `auth.login_blocked`, `auth.logout`, `org.member.*`. |
+| Session secret | The app refuses to start if `SESSION_SECRET` is missing or shorter than 32 characters. |
+| npm audit | `npm audit fix` (in-range updates of body-parser, multer, qs). `npm audit --omit=dev`: **0 vulnerabilities**. Two moderate findings remain in `nodemon` (dev only, never deployed); the only fix is a breaking downgrade, so it waits for a nodemon release. |

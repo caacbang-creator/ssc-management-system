@@ -41,6 +41,7 @@
         <% if (canWrite) { %>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/financial-reports/budget" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="amount">Budget for <%= schoolYear.replace('-', '–') %> (₱)</label>
               <input type="text" id="amount" name="amount" value="<%= old.amount || '' %>" inputmode="decimal"

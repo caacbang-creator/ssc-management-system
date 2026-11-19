@@ -10,6 +10,7 @@
 
     <%# multipart: the form can carry the item's photo (C27) %>
     <form method="post" action="<%= action %>" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="name">Item name</label>
         <input type="text" id="name" name="name" value="<%= old.name || '' %>" maxlength="100" required>

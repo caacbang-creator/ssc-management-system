@@ -28,6 +28,7 @@
                   <%= roleLabels[u.role] %>
                 <% } else { %>
                   <form method="post" action="/admin/accounts/<%= u.id %>/role" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <label for="role-<%= u.id %>" class="visually-hidden">Role of <%= u.first_name %> <%= u.last_name %></label>
                     <select id="role-<%= u.id %>" name="role">
                       <% roles.forEach((r) => { %>
@@ -42,6 +43,7 @@
               <td class="actions">
                 <% if (u.id !== currentUser.id) { %>
                   <form method="post" action="/admin/accounts/<%= u.id %>/<%= u.is_active ? 'lock' : 'unlock' %>" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-<%= u.is_active ? 'danger' : 'secondary' %> btn-sm"><%= u.is_active ? 'Lock' : 'Unlock' %></button>
                   </form>
                 <% } %>
@@ -80,6 +82,7 @@
                   <td>
                     <% if (u.id !== currentUser.id) { %>
                       <form method="post" action="/admin/accounts/<%= u.id %>/<%= u.is_active ? 'lock' : 'unlock' %>" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="q" value="<%= q %>">
                         <button type="submit" class="btn btn-<%= u.is_active ? 'danger' : 'secondary' %> btn-sm"><%= u.is_active ? 'Lock' : 'Unlock' %></button>
                       </form>

@@ -50,12 +50,14 @@
         <% if (a.status === 'draft' && canWrite) { %>
           <p class="hint">Ready? Send it to the VP or President for approval.</p>
           <form method="post" action="/manage/announcements/<%= a.id %>/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Send for approval <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
           <div class="action-row section-gap">
             <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/edit">Edit draft</a>
             <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/photos">Posters and videos</a>
             <form method="post" action="/manage/announcements/<%= a.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Delete draft</button>
             </form>
           </div>
@@ -65,12 +67,14 @@
 
         <% if (a.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/announcements/<%= a.id %>/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Approve and publish <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
 
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/announcements/<%= a.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>
@@ -93,6 +97,7 @@
           <% } %>
           <% if (canReview) { %>
             <form method="post" action="/manage/announcements/<%= a.id %>/unpublish">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-secondary">Unpublish</button>
             </form>
           <% } %>

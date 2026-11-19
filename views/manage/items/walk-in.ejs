@@ -13,6 +13,7 @@
       <p class="alert alert-info">No item is available right now.</p>
     <% } else { %>
       <form method="post" action="/manage/items/loans" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="form-field">
           <label for="student_no">Borrower's student number</label>
           <input type="text" id="student_no" name="student_no" value="<%= old.student_no || '' %>" maxlength="10"
