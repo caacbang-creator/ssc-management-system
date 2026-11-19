@@ -34,7 +34,7 @@ async function listQueue(kind) {
 async function findOwner(kind, id) {
   const { table } = KINDS[kind];
   const [rows] = await pool.query(
-    `SELECT r.id, r.org_id, r.status, r.saso_endorsed_by,
+    `SELECT r.id, r.org_id, r.title, r.status, r.created_by, r.saso_endorsed_by,
             CONCAT(e.first_name, ' ', e.last_name) AS endorser_name
      FROM ${table} r LEFT JOIN users e ON e.id = r.saso_endorsed_by
      WHERE r.id = ? AND r.status <> 'draft'`,

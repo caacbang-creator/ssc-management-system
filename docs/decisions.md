@@ -534,3 +534,22 @@ package** is installed (C31 still applies to later ones). Each piece is short en
 | Audit log | Added: `auth.login`, `auth.login_failed` (never the typed e-mail or password), `auth.login_blocked`, `auth.logout`, `org.member.*`. |
 | Session secret | The app refuses to start if `SESSION_SECRET` is missing or shorter than 32 characters. |
 | npm audit | `npm audit fix` (in-range updates of body-parser, multer, qs). `npm audit --omit=dev`: **0 vulnerabilities**. Two moderate findings remain in `nodemon` (dev only, never deployed); the only fix is a breaking downgrade, so it waits for a nodemon release. |
+
+## C37 — E-mail notifications with nodemailer (R5, W13)
+
+**Date:** 2026-11-20 · **Status:** recorded **before** `npm install` (C31); the team confirms in the PR review.
+
+**Package:** `nodemailer` **10.3.1**, pinned exactly (`--save-exact`). It is the usual way to send e-mail from
+Node, has no dependencies of its own, and the W13 handout asks for one third-party service. Version 10.3.1 was
+chosen because it is about three weeks old; the newest release (10.6.0) was four days old on this date.
+
+**What is sent (short, plain text, no personal data other than the receiver's own):**
+- a membership request approved or rejected (to the student)
+- an accreditation returned, approved or rejected (to the organization President who sent it)
+- an activity proposal or financial report returned or approved by SASO (to its author)
+- a concern answered (to the student; never for anonymous concerns)
+
+**Rules:** `mailer.js` (next to `db.js`) never throws: a failed or slow e-mail is logged and the main action has
+already succeeded (W13 "failure never breaks the main action"). Routes do not wait for it. Without SMTP settings
+in `.env` the mailer only logs "would send to ..." — the demo and the tests need no mail server. SMTP passwords
+live only in `.env`.

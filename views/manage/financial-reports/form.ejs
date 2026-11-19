@@ -17,7 +17,8 @@
     <%# ---------- Heading: the same place as the published report's title and period ---------- %>
     <div class="page-heading sheet-heading">
       <div>
-        <p class="eyebrow"><%= title %> &middot; Draft</p>
+        <%# The page heading: the title field below is the report's own title %>
+        <h1 class="eyebrow"><%= title %> &middot; Draft</h1>
         <div class="form-field">
           <label for="title">Report title</label>
           <input type="text" id="title" name="title" class="sheet-title" value="<%= old.title || '' %>" maxlength="150"

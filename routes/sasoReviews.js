@@ -10,6 +10,8 @@ const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
 const auditModel = require('../models/auditModel');
+const userModel = require('../models/userModel');
+const mailer = require('../mailer');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -76,6 +78,18 @@ router.get('/:kind/:id', async (req, res, next) => {
   }
 });
 
+// Tells the author what SASO decided (C37). Never waits, never fails the action.
+async function tellAuthor(kind, owner, outcome) {
+  const contact = await userModel.findContact(owner.created_by);
+  if (!contact) return;
+  const what = kind === 'events' ? 'activity proposal' : 'financial report';
+  mailer.notify(contact.email, `SASO ${outcome} your ${what}`, [
+    `Hi ${contact.first_name},`,
+    `SASO has ${outcome} "${owner.title}".`,
+    outcome === 'returned' ? 'It is a draft again; open it to read the remarks.' : 'It is now published.'
+  ], `/manage/${kind}/${owner.id}`);
+}
+
 // After a status change that changed nothing: unknown id -> 404, otherwise a clear message
 async function refuseOrNotFound(req, res, kind, id, message) {
   const owner = await sasoReviewModel.findOwner(kind, id);
@@ -109,6 +123,7 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record endorsed by a SASO moderator can be approved.');
     const owner = await sasoReviewModel.findOwner(kind, id);
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.approve`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: owner.org_id });
+    await tellAuthor(kind, owner, 'approved');
     req.session.flash = {
       type: 'success',
       message: kind === 'events' ? 'Activity approved and published.' : 'Report acknowledged and published.'
@@ -133,6 +148,7 @@ router.post('/:kind/:id/return', async (req, res, next) => {
     const changed = await sasoReviewModel.returnToOrg(kind, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record waiting for SASO can be returned.');
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.return`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: loaded.owner.org_id });
+    await tellAuthor(kind, loaded.owner, 'returned');
     req.session.flash = { type: 'success', message: 'Returned to the organization as a draft with your remarks.' };
     res.redirect(303, `/saso/reviews/${kind}`);
   } catch (err) {

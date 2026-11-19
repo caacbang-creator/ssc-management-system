@@ -59,10 +59,14 @@
                     <button type="submit" class="btn btn-danger btn-sm">Reject</button>
                   </form>
                 <% } else if (m.position !== 'president') { %>
-                  <form method="post" action="/manage/members/<%= m.id %>/remove" class="inline-form">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-                  </form>
+                  <details class="confirm">
+                    <summary class="btn btn-danger btn-sm">Remove<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></summary>
+                    <form method="post" action="/manage/members/<%= m.id %>/remove" class="confirm-box">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <p>Remove <%= m.first_name %> from this school year's roster?</p>
+                      <button type="submit" class="btn btn-danger btn-sm">Yes, remove</button>
+                    </form>
+                  </details>
                 <% } else { %>
                   <span class="muted">—</span>
                 <% } %>

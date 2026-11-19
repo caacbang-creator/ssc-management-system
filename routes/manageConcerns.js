@@ -2,6 +2,7 @@
 // Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
 const express = require('express');
 const concernModel = require('../models/concernModel');
+const mailer = require('../mailer');
 
 const router = express.Router();
 
@@ -77,6 +78,13 @@ router.post('/:id/respond', async (req, res, next) => {
     }
     const changed = await concernModel.respond(id, req.user.id, response);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only concerns under review can be responded to.');
+    const concern = await concernModel.findById(id);
+    if (concern && !concern.is_anonymous && concern.submitter_email) {
+      // The response itself is not in the e-mail: the student reads it after logging in
+      mailer.notify(concern.submitter_email, `Your concern ${concern.reference_no} was answered`, [
+        'The SSC has answered your concern. Log in to read the response.'
+      ], `/concerns/${id}`);
+    }
     req.session.flash = { type: 'success', message: 'Response saved. The student can now see it.' };
     res.redirect(303, `/manage/concerns/${id}`);
   } catch (err) {

@@ -5,6 +5,8 @@
 const express = require('express');
 const orgMemberModel = require('../models/orgMemberModel');
 const auditModel = require('../models/auditModel');
+const userModel = require('../models/userModel');
+const mailer = require('../mailer');
 const { SSC_ORG_ID } = require('../models/organizationModel');
 
 const router = express.Router();
@@ -46,6 +48,16 @@ async function decide(req, res, next, status, message) {
     const changed = id ? await orgMemberModel.decide(req.org.id, id, status, req.user.id) : 0;
     if (changed === 0) return notFound(res);
     await auditModel.record(req, `org.member.${status === 'active' ? 'approve' : 'reject'}`, { targetType: 'org_member', targetId: id, orgId: req.org.id });
+    const member = await orgMemberModel.findInOrg(req.org.id, id);
+    const contact = member ? await userModel.findContact(member.user_id) : null;
+    if (contact) {
+      mailer.notify(contact.email, `${req.org.acronym} membership ${status === 'active' ? 'approved' : 'not approved'}`, [
+        `Hi ${contact.first_name},`,
+        status === 'active'
+          ? `Your request to join ${req.org.name} (${req.org.acronym}) was approved. Welcome!`
+          : `Your request to join ${req.org.name} (${req.org.acronym}) was not approved this school year.`
+      ], '/profile');
+    }
     req.session.flash = { type: 'success', message };
     res.redirect(303, '/manage/members');
   } catch (err) {

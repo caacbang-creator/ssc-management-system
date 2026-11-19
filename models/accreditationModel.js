@@ -18,7 +18,7 @@ const ITEM_KEYS = ITEMS.map(([key]) => key);
 
 const COLUMNS = `a.id, a.org_id, a.school_year, a.status, a.org_remarks, a.saso_remarks, a.submitted_at,
   a.decided_at, a.updated_at, o.name AS org_name, o.acronym AS org_acronym, o.status AS org_status,
-  CONCAT(s.first_name, ' ', s.last_name) AS submitter_name,
+  a.submitted_by, CONCAT(s.first_name, ' ', s.last_name) AS submitter_name,
   CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name,
   CONCAT(d.first_name, ' ', d.last_name) AS decider_name,
   (SELECT COUNT(*) FROM accreditation_items i WHERE i.accreditation_id = a.id AND i.is_received = 1) AS received_count`;

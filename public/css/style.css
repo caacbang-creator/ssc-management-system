@@ -215,6 +215,12 @@ a:hover {
 }
 
 /* ---------- Header and nav ---------- */
+/* WCAG 2.2 "Focus not obscured" (2.4.11): when Tab or a #link scrolls the page, stop below the sticky
+   header so the focused field is never hidden under it */
+html {
+  scroll-padding-top: 6rem;
+}
+
 /* Top line of the Z: logo on the left, the account button (Register / Dashboard) on the far right */
 .site-header {
   position: sticky;
@@ -5552,10 +5558,10 @@ img.team-avatar {
 .notice {
   margin: 1rem 0;
   padding: 0.75rem 1rem;
-  border-left: 4px solid var(--blue);
+  border-left: 4px solid var(--gold);
   border-radius: var(--radius);
-  background: var(--blue-tint);
-  color: var(--ink);
+  background: var(--field);
+  color: var(--white);
 }
 
 .notice p { margin: 0; }
@@ -5606,17 +5612,16 @@ img.team-avatar {
 
 .org-card {
   flex: 1;
-  color: var(--ink);
-  background: var(--white);
 }
 
-.org-card h2 { margin: 0; font-size: 1.15rem; color: var(--navy); }
+.org-card h2 { margin: 0; font-size: var(--text-lg); color: var(--silver); }
 
 .org-acronym {
   align-self: flex-start;
   padding: 0.25rem 0.6rem;
   border-radius: var(--radius);
-  background: var(--navy);
+  background: var(--night);
+  border: 1px solid var(--gold-soft);
   color: var(--gold);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -5642,12 +5647,12 @@ img.team-avatar {
   margin: 0 0 1rem;
 }
 
-.org-switcher label { margin: 0; font-size: 0.85rem; }
+.org-switcher label { margin: 0; font-size: var(--text-sm); }
 
 .org-switcher select { width: auto; flex: 1; min-width: 6rem; }
 
 /* Long text pages such as the privacy notice */
-.prose h2 { margin-top: 1.5rem; font-size: 1.2rem; color: var(--navy); }
+.prose h2 { margin-top: 1.5rem; font-size: var(--text-lg); color: var(--silver); }
 
 .prose ul { padding-left: 1.25rem; }
 
@@ -5677,3 +5682,30 @@ img.team-avatar {
 .bar-fill,
 .hours-duty,
 .hours-visit { width: var(--pct, 0%); }
+
+/* A destructive action asks once more without JavaScript: <details class="confirm"> (heuristic 5) */
+.confirm {
+  display: inline-block;
+}
+
+.confirm > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.confirm-box {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.confirm-box p {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-sm);
+}

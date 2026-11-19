@@ -17,7 +17,8 @@
     "express": "^4.22.3",
     "express-session": "^1.19.0",
     "multer": "^2.4.0",
-    "mysql2": "^3.24.5"
+    "mysql2": "^3.24.5",
+    "nodemailer": "10.3.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

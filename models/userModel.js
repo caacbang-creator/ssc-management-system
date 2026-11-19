@@ -61,6 +61,12 @@ async function findPasswordHash(id) {
   return rows[0] ? rows[0].password_hash : null;
 }
 
+// Name and e-mail for a notification (C37). Locked accounts get no mail.
+async function findContact(id) {
+  const [rows] = await pool.query('SELECT first_name, email FROM users WHERE id = ? AND is_active = 1', [id]);
+  return rows[0] || null;
+}
+
 // ---------- Superadmin: account management (C32, FR-SU-01..05) ----------
 // Office accounts (SASO staff and system administrators), locked ones too
 async function listStaff() {
@@ -143,6 +149,7 @@ module.exports = {
   setStaffRole,
   setActive,
   findById,
+  findContact,
   findByStudentNo,
   findPasswordHash,
   findByEmailForLogin,
