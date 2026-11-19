@@ -30,6 +30,7 @@ const manageResolutionRoutes = require('./routes/manageResolutions');
 const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
 const announcementModel = require('./models/announcementModel');
+const userModel = require('./models/userModel');
 const eventModel = require('./models/eventModel');
 
 if (!process.env.SESSION_SECRET) {
@@ -68,8 +69,15 @@ app.locals.roleLabels = {
   treasurer: 'Treasurer',
   secretary: 'Secretary',
   property_custodian: 'Property Custodian',
-  president: 'President'
+  president: 'President',
+  saso_moderator: 'SASO Moderator',
+  saso_admin: 'SASO Administrator',
+  superadmin: 'System Administrator'
 };
+
+// True for the SSC officer roles only (not student, SASO or superadmin). Used by nav.ejs and the
+// sidebar; cosmetic only, the routers check roles on the server.
+app.locals.isSscOfficer = (role) => userModel.SSC_OFFICER_ROLES.includes(role);
 
 // Used in views: '12350.5' -> '₱12,350.50' and '-500' -> '-₱500.00'
 app.locals.formatMoney = (value) => {
@@ -145,7 +153,7 @@ app.use(loadUser);
 // (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check roles.
 app.use((req, res, next) => {
   const officerPage = req.path === '/dashboard' || req.path.startsWith('/manage/') || req.path.startsWith('/office/');
-  res.locals.showSidebar = Boolean(req.user && req.user.role !== 'student' && officerPage);
+  res.locals.showSidebar = Boolean(req.user && app.locals.isSscOfficer(req.user.role) && officerPage);
   // Shown or hidden with the header's Menu button (POST /preferences/sidebar); hidden by default
   res.locals.sidebarOpen = Boolean(req.session.sidebarOpen);
   next();

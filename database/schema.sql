@@ -1,4 +1,5 @@
--- SSC Student Organization Management System - database schema
+-- CSPC Student Organization Management System - database schema
+-- Round 2 (C28): many organizations; the SSC is organization #1.
 -- Works on MySQL 8 and MariaDB 10.4+ (XAMPP).
 -- WARNING: running this file DELETES all existing data in ssc_db.
 
@@ -9,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS org_members;
 DROP TABLE IF EXISTS office_logs;
 DROP TABLE IF EXISTS duty_schedule;
 DROP TABLE IF EXISTS office_code;
@@ -32,27 +34,99 @@ DROP TABLE IF EXISTS announcements;
 DROP TABLE IF EXISTS officers;
 DROP TABLE IF EXISTS committees;
 DROP TABLE IF EXISTS about_ssc;
+DROP TABLE IF EXISTS venues;
+DROP TABLE IF EXISTS organizations;
 DROP TABLE IF EXISTS users;
 
 -- ---------------------------------------------------------------
 -- users: login accounts. Everyone starts as a student.
+-- Round 2 (C32): saso_moderator (SASO staff), saso_admin (SASO head) and superadmin
+-- (system administrator outside SASO). R1 TRANSITION: the old SSC officer values stay in the
+-- ENUM until R2 moves officer positions to org_members.
 -- ---------------------------------------------------------------
 CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  student_no VARCHAR(20) NOT NULL,
+  student_no VARCHAR(20) NULL,            -- NULL for SASO and superadmin accounts (not students)
   first_name VARCHAR(60) NOT NULL,
   last_name VARCHAR(60) NOT NULL,
   email VARCHAR(120) NOT NULL,
   password_hash CHAR(60) NOT NULL,
-  role ENUM('student', 'pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian', 'president')
+  role ENUM('student', 'pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian', 'president',
+            'saso_moderator', 'saso_admin', 'superadmin')
     NOT NULL DEFAULT 'student',
   requested_role ENUM('pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian') NULL,
   officer_request_status ENUM('none', 'pending', 'rejected') NOT NULL DEFAULT 'none',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,     -- 0 = locked or deactivated by the superadmin (FR-SU-01/02)
+  privacy_consent_at DATETIME NULL,            -- when the user accepted the privacy notice (FR-PRV-01)
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),
   UNIQUE KEY uq_users_email (email),
   INDEX idx_users_request (officer_request_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- organizations (C28): every student-led organization SASO oversees. The SSC is id 1.
+-- The category values are a default until the SASO interview (question A2) confirms them.
+-- ---------------------------------------------------------------
+CREATE TABLE organizations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  acronym VARCHAR(20) NOT NULL,
+  category ENUM('student_government', 'academic', 'non_academic') NOT NULL,
+  status ENUM('pending', 'active', 'probation', 'inactive') NOT NULL DEFAULT 'pending',
+  description VARCHAR(1000) NULL,
+  adviser_name VARCHAR(120) NULL,          -- advisers do not log in (Won't, C30)
+  adviser_email VARCHAR(120) NULL,
+  logo_path VARCHAR(255) NULL,             -- directory logo (FR-DIR-01); NULL = acronym badge
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_organizations_name (name),
+  UNIQUE KEY uq_organizations_acronym (acronym),
+  INDEX idx_organizations_status (status, category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- org_members (C28, C33): who belongs to which organization, with which position, in which
+-- school year. A student can be Treasurer of one organization and a member of another.
+-- A new school year adds new rows; the previous year's officers are kept (FR-TRM-01).
+-- "Only one active President per organization per year" is checked in the route (R2):
+-- MySQL cannot put a UNIQUE on only some rows.
+-- ---------------------------------------------------------------
+CREATE TABLE org_members (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,            -- e.g. '2026-2027'
+  position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian')
+    NOT NULL DEFAULT 'member',
+  status ENUM('pending', 'active', 'rejected') NOT NULL DEFAULT 'pending',
+  decided_by INT UNSIGNED NULL,            -- who approved or rejected the request
+  decided_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_org_members (org_id, user_id, school_year),   -- one row per person per org per year
+  INDEX idx_org_members_user (user_id, status),
+  INDEX idx_org_members_position (org_id, school_year, position, status),
+  CONSTRAINT chk_org_members_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$'),
+  CONSTRAINT fk_org_members_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_org_members_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_org_members_decider FOREIGN KEY (decided_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- venues (C33, FR-ACT-02): the campus venues list managed by the SASO admin, used for the
+-- venue conflict check. An event with venue_id NULL is "to be announced" or off-campus.
+-- ---------------------------------------------------------------
+CREATE TABLE venues (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,  -- retired venues stay for old events
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_venues_name (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -77,15 +151,23 @@ CREATE TABLE about_ssc (
 -- ---------------------------------------------------------------
 CREATE TABLE committees (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   name VARCHAR(100) NOT NULL,
   description VARCHAR(500) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_committees_name (name)
+  UNIQUE KEY uq_committees_name (org_id, name),
+  CONSTRAINT fk_committees_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE officers (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   full_name VARCHAR(120) NOT NULL,
   position VARCHAR(100) NOT NULL,
   committee_id INT UNSIGNED NULL,
@@ -97,8 +179,10 @@ CREATE TABLE officers (
   sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_officers_user (user_id),        -- one directory entry per login (NULLs allowed)
+  UNIQUE KEY uq_officers_user (org_id, user_id), -- one directory entry per login per org (NULLs allowed)
   INDEX idx_officers_order (sort_order),
+  CONSTRAINT fk_officers_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_officers_committee FOREIGN KEY (committee_id)
     REFERENCES committees (id) ON DELETE SET NULL,
   CONSTRAINT fk_officers_user FOREIGN KEY (user_id)
@@ -110,6 +194,9 @@ CREATE TABLE officers (
 -- ---------------------------------------------------------------
 CREATE TABLE announcements (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   title VARCHAR(150) NOT NULL,
   category ENUM('general', 'academic', 'advisory', 'opportunity') NOT NULL DEFAULT 'general',
   body TEXT NOT NULL,
@@ -122,6 +209,9 @@ CREATE TABLE announcements (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_announcements_status (status, published_at),
+  INDEX idx_announcements_org (org_id, status),
+  CONSTRAINT fk_announcements_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_announcements_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_announcements_reviewer FOREIGN KEY (reviewed_by)
@@ -159,9 +249,13 @@ CREATE TABLE announcement_videos (
 -- ---------------------------------------------------------------
 CREATE TABLE events (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   title VARCHAR(150) NOT NULL,
   description TEXT NOT NULL,
-  venue VARCHAR(150) NULL,               -- optional; NULL = "to be announced" (C22)
+  venue VARCHAR(150) NULL,               -- optional; NULL = "to be announced" (C22); free text for off-campus
+  venue_id INT UNSIGNED NULL,            -- campus venue from the list (FR-ACT-02); used by the conflict check
   event_date DATE NOT NULL,
   start_time TIME NOT NULL,
   end_time TIME NULL,
@@ -175,11 +269,17 @@ CREATE TABLE events (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_events_status_date (status, event_date),
+  INDEX idx_events_org (org_id, status),
+  INDEX idx_events_venue_date (venue_id, event_date),   -- venue conflict check (FR-ACT-01)
+  CONSTRAINT fk_events_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT chk_events_capacity CHECK (capacity IS NULL OR capacity > 0),
   CONSTRAINT fk_events_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_events_reviewer FOREIGN KEY (reviewed_by)
-    REFERENCES users (id) ON DELETE SET NULL
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_events_venue FOREIGN KEY (venue_id)
+    REFERENCES venues (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One row per student per event. UNIQUE blocks duplicate registration.
@@ -338,14 +438,19 @@ CREATE TABLE item_loans (
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One budget for the whole school year (C18). Spent and remaining are COMPUTED from the
--- published reports of that year, never stored.
+-- One budget per organization per school year (C18, C28). Spent and remaining are COMPUTED from
+-- the published reports of that year, never stored.
 CREATE TABLE annual_budgets (
-  school_year CHAR(9) PRIMARY KEY,          -- e.g. '2026-2027'
+  -- R1 TRANSITION: DEFAULT 1 (= SSC); removed in R2
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  school_year CHAR(9) NOT NULL,             -- e.g. '2026-2027'
   amount DECIMAL(12, 2) NOT NULL,
   updated_by INT UNSIGNED NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (org_id, school_year),
   CONSTRAINT chk_annual_budget_amount CHECK (amount >= 0),
+  CONSTRAINT fk_annual_budget_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_annual_budget_editor FOREIGN KEY (updated_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -353,6 +458,9 @@ CREATE TABLE annual_budgets (
 -- A liquidation report. Its totals come from its expense and sales lines (computed in the SELECT).
 CREATE TABLE financial_reports (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   title VARCHAR(150) NOT NULL,
   school_year CHAR(9) NOT NULL,             -- counts toward this year's annual budget
   period_start DATE NOT NULL,
@@ -367,6 +475,9 @@ CREATE TABLE financial_reports (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_financial_status (status, published_at),
   INDEX idx_financial_year (school_year, status),
+  INDEX idx_financial_org (org_id, status),
+  CONSTRAINT fk_financial_reports_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT chk_financial_period CHECK (period_end >= period_start),
   CONSTRAINT fk_financial_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
@@ -408,6 +519,9 @@ CREATE TABLE financial_report_sales (
 -- ---------------------------------------------------------------
 CREATE TABLE resolutions (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   resolution_no VARCHAR(30) NOT NULL,
   title VARCHAR(255) NOT NULL,      -- official titles are long (up to about 220 characters)
   body TEXT NOT NULL,
@@ -421,8 +535,10 @@ CREATE TABLE resolutions (
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_resolutions_no (resolution_no),
+  UNIQUE KEY uq_resolutions_no (org_id, resolution_no),
   INDEX idx_resolutions_status (status, published_at),
+  CONSTRAINT fk_resolutions_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_resolutions_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_resolutions_reviewer FOREIGN KEY (reviewed_by)
@@ -434,6 +550,9 @@ CREATE TABLE resolutions (
 -- ---------------------------------------------------------------
 CREATE TABLE documents (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
+  -- default so every INSERT must name its organization.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   title VARCHAR(150) NOT NULL,
   doc_type ENUM('minutes', 'memorandum', 'letter', 'other') NOT NULL,
   body TEXT NOT NULL,
@@ -445,6 +564,9 @@ CREATE TABLE documents (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_documents_status (status, published_at),
+  INDEX idx_documents_org (org_id, status),
+  CONSTRAINT fk_documents_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_documents_author FOREIGN KEY (created_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_documents_reviewer FOREIGN KEY (reviewed_by)

@@ -1,6 +1,11 @@
 // All SQL for the users table
 const pool = require('../db');
 
+// The SSC officer roles (C25 office duty, sidebar, nav). R1 TRANSITION: SASO and superadmin
+// accounts are not students but are NOT SSC officers either, so "role <> student" is no longer
+// enough. R2 replaces this list with org_members positions.
+const SSC_OFFICER_ROLES = ['pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian', 'president'];
+
 // Used on every request to load the logged-in user (never returns the password hash)
 async function findById(id) {
   const [rows] = await pool.query(
@@ -88,27 +93,28 @@ async function findByStudentNo(studentNo) {
 }
 
 // ---------- Office duty (C25) ----------
-// Officers = every user whose role is not student, with their directory photo and position
+// Officers = every user with an SSC officer role, with their directory photo and position
 // (officers.user_id links a directory entry to a login; NULL photo = initials are shown)
 async function listOfficers() {
   const [rows] = await pool.query(
     `SELECT u.id, u.first_name, u.last_name, u.role, o.photo_path, o.position
      FROM users u
      LEFT JOIN officers o ON o.user_id = u.id
-     WHERE u.role <> 'student'
-     ORDER BY COALESCE(o.sort_order, 999), u.first_name`
+     WHERE u.role IN (?)
+     ORDER BY COALESCE(o.sort_order, 999), u.first_name`,
+    [SSC_OFFICER_ROLES]
   );
   return rows;
 }
 
-// One officer (not a student) with photo, or null
+// One SSC officer with photo, or null
 async function findOfficerById(id) {
   const [rows] = await pool.query(
     `SELECT u.id, u.first_name, u.last_name, u.role, o.photo_path, o.position
      FROM users u
      LEFT JOIN officers o ON o.user_id = u.id
-     WHERE u.id = ? AND u.role <> 'student'`,
-    [id]
+     WHERE u.id = ? AND u.role IN (?)`,
+    [id, SSC_OFFICER_ROLES]
   );
   return rows[0] || null;
 }
@@ -121,6 +127,7 @@ async function findPasswordHash(id) {
 }
 
 module.exports = {
+  SSC_OFFICER_ROLES,
   findById,
   findByStudentNo,
   listOfficers,

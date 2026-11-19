@@ -63,7 +63,14 @@ async function main() {
       ['paolo', '2025-10009', 'Paolo', 'Reyes', 'paolo.reyes@my.cspc.edu.ph', 'student', null, 'none'],
       ['aisha', '2025-10010', 'Aisha', 'Mamalinta', 'aisha.mamalinta@my.cspc.edu.ph', 'student', null, 'none'],
       ['liza', '2025-10011', 'Liza', 'Ramos', 'liza.ramos@my.cspc.edu.ph', 'student', 'pro', 'pending'],
-      ['joshua', '2026-10012', 'Joshua', 'Tan', 'joshua.tan@my.cspc.edu.ph', 'student', null, 'none']
+      ['joshua', '2026-10012', 'Joshua', 'Tan', 'joshua.tan@my.cspc.edu.ph', 'student', null, 'none'],
+      ['mika', '2025-10013', 'Mika', 'Dela Peña', 'mika.delapena@my.cspc.edu.ph', 'student', null, 'none'],
+      ['rafael', '2024-10014', 'Rafael', 'Odicta', 'rafael.odicta@my.cspc.edu.ph', 'student', null, 'none'],
+      // SASO and the system administrator (C32): FAKE demo accounts, no student number.
+      // The superadmin is created ONLY here; no form in the app can create one.
+      ['superadmin', null, 'Arnel', 'Bautista', 'superadmin.demo@cspc.edu.ph', 'superadmin', null, 'none'],
+      ['sasoAdmin', null, 'Rosario', 'Villanueva', 'saso.head.demo@cspc.edu.ph', 'saso_admin', null, 'none'],
+      ['sasoModerator', null, 'Nor-Ain', 'Pangandaman', 'saso.staff.demo@cspc.edu.ph', 'saso_moderator', null, 'none']
     ];
     const ids = {};
     for (const [key, studentNo, first, last, email, role, requestedRole, requestStatus] of users) {
@@ -76,6 +83,67 @@ async function main() {
       ids[key] = result.insertId;
     }
     const { president, vpInternal, pro, treasurer, secretary, custodian, paolo, aisha, liza } = ids;
+
+    // ---------- organizations (C28) ----------
+    // The SSC MUST be inserted first: it is id 1, the default org_id of every Round 1 table
+    // (R1 transition). The other two are FAKE sample organizations for testing organization
+    // scoping in R2; they get no news or events until R2, so the SSC pages do not show them.
+    const organizations = [
+      ['Supreme Student Council', 'SSC', 'student_government', 'active',
+        'The highest student governing body of Camarines Sur Polytechnic Colleges.', null, null],
+      ['Young Educators’ Circle', 'YEC', 'academic', 'active',
+        'Sample organization: future teachers who run tutorial and reading programs.',
+        'Teresita Magistrado', 'adviser.yec.demo@cspc.edu.ph'],
+      ['Lakbay Mountaineering Club', 'LAKBAY', 'non_academic', 'pending',
+        'Sample organization: outdoor and environmental activities. Waiting for accreditation.',
+        'Dante Cuya', 'adviser.lakbay.demo@cspc.edu.ph']
+    ];
+    const orgIds = {};
+    for (const [name, acronym, category, status, description, adviser, adviserEmail] of organizations) {
+      const [result] = await conn.query(
+        `INSERT INTO organizations (name, acronym, category, status, description, adviser_name, adviser_email)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [name, acronym, category, status, description, adviser, adviserEmail]
+      );
+      orgIds[acronym] = result.insertId;
+    }
+    if (orgIds.SSC !== 1) throw new Error('The SSC must be organization id 1 (R1 default org_id).');
+
+    // ---------- organization members, SY 2026-2027 (C28, FR-TRM-01) ----------
+    // R1 TRANSITION: the SSC officers keep their users.role too, so Round 1 pages still work.
+    // R2 makes org_members the only source of positions.
+    const schoolYear = '2026-2027';
+    const members = [
+      // org, user key, position, status
+      ['SSC', 'president', 'president', 'active'],
+      ['SSC', 'vpInternal', 'vp_internal', 'active'],
+      ['SSC', 'vpExternal', 'member', 'active'],     // VP External and Auditor have no system position
+      ['SSC', 'secretary', 'secretary', 'active'],
+      ['SSC', 'treasurer', 'treasurer', 'active'],
+      ['SSC', 'auditor', 'member', 'active'],
+      ['SSC', 'pro', 'pro', 'active'],
+      ['SSC', 'custodian', 'property_custodian', 'active'],
+      ['SSC', 'paolo', 'member', 'active'],
+      ['SSC', 'liza', 'member', 'pending'],
+      ['YEC', 'mika', 'president', 'active'],
+      ['YEC', 'rafael', 'treasurer', 'active'],
+      ['YEC', 'paolo', 'member', 'active'],          // one student, two organizations
+      ['YEC', 'aisha', 'member', 'pending'],
+      ['LAKBAY', 'joshua', 'president', 'active']
+    ];
+    for (const [org, userKey, position, status] of members) {
+      await conn.query(
+        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [orgIds[org], ids[userKey], schoolYear, position, status,
+          status === 'active' ? ids.sasoAdmin : null, status === 'active' ? dayFromToday(-90) : null]
+      );
+    }
+
+    // ---------- campus venues (FR-ACT-02) ----------
+    for (const venue of ['Gymnasium', 'Covered Court', 'Audio-Visual Room', 'Library Function Hall', 'Open Field']) {
+      await conn.query('INSERT INTO venues (name) VALUES (?)', [venue]);
+    }
 
     // ---------- About SSC (the single row) ----------
     await conn.query(
@@ -514,7 +582,10 @@ async function main() {
       }
     }
 
-    console.log(`Seed complete: ${users.length} users. Pending officer request: Liza Ramos (id ${liza}).`);
+    console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
+    console.log(`Pending officer request: Liza Ramos (id ${liza}).`);
+    console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');
+    console.log('system administrator: superadmin.demo@cspc.edu.ph. These roles have no pages until R2/R3.');
     console.log(`Office code for check-in: ${officeCode} (the President can regenerate it).`);
     console.log('All demo accounts use the SEED_PASSWORD from .env.');
   } finally {
