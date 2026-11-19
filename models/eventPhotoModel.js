@@ -17,15 +17,16 @@ async function listForEvent(eventId) {
 
 // Newest photos across completed events (for the dashboard strip).
 // limit is a number set in the route, never user input.
-async function listRecent(limit) {
+// Photos of one organization's completed events, newest first
+async function listRecent(orgId, limit) {
   const [rows] = await pool.query(
     `SELECT p.id, p.file_path, p.caption, e.id AS event_id, e.title
      FROM event_photos p
      JOIN events e ON e.id = p.event_id
-     WHERE e.status = 'completed'
+     WHERE e.status = 'completed' AND e.org_id = ?
      ORDER BY e.event_date DESC, p.sort_order ASC
      LIMIT ?`,
-    [limit]
+    [orgId, limit]
   );
   return rows;
 }

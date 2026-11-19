@@ -148,10 +148,14 @@ Positions: `member`, `pro`, `vp_internal`, `treasurer`, `secretary`, `property_c
 - A record the user does not own → **404** (not 403). Ownership goes **inside the SQL**:
   `WHERE id = ? AND user_id = ?`.
 - Status transitions are checked on the server; illegal transitions are refused.
-- **Round 2:** organization pages live under `/orgs/:orgId/manage/...` and are protected at the mount by
-  `requireOrgRole(...positions)`, which loads the user's position **for that `orgId`** from `org_members`
-  (active rows only). Every query on those pages includes `AND org_id = ?`. A record of another
-  organization → **404**. Never trust an `org_id` sent in a form body; take it from the checked URL.
+- **Round 2 (C34):** officer pages stay under `/manage/...` and act on the user's **active organization**
+  (`req.org`). `loadUser` reads `req.session.orgId` and accepts it only if the user is an active officer
+  of that organization **right now** (`org_members`, current school year); otherwise it falls back to their
+  first officer organization. Mounts use `requireOrgRole(...positions)` (position in `req.org`) or
+  `requireSscRole(...)` for the SSC services (C29). Every query on those pages includes `AND org_id = ?`
+  with `req.org.id`. A record of another organization → **404**. Never trust an `org_id` sent in a form
+  body or URL; the organization switcher (POST `/preferences/organization`) only accepts an organization
+  the user is an officer of.
 
 ## 4a. System roles and the SASO layer (Round 2, C28/C30)
 
@@ -388,7 +392,7 @@ M3 must be merged before any `/manage` routes are built.
 |---|---|---|
 | R0 | Requirements Document for the SASO client, SASO interview, critique-to-change table, CLAUDE.md + decisions | W3–4, W17 |
 | R1 | Schema: `organizations`, `org_members`, `org_id` on content tables; seed SSC as organization #1 | W6 |
-| R2 | System roles, `requireOrgRole`, routes under `/orgs/:orgId/manage`, cross-organization 404 checks | W11 |
+| R2 | System roles, `requireOrgRole` / `requireSscRole`, active organization (C34), cross-organization 404 checks | W11 |
 | R3 | SASO features: registry, accreditation, activity proposal and financial report review (as confirmed) | W4, W6 |
 | R4 | Security hardening: CSRF, headers/CSP, login rate limit, audit log, error reference ids | W12 |
 | R5 | Heuristic evaluation, accessibility fixes, e-mail notification | W13 |

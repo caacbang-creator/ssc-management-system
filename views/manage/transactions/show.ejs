@@ -4,8 +4,8 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const t = transaction;
-  const canProcess = ['pro', 'president'].includes(currentUser.role);
-  const canDecide = ['vp_internal', 'president'].includes(currentUser.role);
+  const canProcess = ['pro', 'president'].includes(sscPosition);
+  const canDecide = ['vp_internal', 'president'].includes(sscPosition);
 
   let steps = ['Received', 'Under review', 'Approved', 'Completed'];
   let current = ['pending', 'under_review', 'approved', 'completed'].indexOf(t.status);

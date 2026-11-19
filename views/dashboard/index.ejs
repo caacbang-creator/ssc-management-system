@@ -6,6 +6,8 @@
   const waitingTasks = tasks.filter((t) => t.count > 0);
   const waiting = tasks.reduce((sum, t) => sum + t.count, 0);
   const isOfficer = tasks.length > 0;
+  const isSscOfficer = Boolean(sscPosition && sscPosition !== 'member');
+  const pendingMemberships = memberships.filter((m) => m.status === 'pending');
 
   // Icon for a task, chosen from the page it links to
   const taskIcon = (href) => {
@@ -15,7 +17,7 @@
     if (href.includes('transactions')) return 'clipboard';
     if (href.includes('items')) return 'box';
     if (href.includes('financial')) return 'money';
-    if (href.includes('officer-requests')) return 'users';
+    if (href.includes('members')) return 'users';
     return 'file';
   };
 
@@ -32,18 +34,21 @@
   <div class="dash-head">
     <div>
       <h1><%= hello %>, <%= currentUser.first_name %></h1>
-      <p class="meta"><%= roleLabels[currentUser.role] %> &middot; <%= todayText %></p>
+      <p class="meta">
+        <% if (activeOrg) { %><%= positionLabels[activeOrg.position] %>, <%= activeOrg.acronym %><% } else { %><%= roleLabels[currentUser.role] %><% } %>
+        &middot; <%= todayText %>
+      </p>
     </div>
     <div class="action-row">
-      <% if (isOfficer) { %>
+      <% if (isSscOfficer) { %>
         <a class="btn btn-secondary" href="/office/check-in">Office check-in</a>
       <% } %>
       <a class="btn btn-primary" href="/transactions">Book a service</a>
     </div>
   </div>
 
-  <% if (currentUser.officer_request_status === 'pending') { %>
-    <p class="alert alert-info">Your officer role request is waiting for the President.</p>
+  <% if (pendingMemberships.length > 0) { %>
+    <p class="alert alert-info">Waiting for approval: <%= pendingMemberships.map((m) => m.org_acronym).join(', ') %>. The organization's President will review your request.</p>
   <% } %>
 
   <%# ---------- One row of numbers ---------- %>

@@ -1,18 +1,18 @@
 // Other SSC documents: the Secretary submits, ONLY the President publishes (decision C2-B).
-// Mounted in app.js with requireRole('secretary', 'president').
+// Mounted in app.js with requireOrgRole('secretary', 'president').
 //   writers (Secretary, President): create, edit, delete drafts, submit
 //   publisher (President): publish, return with remarks, unpublish
 const express = require('express');
 const documentModel = require('../models/documentModel');
-const { requireRole } = require('../middleware/auth');
+const { requireOrgRole } = require('../middleware/auth');
 
 const router = express.Router();
 
 const BASE = '/manage/documents';
 const STATUSES = ['draft', 'pending', 'published'];
 const DOC_TYPES = ['minutes', 'memorandum', 'letter', 'other'];
-const writersOnly = requireRole('secretary', 'president');
-const publisherOnly = requireRole('president');
+const writersOnly = requireOrgRole('secretary', 'president');
+const publisherOnly = requireOrgRole('president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -47,7 +47,7 @@ function toRecord(old) {
 }
 
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await documentModel.findById(id);
+  const existing = await documentModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `${BASE}/${id}`);
@@ -60,7 +60,7 @@ function renderForm(res, status, title, action, errors, old, remarks) {
 router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const documents = await documentModel.listForManage(status);
+    const documents = await documentModel.listForManage(req.org.id, status);
     res.render('manage/documents/index', { title: 'Manage documents', documents, status });
   } catch (err) {
     next(err);
@@ -75,7 +75,7 @@ router.post('/', writersOnly, async (req, res, next) => {
   try {
     const { old, errors } = validate(req.body);
     if (errors.length > 0) return renderForm(res, 422, 'New document', BASE, errors, old, null);
-    const id = await documentModel.create(toRecord(old), req.user.id);
+    const id = await documentModel.create(req.org.id, toRecord(old), req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it to the President when it is ready.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -86,7 +86,7 @@ router.post('/', writersOnly, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const doc = id ? await documentModel.findById(id) : null;
+    const doc = id ? await documentModel.findById(req.org.id, id) : null;
     if (!doc) return notFound(res);
     res.render('manage/documents/show', { title: doc.title, doc, errors: [], oldRemarks: '' });
   } catch (err) {
@@ -97,7 +97,7 @@ router.get('/:id', async (req, res, next) => {
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const doc = id ? await documentModel.findById(id) : null;
+    const doc = id ? await documentModel.findById(req.org.id, id) : null;
     if (!doc) return notFound(res);
     if (doc.status !== 'draft') {
       req.session.flash = { type: 'error', message: 'Only drafts can be edited.' };
@@ -115,11 +115,11 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const { old, errors } = validate(req.body);
     if (errors.length > 0) {
-      const existing = await documentModel.findById(id);
+      const existing = await documentModel.findById(req.org.id, id);
       if (!existing) return notFound(res);
       return renderForm(res, 422, 'Edit document', `${BASE}/${id}`, errors, old, existing.review_remarks);
     }
-    const changed = await documentModel.updateDraft(id, toRecord(old));
+    const changed = await documentModel.updateDraft(req.org.id, id, toRecord(old));
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be edited.');
     req.session.flash = { type: 'success', message: 'Draft updated.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -132,7 +132,7 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await documentModel.deleteDraft(id);
+    const changed = await documentModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published documents are unpublished instead.');
     req.session.flash = { type: 'success', message: 'Draft deleted.' };
     res.redirect(303, BASE);
@@ -145,7 +145,7 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await documentModel.submit(id);
+    const changed = await documentModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted.');
     req.session.flash = { type: 'success', message: 'Submitted to the President for publishing.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -158,7 +158,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await documentModel.publish(id, req.user.id);
+    const changed = await documentModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be published.');
     req.session.flash = { type: 'success', message: 'Document published on the SSC Documents page.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -173,14 +173,14 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const doc = await documentModel.findById(id);
+      const doc = await documentModel.findById(req.org.id, id);
       if (!doc) return notFound(res);
       return res.status(422).render('manage/documents/show', {
         title: doc.title, doc, oldRemarks: remarks,
         errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
-    const changed = await documentModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await documentModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be returned.');
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -193,7 +193,7 @@ router.post('/:id/unpublish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await documentModel.unpublish(id, req.user.id);
+    const changed = await documentModel.unpublish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published documents can be unpublished.');
     req.session.flash = { type: 'success', message: 'Document unpublished. It is a draft again.' };
     res.redirect(303, `${BASE}/${id}`);

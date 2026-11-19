@@ -10,6 +10,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const { requireOfficer } = require('../middleware/auth');
 const userModel = require('../models/userModel');
+const orgMemberModel = require('../models/orgMemberModel');
 const dutyScheduleModel = require('../models/dutyScheduleModel');
 const officeCodeModel = require('../models/officeCodeModel');
 const officeLogModel = require('../models/officeLogModel');
@@ -27,7 +28,7 @@ function clockOf(app, dateTime) {
 
 // Everything the check-in page needs to know about the logged-in officer today
 async function loadToday(userId) {
-  const me = await userModel.findOfficerById(userId);
+  const me = await orgMemberModel.findSscOfficer(userId);
   const duty = await dutyScheduleModel.isScheduledToday(userId);
   const openLog = await officeLogModel.findOpenLog(userId);
   const dutyDone = await officeLogModel.hasDutyToday(userId);

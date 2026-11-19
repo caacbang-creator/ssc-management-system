@@ -1,16 +1,17 @@
-// All SQL for the users table
+// All SQL for the users table.
+// users.role is the SYSTEM role only (student, saso_moderator, saso_admin, superadmin, C32).
+// Officer positions are per organization: see orgMemberModel.js.
 const pool = require('../db');
 
-// The SSC officer roles (C25 office duty, sidebar, nav). R1 TRANSITION: SASO and superadmin
-// accounts are not students but are NOT SSC officers either, so "role <> student" is no longer
-// enough. R2 replaces this list with org_members positions.
-const SSC_OFFICER_ROLES = ['pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian', 'president'];
+const SYSTEM_ROLES = ['student', 'saso_moderator', 'saso_admin', 'superadmin'];
+const SASO_ROLES = ['saso_moderator', 'saso_admin'];
 
-// Used on every request to load the logged-in user (never returns the password hash)
+// Used on every request to load the logged-in user (never returns the password hash).
+// A locked or deactivated account (is_active = 0) is not loaded, so it is logged out at once.
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, requested_role, officer_request_status
-     FROM users WHERE id = ?`,
+    `SELECT id, student_no, first_name, last_name, email, role, created_at
+     FROM users WHERE id = ? AND is_active = 1`,
     [id]
   );
   return rows[0] || null;
@@ -19,7 +20,7 @@ async function findById(id) {
 // Used by login: this is the only query that reads password_hash
 async function findByEmailForLogin(email) {
   const [rows] = await pool.query(
-    'SELECT id, password_hash FROM users WHERE email = ?',
+    'SELECT id, password_hash, is_active FROM users WHERE email = ?',
     [email]
   );
   return rows[0] || null;
@@ -34,87 +35,21 @@ async function findDuplicate(studentNo, email) {
   return rows;
 }
 
+// Students register themselves (C10). privacy_consent_at records when they accepted the notice.
 async function create(user) {
   const [result] = await pool.query(
-    `INSERT INTO users (student_no, first_name, last_name, email, password_hash,
-       requested_role, officer_request_status)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [
-      user.studentNo,
-      user.firstName,
-      user.lastName,
-      user.email,
-      user.passwordHash,
-      user.requestedRole,
-      user.requestedRole ? 'pending' : 'none'
-    ]
+    `INSERT INTO users (student_no, first_name, last_name, email, password_hash, privacy_consent_at)
+     VALUES (?, ?, ?, ?, ?, NOW())`,
+    [user.studentNo, user.firstName, user.lastName, user.email, user.passwordHash]
   );
   return result.insertId;
-}
-
-async function listPendingRequests() {
-  const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, requested_role, created_at
-     FROM users
-     WHERE officer_request_status = 'pending'
-     ORDER BY created_at ASC`
-  );
-  return rows;
-}
-
-// The WHERE clause only matches a request that is still pending,
-// so approving twice (or approving a rejected request) changes nothing.
-async function approveRequest(id) {
-  const [result] = await pool.query(
-    `UPDATE users
-     SET role = requested_role, requested_role = NULL, officer_request_status = 'none'
-     WHERE id = ? AND officer_request_status = 'pending' AND requested_role IS NOT NULL`,
-    [id]
-  );
-  return result.affectedRows;
-}
-
-async function rejectRequest(id) {
-  const [result] = await pool.query(
-    `UPDATE users SET officer_request_status = 'rejected'
-     WHERE id = ? AND officer_request_status = 'pending'`,
-    [id]
-  );
-  return result.affectedRows;
 }
 
 // Walk-in loans: the custodian finds the borrower by student number (C19)
 async function findByStudentNo(studentNo) {
   const [rows] = await pool.query(
-    'SELECT id, student_no, first_name, last_name FROM users WHERE student_no = ?',
+    'SELECT id, student_no, first_name, last_name FROM users WHERE student_no = ? AND is_active = 1',
     [studentNo]
-  );
-  return rows[0] || null;
-}
-
-// ---------- Office duty (C25) ----------
-// Officers = every user with an SSC officer role, with their directory photo and position
-// (officers.user_id links a directory entry to a login; NULL photo = initials are shown)
-async function listOfficers() {
-  const [rows] = await pool.query(
-    `SELECT u.id, u.first_name, u.last_name, u.role, o.photo_path, o.position
-     FROM users u
-     LEFT JOIN officers o ON o.user_id = u.id
-     WHERE u.role IN (?)
-     ORDER BY COALESCE(o.sort_order, 999), u.first_name`,
-    [SSC_OFFICER_ROLES]
-  );
-  return rows;
-}
-
-// One SSC officer with photo, or null
-async function findOfficerById(id) {
-  const [rows] = await pool.query(
-    `SELECT u.id, u.first_name, u.last_name, u.role, o.photo_path, o.position
-     FROM users u
-     LEFT JOIN officers o ON o.user_id = u.id
-     WHERE u.id = ? AND u.role IN (?)`,
-    [id, SSC_OFFICER_ROLES]
   );
   return rows[0] || null;
 }
@@ -127,16 +62,12 @@ async function findPasswordHash(id) {
 }
 
 module.exports = {
-  SSC_OFFICER_ROLES,
+  SYSTEM_ROLES,
+  SASO_ROLES,
   findById,
   findByStudentNo,
-  listOfficers,
-  findOfficerById,
   findPasswordHash,
   findByEmailForLogin,
   findDuplicate,
-  create,
-  listPendingRequests,
-  approveRequest,
-  rejectRequest
+  create
 };

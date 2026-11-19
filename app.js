@@ -4,9 +4,10 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
-const { loadUser, requireLogin, requireRole } = require('./middleware/auth');
+const { loadUser, requireLogin, requireOrgRole, requireSscRole } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
-const officerRequestRoutes = require('./routes/officerRequests');
+const organizationRoutes = require('./routes/organizations');
+const manageMemberRoutes = require('./routes/manageMembers');
 const aboutRoutes = require('./routes/about');
 const officerRoutes = require('./routes/officers');
 const manageAboutRoutes = require('./routes/manageAbout');
@@ -30,8 +31,9 @@ const manageResolutionRoutes = require('./routes/manageResolutions');
 const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
 const announcementModel = require('./models/announcementModel');
-const userModel = require('./models/userModel');
 const eventModel = require('./models/eventModel');
+const orgMemberModel = require('./models/orgMemberModel');
+const { SSC_ORG_ID } = require('./models/organizationModel');
 
 if (!process.env.SESSION_SECRET) {
   console.error('SESSION_SECRET is missing in .env. See .env.example.');
@@ -61,23 +63,37 @@ app.locals.dateBadge = (value) => {
   return { month: MONTHS[Number(month) - 1].slice(0, 3), day: Number(day) };
 };
 
-// Role names shown to people (keys match the users.role ENUM)
+// System role names (keys match the users.role ENUM, C32)
 app.locals.roleLabels = {
   student: 'Student',
-  pro: 'Public Relations Officer',
-  vp_internal: 'Vice President for Internal Affairs',
-  treasurer: 'Treasurer',
-  secretary: 'Secretary',
-  property_custodian: 'Property Custodian',
-  president: 'President',
   saso_moderator: 'SASO Moderator',
   saso_admin: 'SASO Administrator',
   superadmin: 'System Administrator'
 };
 
-// True for the SSC officer roles only (not student, SASO or superadmin). Used by nav.ejs and the
-// sidebar; cosmetic only, the routers check roles on the server.
-app.locals.isSscOfficer = (role) => userModel.SSC_OFFICER_ROLES.includes(role);
+// Position names inside an organization (keys match the org_members.position ENUM, C28)
+app.locals.positionLabels = {
+  member: 'Member',
+  president: 'President',
+  vp_internal: 'Vice President for Internal Affairs',
+  pro: 'Public Relations Officer',
+  treasurer: 'Treasurer',
+  secretary: 'Secretary',
+  property_custodian: 'Property Custodian'
+};
+
+// Organization labels (keys match the organizations ENUMs)
+app.locals.orgCategoryLabels = {
+  student_government: 'Student government',
+  academic: 'Academic',
+  non_academic: 'Non-academic'
+};
+app.locals.orgStatusLabels = {
+  pending: 'Pending accreditation',
+  active: 'Active',
+  probation: 'On probation',
+  inactive: 'Inactive'
+};
 
 // Used in views: '12350.5' -> '₱12,350.50' and '-500' -> '-₱500.00'
 app.locals.formatMoney = (value) => {
@@ -86,12 +102,9 @@ app.locals.formatMoney = (value) => {
   return (amount < 0 ? '-₱' : '₱') + text;
 };
 
-// The school year a date falls in, e.g. '2026-2027'. A school year runs June to May,
-// so July 2026 -> '2026-2027' and March 2027 -> '2026-2027'.
-app.locals.schoolYearOf = (date = new Date()) => {
-  const start = date.getMonth() >= 5 ? date.getFullYear() : date.getFullYear() - 1;
-  return `${start}-${start + 1}`;
-};
+// The school year a date falls in, e.g. '2026-2027' (one definition, in orgMemberModel)
+app.locals.schoolYearOf = orgMemberModel.schoolYearOf;
+app.locals.SSC_ORG_ID = SSC_ORG_ID;
 
 // The three request types (decision C11). The keys match the ENUM in schema.sql and
 // are also the allow-list the routes check against.
@@ -150,10 +163,11 @@ app.use((req, res, next) => {
 app.use(loadUser);
 
 // Officers get a left sidebar with their tools on My dashboard and the officer pages
-// (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check roles.
+// (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check positions.
 app.use((req, res, next) => {
   const officerPage = req.path === '/dashboard' || req.path.startsWith('/manage/') || req.path.startsWith('/office/');
-  res.locals.showSidebar = Boolean(req.user && app.locals.isSscOfficer(req.user.role) && officerPage);
+  const isOfficer = Boolean(req.org) || orgMemberModel.OFFICER_POSITIONS.includes(req.sscPosition);
+  res.locals.showSidebar = Boolean(req.user && isOfficer && officerPage);
   // Shown or hidden with the header's Menu button (POST /preferences/sidebar); hidden by default
   res.locals.sidebarOpen = Boolean(req.session.sidebarOpen);
   next();
@@ -173,6 +187,9 @@ app.get('/', async (req, res, next) => {
 
 app.use('/', authRoutes);
 
+// Privacy notice (RA 10173 right to be informed, FR-PRV-01)
+app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy notice' }));
+
 // Public pages (no login)
 app.use('/about', aboutRoutes);
 app.use('/officers', officerRoutes);
@@ -180,6 +197,7 @@ app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
 app.use('/concerns', concernRoutes); // submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
+app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
 
 // Logged-in pages
 app.use('/transactions', requireLogin, transactionRoutes);
@@ -188,20 +206,24 @@ app.use('/office', requireLogin, officeRoutes);   // officers only (requireOffic
 app.use(['/dashboard', '/profile', '/preferences'], requireLogin);
 app.use('/', dashboardRoutes);
 
-// Officer pages: the role check is attached here, so every route inside is protected
-app.use('/manage/officer-requests', requireRole('president'), officerRequestRoutes);
-app.use('/manage/about', requireRole('president'), manageAboutRoutes);
-app.use('/manage/committees', requireRole('pro', 'president'), manageCommitteeRoutes);
-app.use('/manage/officers', requireRole('pro', 'president'), manageOfficerRoutes);
-app.use('/manage/announcements', requireRole('pro', 'vp_internal', 'president'), manageAnnouncementRoutes);
-app.use('/manage/events', requireRole('pro', 'vp_internal', 'president'), manageEventRoutes);
-app.use('/manage/concerns', requireRole('pro', 'vp_internal', 'president'), manageConcernRoutes);
-app.use('/manage/transactions', requireRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
-app.use('/manage/items', requireRole('property_custodian', 'president'), manageItemRoutes);
-app.use('/manage/duty', requireRole('president'), manageDutyRoutes);
-app.use('/manage/financial-reports', requireRole('treasurer', 'vp_internal', 'president'), manageFinancialReportRoutes);
-app.use('/manage/resolutions', requireRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
-app.use('/manage/documents', requireRole('secretary', 'president'), manageDocumentRoutes);
+// Organization officer pages. The position check is attached here, so every route inside is
+// protected, and it is the position in the ACTIVE organization (req.org, see middleware/auth.js).
+// Every query inside uses req.org.id, so another organization's record is not found (404).
+app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
+app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
+app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
+app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
+app.use('/manage/announcements', requireOrgRole('pro', 'vp_internal', 'president'), manageAnnouncementRoutes);
+app.use('/manage/events', requireOrgRole('pro', 'vp_internal', 'president'), manageEventRoutes);
+app.use('/manage/financial-reports', requireOrgRole('treasurer', 'vp_internal', 'president'), manageFinancialReportRoutes);
+app.use('/manage/resolutions', requireOrgRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
+app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDocumentRoutes);
+
+// SSC campus services (C29): the position in the SSC counts, whatever organization is active
+app.use('/manage/concerns', requireSscRole('pro', 'vp_internal', 'president'), manageConcernRoutes);
+app.use('/manage/transactions', requireSscRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
+app.use('/manage/items', requireSscRole('property_custodian', 'president'), manageItemRoutes);
+app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
 
 // TEMPORARY: lets us test the 500 page. Remove before Round 1 submission.
 app.get('/error-test', (req, res) => {

@@ -18,28 +18,37 @@ async function getStudentSummary(userId) {
   return rows[0];
 }
 
-// Work waiting for officers, across all modules. The dashboard view shows
-// each officer only the counts that match their role.
-async function getOfficerCounts() {
+// Work waiting inside ONE organization (the officer's active organization). Every count has
+// org_id = ?, so officers never see numbers about another organization.
+async function getOrgCounts(orgId, schoolYear) {
   const [rows] = await pool.query(
     `SELECT
-       (SELECT COUNT(*) FROM users WHERE officer_request_status = 'pending') AS officer_requests_pending,
-       (SELECT COUNT(*) FROM announcements WHERE status = 'draft') AS announcements_draft,
-       (SELECT COUNT(*) FROM announcements WHERE status = 'pending') AS announcements_pending,
-       (SELECT COUNT(*) FROM events WHERE status = 'draft') AS events_draft,
-       (SELECT COUNT(*) FROM events WHERE status = 'pending') AS events_pending,
-       (SELECT COUNT(*) FROM events WHERE status = 'published' AND event_date < CURDATE()) AS events_to_complete,
+       (SELECT COUNT(*) FROM org_members WHERE org_id = ? AND school_year = ? AND status = 'pending') AS members_pending,
+       (SELECT COUNT(*) FROM announcements WHERE org_id = ? AND status = 'draft') AS announcements_draft,
+       (SELECT COUNT(*) FROM announcements WHERE org_id = ? AND status = 'pending') AS announcements_pending,
+       (SELECT COUNT(*) FROM events WHERE org_id = ? AND status = 'draft') AS events_draft,
+       (SELECT COUNT(*) FROM events WHERE org_id = ? AND status = 'pending') AS events_pending,
+       (SELECT COUNT(*) FROM events WHERE org_id = ? AND status = 'published' AND event_date < CURDATE()) AS events_to_complete,
+       (SELECT COUNT(*) FROM financial_reports WHERE org_id = ? AND status = 'draft') AS financial_draft,
+       (SELECT COUNT(*) FROM financial_reports WHERE org_id = ? AND status = 'pending') AS financial_pending,
+       (SELECT COUNT(*) FROM resolutions WHERE org_id = ? AND status = 'draft') AS resolutions_draft,
+       (SELECT COUNT(*) FROM resolutions WHERE org_id = ? AND status = 'pending') AS resolutions_pending,
+       (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'draft') AS documents_draft,
+       (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'pending') AS documents_pending`,
+    [orgId, schoolYear, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId]
+  );
+  return rows[0];
+}
+
+// Work waiting in the SSC campus services (C29): concerns, requests and item loans
+async function getSscServiceCounts() {
+  const [rows] = await pool.query(
+    `SELECT
        (SELECT COUNT(*) FROM concerns WHERE status = 'submitted') AS concerns_submitted,
        (SELECT COUNT(*) FROM concerns WHERE status = 'under_review') AS concerns_under_review,
        (SELECT COUNT(*) FROM transactions WHERE status = 'pending') AS transactions_pending,
        (SELECT COUNT(*) FROM transactions WHERE status = 'under_review') AS transactions_under_review,
        (SELECT COUNT(*) FROM transactions WHERE status = 'approved') AS transactions_approved,
-       (SELECT COUNT(*) FROM financial_reports WHERE status = 'draft') AS financial_draft,
-       (SELECT COUNT(*) FROM financial_reports WHERE status = 'pending') AS financial_pending,
-       (SELECT COUNT(*) FROM resolutions WHERE status = 'draft') AS resolutions_draft,
-       (SELECT COUNT(*) FROM resolutions WHERE status = 'pending') AS resolutions_pending,
-       (SELECT COUNT(*) FROM documents WHERE status = 'draft') AS documents_draft,
-       (SELECT COUNT(*) FROM documents WHERE status = 'pending') AS documents_pending,
        (SELECT COUNT(*) FROM transactions t
         WHERE t.type = 'item_borrowing' AND t.status = 'approved'
           AND NOT EXISTS (SELECT 1 FROM item_loans l WHERE l.transaction_id = t.id)) AS loans_to_release,
@@ -49,4 +58,4 @@ async function getOfficerCounts() {
   return rows[0];
 }
 
-module.exports = { getStudentSummary, getOfficerCounts };
+module.exports = { getStudentSummary, getOrgCounts, getSscServiceCounts };

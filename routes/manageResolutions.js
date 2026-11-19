@@ -1,11 +1,11 @@
 // Resolutions: the Secretary submits, ONLY the President publishes (decision C2-B).
-// Mounted in app.js with requireRole('secretary', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('secretary', 'vp_internal', 'president').
 //   writers (Secretary, President): create, edit, delete drafts, submit
 //   publisher (President): publish, return with remarks, unpublish
 //   VP Internal: read-only
 const express = require('express');
 const resolutionModel = require('../models/resolutionModel');
-const { requireRole } = require('../middleware/auth');
+const { requireOrgRole } = require('../middleware/auth');
 const {
   resolutionFilesUpload, isRealImage, isRealPdf, removeFiles, removeUploadedPhoto
 } = require('../middleware/upload');
@@ -14,8 +14,8 @@ const router = express.Router();
 
 const BASE = '/manage/resolutions';
 const STATUSES = ['draft', 'pending', 'published'];
-const writersOnly = requireRole('secretary', 'president');
-const publisherOnly = requireRole('president');
+const writersOnly = requireOrgRole('secretary', 'president');
+const publisherOnly = requireOrgRole('president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -40,7 +40,7 @@ function isValidDate(value) {
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
 }
 
-async function validate(body, excludeId) {
+async function validate(orgId, body, excludeId) {
   const old = {
     resolution_no: String(body.resolution_no ?? '').trim().toUpperCase(),
     title: String(body.title ?? '').trim(),
@@ -50,7 +50,7 @@ async function validate(body, excludeId) {
   const errors = [];
   if (!/^[A-Z0-9-]{1,30}$/.test(old.resolution_no)) {
     errors.push('Resolution number is required (letters, numbers and hyphens, up to 30), e.g. SSC-RES-2026-002.');
-  } else if (await resolutionModel.numberExists(old.resolution_no, excludeId)) {
+  } else if (await resolutionModel.numberExists(orgId, old.resolution_no, excludeId)) {
     errors.push('That resolution number is already used.');
   }
   if (old.title === '' || old.title.length > 255) {
@@ -72,7 +72,7 @@ function toRecord(old) {
 }
 
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await resolutionModel.findById(id);
+  const existing = await resolutionModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `${BASE}/${id}`);
@@ -87,7 +87,7 @@ const DUPLICATE_MESSAGE = 'That resolution number is already used.';
 router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const resolutions = await resolutionModel.listForManage(status);
+    const resolutions = await resolutionModel.listForManage(req.org.id, status);
     res.render('manage/resolutions/index', { title: 'Manage resolutions', resolutions, status });
   } catch (err) {
     next(err);
@@ -100,9 +100,9 @@ router.get('/new', writersOnly, (req, res) => {
 
 router.post('/', writersOnly, async (req, res, next) => {
   try {
-    const { old, errors } = await validate(req.body, null);
+    const { old, errors } = await validate(req.org.id, req.body, null);
     if (errors.length > 0) return renderForm(res, 422, 'New resolution', BASE, errors, old, null);
-    const id = await resolutionModel.create(toRecord(old), req.user.id);
+    const id = await resolutionModel.create(req.org.id, toRecord(old), req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it to the President when it is ready.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -115,7 +115,7 @@ router.post('/', writersOnly, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const resolution = id ? await resolutionModel.findById(id) : null;
+    const resolution = id ? await resolutionModel.findById(req.org.id, id) : null;
     if (!resolution) return notFound(res);
     res.render('manage/resolutions/show', { title: resolution.title, resolution, errors: [], oldRemarks: '' });
   } catch (err) {
@@ -126,7 +126,7 @@ router.get('/:id', async (req, res, next) => {
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const resolution = id ? await resolutionModel.findById(id) : null;
+    const resolution = id ? await resolutionModel.findById(req.org.id, id) : null;
     if (!resolution) return notFound(res);
     if (resolution.status !== 'draft') {
       req.session.flash = { type: 'error', message: 'Only drafts can be edited.' };
@@ -142,13 +142,13 @@ router.post('/:id', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const { old, errors } = await validate(req.body, id);
+    const { old, errors } = await validate(req.org.id, req.body, id);
     if (errors.length > 0) {
-      const existing = await resolutionModel.findById(id);
+      const existing = await resolutionModel.findById(req.org.id, id);
       if (!existing) return notFound(res);
       return renderForm(res, 422, 'Edit resolution', `${BASE}/${id}`, errors, old, existing.review_remarks);
     }
-    const changed = await resolutionModel.updateDraft(id, toRecord(old));
+    const changed = await resolutionModel.updateDraft(req.org.id, id, toRecord(old));
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be edited.');
     req.session.flash = { type: 'success', message: 'Draft updated.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -164,8 +164,8 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const existing = await resolutionModel.findById(id);
-    const changed = await resolutionModel.deleteDraft(id);
+    const existing = await resolutionModel.findById(req.org.id, id);
+    const changed = await resolutionModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published resolutions are unpublished instead.');
     // Its uploaded photo and PDF are no longer used by anything
     if (existing.photo_path) removeUploadedPhoto(existing.photo_path);
@@ -181,7 +181,7 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await resolutionModel.submit(id);
+    const changed = await resolutionModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted.');
     req.session.flash = { type: 'success', message: 'Submitted to the President for publishing.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -194,7 +194,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await resolutionModel.publish(id, req.user.id);
+    const changed = await resolutionModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be published.');
     req.session.flash = { type: 'success', message: 'Resolution published on the SSC Documents page.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -209,14 +209,14 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const resolution = await resolutionModel.findById(id);
+      const resolution = await resolutionModel.findById(req.org.id, id);
       if (!resolution) return notFound(res);
       return res.status(422).render('manage/resolutions/show', {
         title: resolution.title, resolution, oldRemarks: remarks,
         errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
-    const changed = await resolutionModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await resolutionModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be returned.');
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -229,7 +229,7 @@ router.post('/:id/unpublish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await resolutionModel.unpublish(id, req.user.id);
+    const changed = await resolutionModel.unpublish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published resolutions can be unpublished.');
     req.session.flash = { type: 'success', message: 'Resolution unpublished. It is a draft again.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -247,7 +247,7 @@ const FILES_LOCKED = 'Files cannot be changed while the resolution is waiting fo
 // Finds the resolution for the files page. Sends the 404 / refusal itself and returns null.
 async function findFilesResolution(req, res) {
   const id = parseId(req.params.id);
-  const resolution = id ? await resolutionModel.findById(id) : null;
+  const resolution = id ? await resolutionModel.findById(req.org.id, id) : null;
   if (!resolution) {
     notFound(res);
     return null;
@@ -305,7 +305,7 @@ router.post('/:id/files', writersOnly, uploadResolutionFiles, async (req, res, n
 
     const photoPath = photo ? `/uploads/resolutions/${photo.filename}` : null;
     const pdfPath = pdf ? `/uploads/resolutions/${pdf.filename}` : null;
-    const changed = await resolutionModel.setFiles(resolution.id, photoPath, pdfPath);
+    const changed = await resolutionModel.setFiles(req.org.id, resolution.id, photoPath, pdfPath);
     if (changed === 0) {
       removeFiles(saved);
       return refuseOrNotFound(req, res, resolution.id, FILES_LOCKED);
@@ -333,7 +333,7 @@ router.post('/:id/files/remove', writersOnly, async (req, res, next) => {
       req.session.flash = { type: 'error', message: 'There is no file to remove.' };
       return res.redirect(303, `${BASE}/${resolution.id}/files`);
     }
-    const changed = await resolutionModel.clearFile(resolution.id, which);
+    const changed = await resolutionModel.clearFile(req.org.id, resolution.id, which);
     if (changed === 0) return refuseOrNotFound(req, res, resolution.id, FILES_LOCKED);
     removeUploadedPhoto(current);
     req.session.flash = {

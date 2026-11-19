@@ -116,7 +116,7 @@
                 <%- include('../partials/avatar', { person: o, size: 'sm', duty: true }) %>
                 <span>
                   <strong><%= o.first_name %> <%= o.last_name %></strong>
-                  <span class="meta"><%= roleLabels[o.role] || o.role %> &middot; from <%= formatTime(o.start_time) %></span>
+                  <span class="meta"><%= positionLabels[o.org_position] || o.org_position %> &middot; from <%= formatTime(o.start_time) %></span>
                 </span>
               </li>
             <% }) %>

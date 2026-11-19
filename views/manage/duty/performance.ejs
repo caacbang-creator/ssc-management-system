@@ -13,7 +13,7 @@
       <label for="user" class="visually-hidden">Officer</label>
       <select id="user" name="user">
         <% officers.forEach((o) => { %>
-          <option value="<%= o.id %>"<% if (o.id === filter.user) { %> selected<% } %>><%= o.first_name %> <%= o.last_name %> (<%= o.position || roleLabels[o.role] %>)</option>
+          <option value="<%= o.id %>"<% if (o.id === filter.user) { %> selected<% } %>><%= o.first_name %> <%= o.last_name %> (<%= o.position || positionLabels[o.org_position] %>)</option>
         <% }) %>
       </select>
       <label for="period" class="visually-hidden">Period</label>
@@ -56,7 +56,7 @@
         <div>
           <h2 id="officer-title"><%= officer.first_name %> <%= officer.last_name %></h2>
           <p class="meta">
-            <%= officer.position || roleLabels[officer.role] %> &middot;
+            <%= officer.position || positionLabels[officer.org_position] %> &middot;
             <% if (scheduleText.length > 0) { %>scheduled <%= scheduleText.map((t) => t.replace('Every', 'every')).join(', ') %><% } else { %>not on the duty schedule<% } %>
           </p>
           <p class="hint"><%= formatDate(filter.from) %> to <%= formatDate(filter.to) %><% if (countedUntil && countedUntil !== filter.to) { %> &middot; counted up to <%= formatDate(countedUntil) %> (later days have not happened yet)<% } %></p>

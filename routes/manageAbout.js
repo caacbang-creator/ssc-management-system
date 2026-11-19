@@ -1,5 +1,5 @@
-// President: edit the About SSC text.
-// Protected at the mount in app.js with requireRole('president').
+// An organization President edits their organization's About page.
+// Protected at the mount in app.js with requireOrgRole('president'); req.org is the active organization.
 const express = require('express');
 const aboutModel = require('../models/aboutModel');
 
@@ -9,9 +9,9 @@ const LIMITS = { overview: 5000, mission: 2000, vision: 2000, goals: 5000 };
 
 router.get('/', async (req, res, next) => {
   try {
-    const about = await aboutModel.get();
+    const about = await aboutModel.get(req.org.id);
     res.render('manage/about/edit', {
-      title: 'Edit About SSC',
+      title: `Edit About ${req.org.acronym}`,
       errors: [],
       old: about || { overview: '', mission: '', vision: '', goals: '' }
     });
@@ -43,12 +43,12 @@ router.post('/', async (req, res, next) => {
       errors.push(`Goals are required (up to ${LIMITS.goals} characters).`);
     }
     if (errors.length > 0) {
-      return res.status(422).render('manage/about/edit', { title: 'Edit About SSC', errors, old });
+      return res.status(422).render('manage/about/edit', { title: `Edit About ${req.org.acronym}`, errors, old });
     }
 
-    await aboutModel.update(old, req.user.id);
-    req.session.flash = { type: 'success', message: 'About SSC page updated.' };
-    res.redirect(303, '/about');
+    await aboutModel.save(req.org.id, old, req.user.id);
+    req.session.flash = { type: 'success', message: `About ${req.org.acronym} page updated.` };
+    res.redirect(303, `/about?org=${req.org.id}`);
   } catch (err) {
     next(err);
   }

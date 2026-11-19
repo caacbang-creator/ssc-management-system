@@ -4,8 +4,8 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const e = event;
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
-  const canReview = ['vp_internal', 'president'].includes(currentUser.role);
+  const canWrite = ['pro', 'president'].includes(orgPosition);
+  const canReview = ['vp_internal', 'president'].includes(orgPosition);
   const flow = ['draft', 'pending', 'published', 'completed'];
   const stopped = e.status === 'cancelled';
   const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'Published', 'Completed'];
@@ -127,7 +127,7 @@
       </div>
 
       <%# President only (C23): leads to a confirmation page, nothing is deleted yet %>
-      <% if (currentUser.role === 'president' && ['published', 'completed', 'cancelled'].includes(e.status)) { %>
+      <% if (orgPosition === 'president' && ['published', 'completed', 'cancelled'].includes(e.status)) { %>
         <div class="card">
           <h2 class="aside-title">Delete the event</h2>
           <p class="hint">Removes it for good, with its registrations, photos and videos.</p>

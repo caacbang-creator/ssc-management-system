@@ -3,23 +3,26 @@
   // Shown by partials/nav.ejs on My dashboard, /manage/... and /office/... for officers only.
   // Hiding a link here is cosmetic: every /manage router still checks the role on the server.
   // Needs: user, path (set by nav.ejs).
-  const dashboardLinks = [['Dashboard', '/dashboard', 'check'], ['Office check-in', '/office/check-in', 'clipboard']];
-  const groups = {
+  // Two sets of tools (C28, C29):
+  //   orgGroups - by the position in the ACTIVE organization (locals.activeOrg)
+  //   sscGroups - by the position in the SSC, for the campus services everyone uses
+  const org = locals.activeOrg;
+  const sscPosition = locals.sscPosition;
+  const isSscOfficer = Boolean(sscPosition && sscPosition !== 'member');
+  const dashboardLinks = [['Dashboard', '/dashboard', 'check']];
+  if (isSscOfficer) dashboardLinks.push(['Office check-in', '/office/check-in', 'clipboard']);
+  const orgGroups = {
     president: [
-      ['Office duty', [['Office now', '/manage/duty/now', 'users'], ['Officer performance', '/manage/duty/performance', 'check'], ['Schedule and code', '/manage/duty', 'calendar']]],
-      ['People', [['Officer requests', '/manage/officer-requests', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About SSC', '/manage/about', 'book']]],
+      ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book']]],
       ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
-      ['Services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
     ],
     pro: [
       ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
-      ['Services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]],
       ['People', [['Officer directory', '/manage/officers', 'users']]]
     ],
     vp_internal: [
       ['Approvals', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
-      ['Services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file']]]
     ],
     treasurer: [
@@ -27,12 +30,19 @@
     ],
     secretary: [
       ['Records', [['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
-    ],
-    property_custodian: [
-      ['Items', [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]]
     ]
   };
-  const myGroups = groups[user.role] || [];
+  const sscGroups = {
+    president: [
+      ['SSC office duty', [['Office now', '/manage/duty/now', 'users'], ['Officer performance', '/manage/duty/performance', 'check'], ['Schedule and code', '/manage/duty', 'calendar']]],
+      ['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']]]
+    ],
+    pro: [['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]]],
+    vp_internal: [['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]]],
+    property_custodian: [['SSC services', [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]]]
+  };
+  const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || [])];
+  const officerOrgs = locals.officerOrgs || [];
 
   // The current page is the LONGEST link the address starts with, so /manage/duty/now marks
   // "Office now" and not also "Schedule and code" (/manage/duty)
@@ -50,9 +60,21 @@
       <span class="side-nav-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
       <span class="side-nav-label">
         <strong><%= user.first_name %></strong>
-        <span><%= roleLabels[user.role] || user.role %></span>
+        <span><% if (org) { %><%= positionLabels[org.position] || org.position %> &middot; <%= org.acronym %><% } else { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } %></span>
       </span>
     </p>
+    <% if (officerOrgs.length > 1) { %>
+      <%# A POST form; the server accepts only an organization where this user is an officer now %>
+      <form method="post" action="/preferences/organization" class="org-switcher side-nav-label">
+        <label for="org-switch-<%= variant %>">Working in</label>
+        <select id="org-switch-<%= variant %>" name="orgId">
+          <% officerOrgs.forEach((m) => { %>
+            <option value="<%= m.org_id %>"<% if (org && m.org_id === org.id) { %> selected<% } %>><%= m.org_acronym %></option>
+          <% }) %>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Switch</button>
+      </form>
+    <% } %>
     <ul>
       <% dashboardLinks.forEach(([label, href, icon]) => { %>
         <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>

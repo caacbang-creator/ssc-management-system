@@ -1,12 +1,14 @@
 // All SQL for the duty_schedule table: the weekly Officer of the Day (OOTD) schedule (C25).
 // day_of_week uses MySQL's DAYOFWEEK() numbering: 1 = Sunday, 2 = Monday ... 7 = Saturday.
 const pool = require('../db');
+const { SSC_ORG_ID } = require('./organizationModel');
+const { SSC_POSITION_SQL } = require('./orgMemberModel');
 
 // The whole week, Monday first (Sunday = 1 is moved to the end), joined with the officer's name
 async function listWeek() {
   const [rows] = await pool.query(
     `SELECT d.id, d.user_id, d.day_of_week, d.start_time, DATE(d.created_at) AS since,
-            u.first_name, u.last_name, u.role
+            u.first_name, u.last_name, ${SSC_POSITION_SQL} AS org_position
      FROM duty_schedule d
      JOIN users u ON u.id = d.user_id
      ORDER BY (d.day_of_week + 5) % 7, d.start_time, u.first_name`
@@ -61,11 +63,11 @@ async function isScheduledToday(userId) {
 // Everyone scheduled today who has NOT timed in as duty yet (Office Now: "not in yet")
 async function listScheduledNotInToday() {
   const [rows] = await pool.query(
-    `SELECT d.user_id, d.start_time, u.first_name, u.last_name, u.role, o.photo_path,
+    `SELECT d.user_id, d.start_time, u.first_name, u.last_name, ${SSC_POSITION_SQL} AS org_position, o.photo_path,
             (CURTIME() > ADDTIME(d.start_time, '00:15:00')) AS past_late_mark
      FROM duty_schedule d
      JOIN users u ON u.id = d.user_id
-     LEFT JOIN officers o ON o.user_id = u.id
+     LEFT JOIN officers o ON o.user_id = u.id AND o.org_id = ${SSC_ORG_ID}
      WHERE d.day_of_week = DAYOFWEEK(CURDATE())
        AND NOT EXISTS (
          SELECT 1 FROM office_logs l
@@ -80,10 +82,10 @@ async function listScheduledNotInToday() {
 // the directory photo when the officer is linked to one. Students see names and roles only.
 async function listForCalendar() {
   const [rows] = await pool.query(
-    `SELECT d.day_of_week, d.start_time, u.first_name, u.last_name, u.role, o.photo_path
+    `SELECT d.day_of_week, d.start_time, u.first_name, u.last_name, ${SSC_POSITION_SQL} AS org_position, o.photo_path
      FROM duty_schedule d
      JOIN users u ON u.id = d.user_id
-     LEFT JOIN officers o ON o.user_id = u.id
+     LEFT JOIN officers o ON o.user_id = u.id AND o.org_id = ${SSC_ORG_ID}
      ORDER BY d.day_of_week, d.start_time, u.first_name`
   );
   return rows;

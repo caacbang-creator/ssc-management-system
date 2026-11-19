@@ -97,7 +97,7 @@
       </div>
     </section>
 
-    <% if (currentUser && ['pro', 'vp_internal', 'president'].includes(currentUser.role)) { %>
+    <% if (['pro', 'vp_internal', 'president'].includes(sscPosition)) { %>
       <div class="page-end">
         <p>For officers: review and answer concerns.</p>
         <a class="btn btn-secondary" href="/manage/concerns">Manage concerns</a>

@@ -6,9 +6,9 @@
     <div>
       <p class="eyebrow">News</p>
       <h1>News and announcements</h1>
-      <p class="page-lead">The latest from your student council, newest first.</p>
+      <p class="page-lead">The latest from CSPC student organizations, newest first.</p>
     </div>
-    <% if (currentUser && ['pro', 'vp_internal', 'president'].includes(currentUser.role)) { %>
+    <% if (['pro', 'vp_internal', 'president'].includes(orgPosition)) { %>
       <a class="btn btn-secondary" href="/manage/announcements">Manage announcements</a>
     <% } %>
   </div>

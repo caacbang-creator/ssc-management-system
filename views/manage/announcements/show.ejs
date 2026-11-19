@@ -4,8 +4,8 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const a = announcement;
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
-  const canReview = ['vp_internal', 'president'].includes(currentUser.role);
+  const canWrite = ['pro', 'president'].includes(orgPosition);
+  const canReview = ['vp_internal', 'president'].includes(orgPosition);
 %>
 
 <main id="main" class="container">
@@ -97,7 +97,7 @@
             </form>
           <% } %>
           <%# President only (C23): leads to a confirmation page, nothing is deleted yet %>
-          <% if (currentUser.role === 'president') { %>
+          <% if (orgPosition === 'president') { %>
             <a class="btn btn-danger btn-sm section-gap" href="/manage/announcements/<%= a.id %>/remove">Delete permanently&hellip;</a>
           <% } %>
         <% } %>

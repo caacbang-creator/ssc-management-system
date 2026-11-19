@@ -66,7 +66,7 @@
     </div>
   <% } %>
 
-  <% if (['pro', 'vp_internal', 'president'].includes(currentUser.role)) { %>
+  <% if (['pro', 'vp_internal', 'president'].includes(sscPosition)) { %>
     <div class="page-end">
       <p>Officers review everyone's requests on the manage page.</p>
       <a class="btn btn-secondary" href="/manage/transactions">Manage requests <span class="arrow" aria-hidden="true">&rarr;</span></a>

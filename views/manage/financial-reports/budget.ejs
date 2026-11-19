@@ -2,7 +2,7 @@
 <%- include('../../partials/nav') %>
 
 <%
-  const canWrite = ['treasurer', 'president'].includes(currentUser.role);
+  const canWrite = ['treasurer', 'president'].includes(orgPosition);
   const amount = budget ? Number(budget.amount) : 0;
   const spent = Number(totals.spent);
   const used = amount > 0 ? Math.min(100, Math.round(spent / amount * 100)) : 0;

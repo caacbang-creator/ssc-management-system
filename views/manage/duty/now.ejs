@@ -98,7 +98,7 @@
                     <span><%= p.first_name %> <%= p.last_name %></span>
                   </span>
                 </th>
-                <td><%= p.position || roleLabels[p.role] %></td>
+                <td><%= p.position || positionLabels[p.org_position] %></td>
                 <td>
                   <span class="tag<%= p.log_type === 'duty' ? ' tag-duty' : '' %>"><%= p.log_type === 'duty' ? 'Duty (OOTD)' : 'Visit' %></span>
                   <% if (p.is_late) { %><span class="pill pill-rejected">Late</span><% } %>

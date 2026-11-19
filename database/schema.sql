@@ -33,16 +33,17 @@ DROP TABLE IF EXISTS announcement_photos;
 DROP TABLE IF EXISTS announcements;
 DROP TABLE IF EXISTS officers;
 DROP TABLE IF EXISTS committees;
-DROP TABLE IF EXISTS about_ssc;
+DROP TABLE IF EXISTS org_about;
+DROP TABLE IF EXISTS about_ssc;  -- Round 1 name, kept so old databases are cleaned
 DROP TABLE IF EXISTS venues;
 DROP TABLE IF EXISTS organizations;
 DROP TABLE IF EXISTS users;
 
 -- ---------------------------------------------------------------
 -- users: login accounts. Everyone starts as a student.
--- Round 2 (C32): saso_moderator (SASO staff), saso_admin (SASO head) and superadmin
--- (system administrator outside SASO). R1 TRANSITION: the old SSC officer values stay in the
--- ENUM until R2 moves officer positions to org_members.
+-- role holds only SYSTEM-WIDE roles (C32): saso_moderator (SASO staff), saso_admin (SASO head)
+-- and superadmin (system administrator outside SASO). Officer positions are per organization
+-- and live in org_members (C28).
 -- ---------------------------------------------------------------
 CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -51,18 +52,13 @@ CREATE TABLE users (
   last_name VARCHAR(60) NOT NULL,
   email VARCHAR(120) NOT NULL,
   password_hash CHAR(60) NOT NULL,
-  role ENUM('student', 'pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian', 'president',
-            'saso_moderator', 'saso_admin', 'superadmin')
-    NOT NULL DEFAULT 'student',
-  requested_role ENUM('pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian') NULL,
-  officer_request_status ENUM('none', 'pending', 'rejected') NOT NULL DEFAULT 'none',
+  role ENUM('student', 'saso_moderator', 'saso_admin', 'superadmin') NOT NULL DEFAULT 'student',
   is_active TINYINT(1) NOT NULL DEFAULT 1,     -- 0 = locked or deactivated by the superadmin (FR-SU-01/02)
   privacy_consent_at DATETIME NULL,            -- when the user accepted the privacy notice (FR-PRV-01)
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),
-  UNIQUE KEY uq_users_email (email),
-  INDEX idx_users_request (officer_request_status)
+  UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -130,18 +126,20 @@ CREATE TABLE venues (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
--- about_ssc: the About SSC page text. Always exactly one row (id = 1),
--- edited by the President. (Team decision: added in M4.)
+-- org_about: each organization's About page (overview, mission, vision, goals).
+-- At most one row per organization, edited by that organization's President.
+-- Round 1 had one row for the SSC (about_ssc); C28 made it per organization.
 -- ---------------------------------------------------------------
-CREATE TABLE about_ssc (
-  id TINYINT UNSIGNED PRIMARY KEY,
+CREATE TABLE org_about (
+  org_id INT UNSIGNED PRIMARY KEY,
   overview TEXT NOT NULL,
   mission TEXT NOT NULL,
   vision TEXT NOT NULL,
   goals TEXT NOT NULL,          -- one goal per line; the About page shows them as a list (a, b, c...)
   updated_by INT UNSIGNED NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT chk_about_single_row CHECK (id = 1),
+  CONSTRAINT fk_about_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE CASCADE,
   CONSTRAINT fk_about_editor FOREIGN KEY (updated_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -151,9 +149,7 @@ CREATE TABLE about_ssc (
 -- ---------------------------------------------------------------
 CREATE TABLE committees (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   name VARCHAR(100) NOT NULL,
   description VARCHAR(500) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -165,9 +161,7 @@ CREATE TABLE committees (
 
 CREATE TABLE officers (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   full_name VARCHAR(120) NOT NULL,
   position VARCHAR(100) NOT NULL,
   committee_id INT UNSIGNED NULL,
@@ -194,9 +188,7 @@ CREATE TABLE officers (
 -- ---------------------------------------------------------------
 CREATE TABLE announcements (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   category ENUM('general', 'academic', 'advisory', 'opportunity') NOT NULL DEFAULT 'general',
   body TEXT NOT NULL,
@@ -249,9 +241,7 @@ CREATE TABLE announcement_videos (
 -- ---------------------------------------------------------------
 CREATE TABLE events (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   description TEXT NOT NULL,
   venue VARCHAR(150) NULL,               -- optional; NULL = "to be announced" (C22); free text for off-campus
@@ -441,8 +431,7 @@ CREATE TABLE item_loans (
 -- One budget per organization per school year (C18, C28). Spent and remaining are COMPUTED from
 -- the published reports of that year, never stored.
 CREATE TABLE annual_budgets (
-  -- R1 TRANSITION: DEFAULT 1 (= SSC); removed in R2
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,
   school_year CHAR(9) NOT NULL,             -- e.g. '2026-2027'
   amount DECIMAL(12, 2) NOT NULL,
   updated_by INT UNSIGNED NULL,
@@ -458,9 +447,7 @@ CREATE TABLE annual_budgets (
 -- A liquidation report. Its totals come from its expense and sales lines (computed in the SELECT).
 CREATE TABLE financial_reports (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   school_year CHAR(9) NOT NULL,             -- counts toward this year's annual budget
   period_start DATE NOT NULL,
@@ -519,9 +506,7 @@ CREATE TABLE financial_report_sales (
 -- ---------------------------------------------------------------
 CREATE TABLE resolutions (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   resolution_no VARCHAR(30) NOT NULL,
   title VARCHAR(255) NOT NULL,      -- official titles are long (up to about 220 characters)
   body TEXT NOT NULL,
@@ -550,9 +535,7 @@ CREATE TABLE resolutions (
 -- ---------------------------------------------------------------
 CREATE TABLE documents (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  -- R1 TRANSITION: DEFAULT 1 (= SSC) keeps the Round 1 INSERTs working. R2 removes the
-  -- default so every INSERT must name its organization.
-  org_id INT UNSIGNED NOT NULL DEFAULT 1,
+  org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   doc_type ENUM('minutes', 'memorandum', 'letter', 'other') NOT NULL,
   body TEXT NOT NULL,
@@ -594,7 +577,7 @@ CREATE TABLE duty_schedule (
     REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- The one current office code (always one row, id = 1, like about_ssc). Only visible at the
+-- The one current office code (always one row, id = 1). Only visible at the
 -- SSC office (printed, or inside a QR code). Regenerating it makes the old code stop working.
 CREATE TABLE office_code (
   id TINYINT UNSIGNED PRIMARY KEY,

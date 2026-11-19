@@ -4,7 +4,7 @@
 const express = require('express');
 const dutyScheduleModel = require('../models/dutyScheduleModel');
 const officeCodeModel = require('../models/officeCodeModel');
-const userModel = require('../models/userModel');
+const orgMemberModel = require('../models/orgMemberModel');
 const officeLogModel = require('../models/officeLogModel');
 
 const router = express.Router();
@@ -31,7 +31,7 @@ function isValidTime(value) {
 // extra: { codeErrors, customCode } after a refused custom code
 async function renderSchedule(req, res, status, errors, old, extra = {}) {
   const week = await dutyScheduleModel.listWeek();
-  const officers = await userModel.listOfficers();
+  const officers = await orgMemberModel.listSscOfficers();
   const office = await officeCodeModel.get();
   // The link the President can put in a QR code. Built from this request, so it matches the
   // address the site is reached at (e.g. http://192.168.1.10:3000 on the office Wi-Fi).
@@ -63,7 +63,7 @@ router.post('/schedule', async (req, res, next) => {
     const errors = [];
     const userId = parseId(old.user_id);
     // Only officers (not students) can be scheduled
-    const officer = userId ? await userModel.findOfficerById(userId) : null;
+    const officer = userId ? await orgMemberModel.findSscOfficer(userId) : null;
     if (!officer) errors.push('Choose an officer from the list.');
     const day = /^[1-7]$/.test(old.day_of_week) ? Number(old.day_of_week) : null;
     if (!day) errors.push('Choose a day of the week.');
@@ -215,7 +215,7 @@ function periodChoices(schoolYear) {
 
 router.get('/performance', async (req, res, next) => {
   try {
-    const officers = await userModel.listOfficers();
+    const officers = await orgMemberModel.listSscOfficers();
     const week = await dutyScheduleModel.listWeek();
     const today = toText(new Date());
 

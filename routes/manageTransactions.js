@@ -1,17 +1,17 @@
 // Officers: process student requests. Transactions are never deleted.
-// Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
+// Mounted in app.js with requireSscRole('pro', 'vp_internal', 'president').
 // Each action adds its own, narrower role check:
 //   processors (PRO, President): move to review, mark completed
 //   approvers (VP Internal, President): approve, reject  (decision C4)
 const express = require('express');
 const transactionModel = require('../models/transactionModel');
-const { requireRole } = require('../middleware/auth');
+const { requireSscRole } = require('../middleware/auth');
 
 const router = express.Router();
 
 const STATUSES = ['pending', 'under_review', 'approved', 'rejected', 'completed', 'cancelled'];
-const processorsOnly = requireRole('pro', 'president');
-const approversOnly = requireRole('vp_internal', 'president');
+const processorsOnly = requireSscRole('pro', 'president');
+const approversOnly = requireSscRole('vp_internal', 'president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {

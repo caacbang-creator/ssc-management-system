@@ -7,8 +7,13 @@ const router = express.Router();
 
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@my\.cspc\.edu\.ph$/;
 const STUDENT_NO_PATTERN = /^[A-Za-z0-9-]{4,20}$/;
-// Roles a student may request at registration (never president)
-const REQUESTABLE_ROLES = ['pro', 'vp_internal', 'treasurer', 'secretary', 'property_custodian'];
+
+// After login, go back to the page the user was sent away from (FR-SES-01), but only to a
+// path on THIS site: '//evil.example' or 'https://...' would be an open redirect.
+function safeReturnTo(value) {
+  const path = String(value ?? '');
+  return /^\/(?!\/)[A-Za-z0-9\/_.?=&%-]*$/.test(path) ? path : '/dashboard';
+}
 
 // Already logged in? Login and register pages are not needed.
 function redirectIfLoggedIn(req, res, next) {
@@ -30,7 +35,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
       firstName: String(req.body.firstName ?? '').trim(),
       lastName: String(req.body.lastName ?? '').trim(),
       email: String(req.body.email ?? '').trim().toLowerCase(),
-      requestedRole: String(req.body.requestedRole ?? '').trim()
+      consent: req.body.consent === 'yes'
     };
     // Passwords are NOT trimmed and NOT sent back to the form
     const password = String(req.body.password ?? '');
@@ -56,8 +61,9 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
     if (password !== confirmPassword) {
       errors.push('Passwords do not match.');
     }
-    if (old.requestedRole !== '' && !REQUESTABLE_ROLES.includes(old.requestedRole)) {
-      errors.push('Choose a valid officer role.');
+    // RA 10173: the user must be told what is collected and agree before an account exists (FR-PRV-01)
+    if (!old.consent) {
+      errors.push('Please read the privacy notice and tick the box to agree.');
     }
 
     if (errors.length === 0) {
@@ -81,8 +87,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
         firstName: old.firstName,
         lastName: old.lastName,
         email: old.email,
-        passwordHash,
-        requestedRole: old.requestedRole || null
+        passwordHash
       });
     } catch (err) {
       // Two sign-ups at the same moment: the UNIQUE key is the final check
@@ -98,9 +103,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
 
     req.session.flash = {
       type: 'success',
-      message: old.requestedRole
-        ? 'Account created. Your officer role request is waiting for the President. You can log in as a student now.'
-        : 'Account created. You can log in now.'
+      message: 'Account created. You can log in now, then join your organizations from the Organizations page.'
     };
     res.redirect(303, '/login');
   } catch (err) {
@@ -129,8 +132,9 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
     const user = await userModel.findByEmailForLogin(old.email);
     const passwordOk = user ? await bcrypt.compare(password, user.password_hash) : false;
 
-    // Same message for "no such e-mail" and "wrong password"
-    if (!passwordOk) {
+    // Same message for "no such e-mail", "wrong password" and "locked account", so the page
+    // never tells anyone which e-mails exist (account enumeration)
+    if (!passwordOk || !user.is_active) {
       return res.status(401).render('auth/login', {
         title: 'Log in',
         errors: ['Incorrect e-mail or password.'],
@@ -138,12 +142,14 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
       });
     }
 
-    // New session id on login prevents session fixation
+    // New session id on login prevents session fixation. regenerate() empties the session,
+    // so the page to return to is read first.
+    const returnTo = safeReturnTo(req.session.returnTo);
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.userId = user.id;
       req.session.flash = { type: 'success', message: 'You are now logged in.' };
-      res.redirect(303, '/dashboard');
+      res.redirect(303, returnTo);
     });
   } catch (err) {
     next(err);

@@ -1,0 +1,84 @@
+// Public: the directory of accredited organizations (FR-OR-01/02) and one organization's profile.
+// Logged-in students may ask to join an organization for this school year (FR-OR-03).
+const express = require('express');
+const organizationModel = require('../models/organizationModel');
+const orgMemberModel = require('../models/orgMemberModel');
+const officerModel = require('../models/officerModel');
+const announcementModel = require('../models/announcementModel');
+const eventModel = require('../models/eventModel');
+const { requireLogin } = require('../middleware/auth');
+
+const router = express.Router();
+
+// Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
+function parseId(value) {
+  return /^[1-9]\d*$/.test(value) ? Number(value) : null;
+}
+
+router.get('/', async (req, res, next) => {
+  try {
+    // Allow-list the category; an unknown value shows every category
+    const category = organizationModel.CATEGORIES.includes(req.query.category) ? req.query.category : '';
+    const search = String(req.query.q ?? '').trim().slice(0, 80);
+    const organizations = await organizationModel.listPublic(category, search);
+    res.render('organizations/index', {
+      title: 'Organizations',
+      organizations,
+      category,
+      search,
+      categories: organizationModel.CATEGORIES
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    // Pending (not yet accredited) and inactive organizations are hidden: 404
+    const org = id ? await organizationModel.findPublicById(id) : null;
+    if (!org) return res.status(404).render('errors/404', { title: 'Page not found' });
+
+    const officers = await officerModel.listAll(org.id);
+    const announcements = (await announcementModel.listPublished(org.id)).slice(0, 3);
+    const events = (await eventModel.listUpcoming(org.id)).slice(0, 3);
+    // The visitor's own membership this year, if any (shown instead of the Join button)
+    const membership = (res.locals.memberships || []).find((m) => m.org_id === org.id) || null;
+    res.render('organizations/show', {
+      title: org.acronym,
+      org,
+      officers,
+      announcements,
+      events,
+      membership
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/join', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const org = id ? await organizationModel.findPublicById(id) : null;
+    if (!org) return res.status(404).render('errors/404', { title: 'Page not found' });
+    // SASO accounts and the superadmin work for the office, not as members (C32)
+    if (req.user.role !== 'student') {
+      return res.status(403).render('errors/403', { title: 'Access denied' });
+    }
+    try {
+      await orgMemberModel.requestJoin(org.id, req.user.id, req.app.locals.schoolYearOf());
+      req.session.flash = { type: 'success', message: `Request sent. The ${org.acronym} President will review it.` };
+    } catch (err) {
+      // UNIQUE (org_id, user_id, school_year): a second request this school year is refused
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      req.session.flash = { type: 'error', message: `You already have a ${org.acronym} membership or request this school year.` };
+    }
+    res.redirect(303, `/orgs/${org.id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

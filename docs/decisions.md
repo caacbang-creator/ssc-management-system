@@ -474,3 +474,27 @@ instead of being demonstrated half-done.
   no JavaScript "for effects"; a service worker is for offline use, not effects, but the team must approve
   it explicitly when R-milestone F3 starts.
 - **#11 password reset** depends on the e-mail integration (R5).
+
+## C34 — The active organization replaces `/orgs/:orgId/manage` URLs
+
+**Date:** 2026-11-20 · **Status:** AI-suggested during R2; the team confirms in the PR review.
+
+**Decision:** officer pages keep their Round 1 addresses (`/manage/announcements`, ...). They act on the
+user's **active organization**, stored in the session as an id only. On every request `loadUser` checks
+`org_members`: the id is used only if the user is an active officer of that organization in the current
+school year; otherwise the first organization where they are an officer is used. An officer of several
+organizations changes it with the sidebar's "Working in" form (POST `/preferences/organization`), which
+refuses any other organization (403).
+
+**Why:** C28 planned `/orgs/:orgId/manage/...`. That changes about 300 links, form actions and redirects in
+40 views for no extra safety: the server must check membership either way, and both designs scope every
+query with `AND org_id = ?`. The session design keeps the change small and easy to defend.
+
+**Rules kept:** a record of another organization is a 404 (the id is in the SQL); positions come from
+`org_members`, never from a form; the SSC services (concerns, requests, items, office duty) use the user's
+SSC position (`requireSscRole`), whatever the active organization is (C29).
+
+**Also in R2:** `users.role` holds only the system role (C32); the Round 1 officer-request columns and page are
+removed — joining is a membership request that the organization President approves (`/manage/members`);
+`about_ssc` became `org_about` (one row per organization); public About, Officers and Documents pages take
+`?org=` (default the SSC); a pending or inactive organization is hidden from the public (404).

@@ -2,13 +2,15 @@
 // Every time comes from the DATABASE clock (NOW(), CURDATE()), never from the form or the browser,
 // so DevTools cannot fake a time. The officer is always the logged-in user (passed in by the route).
 const pool = require('../db');
+const { SSC_ORG_ID } = require('./organizationModel');
+const { SSC_POSITION_SQL } = require('./orgMemberModel');
 
 // Name, role and directory photo of the person on a log row
 const PERSON = `
-  u.id AS user_id, u.first_name, u.last_name, u.role, o.photo_path, o.position`;
+  u.id AS user_id, u.first_name, u.last_name, ${SSC_POSITION_SQL} AS org_position, o.photo_path, o.position`;
 const PERSON_JOINS = `
   JOIN users u ON u.id = l.user_id
-  LEFT JOIN officers o ON o.user_id = u.id`;
+  LEFT JOIN officers o ON o.user_id = u.id AND o.org_id = ${SSC_ORG_ID}`;
 
 // The officer's log that is still open TODAY, or null.
 // A log without a time-out from an earlier day is a "missing time-out", not "still in the office",

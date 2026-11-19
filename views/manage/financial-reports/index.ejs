@@ -2,7 +2,7 @@
 <%- include('../../partials/nav') %>
 
 <%
-  const canWrite = ['treasurer', 'president'].includes(currentUser.role);
+  const canWrite = ['treasurer', 'president'].includes(orgPosition);
   const filters = [
     { value: '', label: 'All' },
     { value: 'pending', label: 'With the President' },

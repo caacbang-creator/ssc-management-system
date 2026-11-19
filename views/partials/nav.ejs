@@ -3,10 +3,11 @@
   const user = locals.currentUser || null;
   const path = locals.currentPath || '';
 
-  // Kept short on purpose: seven links are easy to scan. Officers is reached from About and the footer.
+  // Kept short on purpose. "SSC" is the SSC About page; other organizations are reached from Organizations.
   const links = [
     { href: '/', label: 'Home' },
-    { href: '/about', label: 'About' },
+    { href: '/orgs', label: 'Organizations' },
+    { href: '/about', label: 'SSC' },
     { href: '/announcements', label: 'News' },
     { href: '/events', label: 'Events' },
     { href: '/concerns', label: 'Concerns' },
@@ -35,7 +36,7 @@
       <img class="logo-img" src="/img/dagitab-logo.png" alt="DAGITAB logo" width="31" height="44">
       <span class="wordmark">
         <span class="wordmark-title">DAGITAB</span>
-        <span class="wordmark-sub">CSPC Supreme Student Council</span>
+        <span class="wordmark-sub">CSPC Student Organizations</span>
       </span>
     </a>
 
@@ -77,7 +78,7 @@
           <% links.forEach((link) => { %>
             <li><a href="<%= link.href %>"<% if (linkActive(link)) { %> aria-current="page"<% } %>><%= link.label %></a></li>
           <% }) %>
-          <% if (user && isSscOfficer(user.role)) { %>
+          <% if (user && locals.sscPosition && locals.sscPosition !== 'member') { %>
             <li><a href="/office/check-in"<% if (isActive('/office')) { %> aria-current="page"<% } %>>Office check-in</a></li>
           <% } %>
           <% if (user) { %>

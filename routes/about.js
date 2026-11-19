@@ -1,18 +1,21 @@
-// Public: About SSC page (no login needed)
+// Public: an organization's About page (no login needed). ?org= picks the organization;
+// without it the SSC is shown (middleware/publicOrg.js).
 const express = require('express');
 const aboutModel = require('../models/aboutModel');
 const officerModel = require('../models/officerModel');
 const eventPhotoModel = require('../models/eventPhotoModel');
+const { publicOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
-router.get('/', async (req, res, next) => {
+router.get('/', publicOrg, async (req, res, next) => {
   try {
-    const about = await aboutModel.get();
-    const officers = await officerModel.listAll();
-    // Recent event photos: one for the header background, the rest for the "Life at the SSC" strip
-    const photos = await eventPhotoModel.listRecent(6);
-    res.render('about/index', { title: 'About the SSC', about, officers, photos });
+    const org = req.publicOrg;
+    const about = await aboutModel.get(org.id);
+    const officers = await officerModel.listAll(org.id);
+    // Recent event photos: one for the header background, the rest for the photo strip
+    const photos = await eventPhotoModel.listRecent(org.id, 6);
+    res.render('about/index', { title: `About ${org.acronym}`, about, officers, photos });
   } catch (err) {
     next(err);
   }

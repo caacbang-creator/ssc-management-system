@@ -1,5 +1,6 @@
-// Public SSC Documents page: published financial reports, resolutions and other documents.
-// No login needed. Drafts and pending items are "not found".
+// Public Documents page of one organization: published financial reports, resolutions and other
+// documents. No login needed. ?org= picks the organization (default: the SSC, middleware/publicOrg.js).
+// Drafts and pending items are "not found".
 const express = require('express');
 const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
@@ -7,6 +8,7 @@ const financialSaleModel = require('../models/financialSaleModel');
 const annualBudgetModel = require('../models/annualBudgetModel');
 const resolutionModel = require('../models/resolutionModel');
 const documentModel = require('../models/documentModel');
+const { publicOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
@@ -29,17 +31,18 @@ router.use((req, res, next) => {
   next();
 });
 
-router.get('/', async (req, res, next) => {
+router.get('/', publicOrg, async (req, res, next) => {
   try {
-    const reports = await financialReportModel.listPublished();
-    const resolutions = await resolutionModel.listPublished();
-    const documents = await documentModel.listPublished();
+    const org = req.publicOrg;
+    const reports = await financialReportModel.listPublished(org.id);
+    const resolutions = await resolutionModel.listPublished(org.id);
+    const documents = await documentModel.listPublished(org.id);
     // This school year's budget, and what its published reports spent and earned (C18)
     const schoolYear = req.app.locals.schoolYearOf();
-    const budget = await annualBudgetModel.find(schoolYear);
-    const yearTotals = await financialReportModel.yearTotals(schoolYear);
+    const budget = await annualBudgetModel.find(org.id, schoolYear);
+    const yearTotals = await financialReportModel.yearTotals(org.id, schoolYear);
     res.render('documents/index', {
-      title: 'SSC Documents', reports, resolutions, documents, schoolYear, budget, yearTotals
+      title: `${org.acronym} Documents`, reports, resolutions, documents, schoolYear, budget, yearTotals
     });
   } catch (err) {
     next(err);

@@ -33,7 +33,7 @@
               <% week.forEach((d) => { %>
                 <tr>
                   <th scope="row"><%= dayNames[d.day_of_week] %></th>
-                  <td><%= d.first_name %> <%= d.last_name %> <span class="meta">&middot; <%= roleLabels[d.role] || d.role %></span></td>
+                  <td><%= d.first_name %> <%= d.last_name %> <span class="meta">&middot; <%= positionLabels[d.org_position] || d.org_position %></span></td>
                   <td class="nowrap"><%= formatTime(d.start_time) %></td>
                   <td class="actions">
                     <form method="post" action="/manage/duty/schedule/<%= d.id %>/delete" class="inline-form">
@@ -55,7 +55,7 @@
           <select id="user_id" name="user_id">
             <option value="">Choose an officer</option>
             <% officers.forEach((o) => { %>
-              <option value="<%= o.id %>"<% if (String(o.id) === old.user_id) { %> selected<% } %>><%= o.first_name %> <%= o.last_name %> (<%= o.position || roleLabels[o.role] %>)</option>
+              <option value="<%= o.id %>"<% if (String(o.id) === old.user_id) { %> selected<% } %>><%= o.first_name %> <%= o.last_name %> (<%= o.position || positionLabels[o.org_position] %>)</option>
             <% }) %>
           </select>
         </div>

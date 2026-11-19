@@ -2,7 +2,8 @@
 <%- include('../partials/nav') %>
 
 <%
-  const role = currentUser ? currentUser.role : '';
+  // Manage links only for an officer of THIS organization (the server checks again)
+  const role = activeOrg && activeOrg.id === publicOrg.id ? orgPosition : '';
   const docTypeLabel = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   // The year's budget against what its published reports spent (all computed, nothing stored)
   const yearBudget = budget ? Number(budget.amount) : 0;
@@ -17,7 +18,7 @@
     <div class="container photo-hero-inner fade-up">
       <p class="eyebrow">Transparency</p>
       <h1 id="docs-title">Reports and <span class="hero-accent">documents</span></h1>
-      <p class="photo-hero-lead">See what the council has decided and how student funds are used.</p>
+      <p class="photo-hero-lead">See what <%= publicOrg.acronym %> has decided and how its funds are used.</p>
       <% if (['treasurer', 'secretary', 'vp_internal', 'president'].includes(role)) { %>
         <div class="action-row">
           <% if (['secretary', 'vp_internal', 'president'].includes(role)) { %>
@@ -160,8 +161,13 @@
     </section>
 
     <div class="page-end">
+      <% if (publicOrg.id === SSC_ORG_ID) { %>
       <p>Have a question about a report or a resolution?</p>
       <a class="btn btn-primary" href="/concerns/new">Ask the SSC <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <% } else { %>
+      <p>Want to take part in <%= publicOrg.acronym %>?</p>
+      <a class="btn btn-primary" href="/orgs/<%= publicOrg.id %>">Ask to join <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <% } %>
     </div>
   </div>
 </main>

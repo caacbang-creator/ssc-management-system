@@ -1,5 +1,5 @@
 // Officers: event drafts, approval, completion, documentation and registrants.
-// Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('pro', 'vp_internal', 'president').
 // Each action adds its own, narrower role check:
 //   writers (PRO, President): create, edit, delete drafts, submit, complete, documentation
 //   reviewers (VP Internal, President): approve, return with remarks, cancel
@@ -7,7 +7,7 @@ const express = require('express');
 const eventModel = require('../models/eventModel');
 const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
-const { requireRole } = require('../middleware/auth');
+const { requireOrgRole } = require('../middleware/auth');
 const {
   photoUpload, videoUpload, isRealImage, isRealVideo, removeFiles, removeUploadedPhoto, MAX_FILES
 } = require('../middleware/upload');
@@ -15,9 +15,9 @@ const {
 const router = express.Router();
 
 const STATUSES = ['draft', 'pending', 'published', 'completed', 'cancelled'];
-const writersOnly = requireRole('pro', 'president');
-const reviewersOnly = requireRole('vp_internal', 'president');
-const presidentOnly = requireRole('president');
+const writersOnly = requireOrgRole('pro', 'president');
+const reviewersOnly = requireOrgRole('vp_internal', 'president');
+const presidentOnly = requireOrgRole('president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -115,7 +115,7 @@ function toFormValues(event) {
 // A status change matched 0 rows: 404 if the event does not exist,
 // otherwise refuse with a message.
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await eventModel.findById(id);
+  const existing = await eventModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `/manage/events/${id}`);
@@ -130,7 +130,7 @@ function renderForm(res, status, title, action, errors, old, remarks, live = fal
 router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const events = await eventModel.listForManage(status);
+    const events = await eventModel.listForManage(req.org.id, status);
     res.render('manage/events/index', { title: 'Manage events', events, status });
   } catch (err) {
     next(err);
@@ -148,7 +148,7 @@ router.post('/', writersOnly, async (req, res, next) => {
     if (errors.length > 0) {
       return renderForm(res, 422, 'New event', '/manage/events', errors, old, null);
     }
-    const id = await eventModel.create(toRecord(old), req.user.id);
+    const id = await eventModel.create(req.org.id, toRecord(old), req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it for approval when it is ready.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
@@ -160,7 +160,7 @@ router.post('/', writersOnly, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     res.render('manage/events/show', { title: event.title, event, errors: [], oldRemarks: '', today: today() });
   } catch (err) {
@@ -175,7 +175,7 @@ const NOT_EDITABLE = 'Only drafts and published events can be edited. Pending ev
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     if (!EDITABLE.includes(event.status)) {
       req.session.flash = { type: 'error', message: NOT_EDITABLE };
@@ -191,7 +191,7 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
 router.post('/:id', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const existing = id ? await eventModel.findById(id) : null;
+    const existing = id ? await eventModel.findById(req.org.id, id) : null;
     if (!existing) return notFound(res);
     if (!EDITABLE.includes(existing.status)) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     const live = existing.status === 'published';
@@ -207,8 +207,8 @@ router.post('/:id', writersOnly, async (req, res, next) => {
 
     // The status is checked again inside the SQL, in case it changed since we read it
     const changed = live
-      ? await eventModel.updatePublished(id, toRecord(old))
-      : await eventModel.updateDraft(id, toRecord(old));
+      ? await eventModel.updatePublished(req.org.id, id, toRecord(old))
+      : await eventModel.updateDraft(req.org.id, id, toRecord(old));
     if (changed === 0) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     req.session.flash = {
       type: 'success',
@@ -229,7 +229,7 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     // A draft may already have photos and videos: note their files before the rows are deleted
     const media = [...await eventPhotoModel.listForEvent(id), ...await eventVideoModel.listForEvent(id)];
-    const changed = await eventModel.deleteDraft(id);
+    const changed = await eventModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published events are cancelled instead.');
     // The rows went with the event (ON DELETE CASCADE); delete the uploaded files too
     media.forEach((m) => removeUploadedPhoto(m.file_path));
@@ -245,7 +245,7 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.submit(id);
+    const changed = await eventModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted for approval.');
     req.session.flash = { type: 'success', message: 'Submitted for approval.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -259,8 +259,8 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const existing = await eventModel.findById(id);
-    const changed = await eventModel.approve(id, req.user.id);
+    const existing = await eventModel.findById(req.org.id, id);
+    const changed = await eventModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
     // A past event is published for the record only (C20): registration stays closed
     const isPast = existing.event_date < today();
@@ -283,14 +283,14 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const event = await eventModel.findById(id);
+      const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
       return res.status(422).render('manage/events/show', {
         title: event.title, event, today: today(), oldRemarks: remarks,
         errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
-    const changed = await eventModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await eventModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be returned.');
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -304,7 +304,7 @@ router.post('/:id/cancel', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.cancel(id, req.user.id);
+    const changed = await eventModel.cancel(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published events can be cancelled.');
     req.session.flash = { type: 'success', message: 'Event cancelled. It stays visible to students as cancelled.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -318,7 +318,7 @@ router.post('/:id/complete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.complete(id);
+    const changed = await eventModel.complete(req.org.id, id);
     if (changed === 0) {
       return refuseOrNotFound(req, res, id, 'Only published events can be completed, on or after the event date.');
     }
@@ -333,7 +333,7 @@ router.post('/:id/complete', writersOnly, async (req, res, next) => {
 router.get('/:id/documentation', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     if (event.status !== 'completed') {
       req.session.flash = { type: 'error', message: 'Documentation can only be added to completed events.' };
@@ -353,14 +353,14 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const old = { documentation: String(req.body.documentation ?? '').trim() };
     if (old.documentation === '' || old.documentation.length > 5000) {
-      const event = await eventModel.findById(id);
+      const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
       return res.status(422).render('manage/events/documentation', {
         title: 'Event documentation', event, old,
         errors: ['Documentation is required (up to 5,000 characters).']
       });
     }
-    const changed = await eventModel.saveDocumentation(id, old.documentation);
+    const changed = await eventModel.saveDocumentation(req.org.id, id, old.documentation);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Documentation can only be added to completed events.');
     req.session.flash = { type: 'success', message: 'Documentation saved. It is shown on the public event page.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -373,9 +373,9 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
 router.get('/:id/registrants', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
-    const registrants = await eventModel.listRegistrants(id);
+    const registrants = await eventModel.listRegistrants(req.org.id, id);
     res.render('manage/events/registrants', { title: 'Registrants', event, registrants });
   } catch (err) {
     next(err);
@@ -393,7 +393,7 @@ const uploadEventPhotos = photoUpload('events');
 // Finds the event for a photo page. Sends the 404 / refusal itself and returns null.
 async function findPhotoEvent(req, res) {
   const id = parseId(req.params.id);
-  const event = id ? await eventModel.findById(id) : null;
+  const event = id ? await eventModel.findById(req.org.id, id) : null;
   if (!event) {
     notFound(res);
     return null;
@@ -513,7 +513,7 @@ const PUBLIC_STATUSES = ['published', 'completed', 'cancelled'];
 
 async function findPublicEvent(req, res) {
   const id = parseId(req.params.id);
-  const event = id ? await eventModel.findById(id) : null;
+  const event = id ? await eventModel.findById(req.org.id, id) : null;
   if (!event) {
     notFound(res);
     return null;
@@ -546,7 +546,7 @@ router.post('/:id/remove', presidentOnly, async (req, res, next) => {
     if (!event) return;
     // Note the uploaded files first: their rows are deleted with the event
     const media = [...await eventPhotoModel.listForEvent(event.id), ...await eventVideoModel.listForEvent(event.id)];
-    const deleted = await eventModel.deletePublic(event.id);
+    const deleted = await eventModel.deletePublic(req.org.id, event.id);
     if (deleted === 0) return refuseOrNotFound(req, res, event.id, 'Only published, completed or cancelled events can be deleted this way.');
     media.forEach((m) => removeUploadedPhoto(m.file_path));
     req.session.flash = { type: 'success', message: `"${event.title}" was deleted permanently.` };

@@ -1,5 +1,5 @@
 // Financial reports: the Treasurer submits, ONLY the President publishes (decision C2-B).
-// Mounted in app.js with requireRole('treasurer', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('treasurer', 'vp_internal', 'president').
 //   writers (Treasurer, President): create, edit, delete drafts, submit, expense and sales
 //     lines (drafts only), the annual budget
 //   publisher (President): publish, return with remarks, unpublish
@@ -11,14 +11,14 @@ const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
 const annualBudgetModel = require('../models/annualBudgetModel');
-const { requireRole } = require('../middleware/auth');
+const { requireOrgRole } = require('../middleware/auth');
 
 const router = express.Router();
 
 const BASE = '/manage/financial-reports';
 const STATUSES = ['draft', 'pending', 'published'];
-const writersOnly = requireRole('treasurer', 'president');
-const publisherOnly = requireRole('president');
+const writersOnly = requireOrgRole('treasurer', 'president');
+const publisherOnly = requireOrgRole('president');
 // Money: up to 10 digits and 2 decimals, e.g. 15000 or 12350.50 (commas are allowed and removed)
 const MONEY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 
@@ -144,7 +144,7 @@ function toSale(old) {
 
 // ---------- Rendering helpers ----------
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await financialReportModel.findById(id);
+  const existing = await financialReportModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `${BASE}/${id}`);
@@ -319,7 +319,7 @@ async function renderShow(res, status, report, extra = {}) {
 router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const reports = await financialReportModel.listForManage(status);
+    const reports = await financialReportModel.listForManage(req.org.id, status);
     res.render('manage/financial-reports/index', { title: 'Manage financial reports', reports, status });
   } catch (err) {
     next(err);
@@ -329,8 +329,8 @@ router.get('/', async (req, res, next) => {
 // ---------- Annual budget (before '/:id' so 'budget' is not read as an id) ----------
 async function renderBudget(req, res, status, errors, old) {
   const schoolYear = req.app.locals.schoolYearOf();
-  const budget = await annualBudgetModel.find(schoolYear);
-  const totals = await financialReportModel.yearTotals(schoolYear);
+  const budget = await annualBudgetModel.find(req.org.id, schoolYear);
+  const totals = await financialReportModel.yearTotals(req.org.id, schoolYear);
   res.status(status).render('manage/financial-reports/budget', {
     title: 'Annual budget', schoolYear, budget, totals, errors,
     old: old || { amount: budget ? String(budget.amount) : '' }
@@ -351,7 +351,7 @@ router.post('/budget', writersOnly, async (req, res, next) => {
     if (!/^\d{1,10}(\.\d{1,2})?$/.test(old.amount)) {
       return renderBudget(req, res, 422, ['Budget must be an amount like 1000000 or 1000000.00.'], old);
     }
-    await annualBudgetModel.save(req.app.locals.schoolYearOf(), old.amount, req.user.id);
+    await annualBudgetModel.save(req.org.id, req.app.locals.schoolYearOf(), old.amount, req.user.id);
     req.session.flash = { type: 'success', message: 'Annual budget saved.' };
     res.redirect(303, `${BASE}/budget`);
   } catch (err) {
@@ -382,7 +382,7 @@ router.post('/', writersOnly, async (req, res, next) => {
         errors: sheet.errors, tables: sheet.tables, savedExpenses: [], savedSales: []
       });
     }
-    const saved = await financialReportModel.saveSheet(null, sheet.record, req.user.id,
+    const saved = await financialReportModel.saveSheet(req.org.id, null, sheet.record, req.user.id,
       sheet.plans.expenses, sheet.plans.sales);
     afterSave(req, res, saved.id, 'Draft saved. Check it, then send it to the President.');
   } catch (err) {
@@ -394,7 +394,7 @@ router.post('/', writersOnly, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const report = id ? await financialReportModel.findById(id) : null;
+    const report = id ? await financialReportModel.findById(req.org.id, id) : null;
     if (!report) return notFound(res);
     await renderShow(res, 200, report);
   } catch (err) {
@@ -406,7 +406,7 @@ router.get('/:id', async (req, res, next) => {
 // Loads a draft and its lines; null = a response was already sent (404 or "only drafts")
 async function findDraft(req, res) {
   const id = parseId(req.params.id);
-  const report = id ? await financialReportModel.findById(id) : null;
+  const report = id ? await financialReportModel.findById(req.org.id, id) : null;
   if (!report) {
     notFound(res);
     return null;
@@ -456,7 +456,7 @@ router.post('/:id', writersOnly, async (req, res, next) => {
         savedExpenses: expenses, savedSales: sales
       });
     }
-    const saved = await financialReportModel.saveSheet(report.id, sheet.record, req.user.id,
+    const saved = await financialReportModel.saveSheet(req.org.id, report.id, sheet.record, req.user.id,
       sheet.plans.expenses, sheet.plans.sales);
     if (saved.result === 'locked') return refuseOrNotFound(req, res, report.id, 'Only drafts can be edited.');
     afterSave(req, res, report.id, 'Draft saved.');
@@ -469,7 +469,7 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.deleteDraft(id);
+    const changed = await financialReportModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published reports are unpublished instead.');
     req.session.flash = { type: 'success', message: 'Draft deleted.' };
     res.redirect(303, BASE);
@@ -483,7 +483,7 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.submit(id);
+    const changed = await financialReportModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted.');
     req.session.flash = { type: 'success', message: 'Submitted to the President for publishing.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -496,7 +496,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.publish(id, req.user.id);
+    const changed = await financialReportModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be published.');
     req.session.flash = { type: 'success', message: 'Report published on the SSC Documents page.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -511,14 +511,14 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const report = await financialReportModel.findById(id);
+      const report = await financialReportModel.findById(req.org.id, id);
       if (!report) return notFound(res);
       return renderShow(res, 422, report, {
         oldRemarks: remarks,
         errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
-    const changed = await financialReportModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await financialReportModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be returned.');
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
@@ -531,7 +531,7 @@ router.post('/:id/unpublish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.unpublish(id, req.user.id);
+    const changed = await financialReportModel.unpublish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published reports can be unpublished.');
     req.session.flash = { type: 'success', message: 'Report unpublished. It is a draft again.' };
     res.redirect(303, `${BASE}/${id}`);

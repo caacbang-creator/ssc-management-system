@@ -1,20 +1,9 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<%
-  const roleOptions = [
-    { value: '', label: 'No, I\'m a student' },
-    { value: 'pro', label: 'Public Relations Officer (PRO)' },
-    { value: 'vp_internal', label: 'Vice President for Internal Affairs' },
-    { value: 'treasurer', label: 'Treasurer' },
-    { value: 'secretary', label: 'Secretary' },
-    { value: 'property_custodian', label: 'Property Custodian' }
-  ];
-%>
-
 <main id="main" class="container form-page">
   <section class="card">
-    <p class="eyebrow">Join the SSC portal</p>
+    <p class="eyebrow">CSPC student organizations</p>
     <h1>Create your account</h1>
     <p class="muted">You can start using it right away.</p>
     <%- include('../partials/form-errors') %>
@@ -55,14 +44,16 @@
           <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
         </div>
       </div>
-      <div class="form-field">
-        <label for="requestedRole">Are you an SSC officer?</label>
-        <select id="requestedRole" name="requestedRole" aria-describedby="role-hint">
-          <% roleOptions.forEach((option) => { %>
-            <option value="<%= option.value %>"<% if ((old.requestedRole || '') === option.value) { %> selected<% } %>><%= option.label %></option>
-          <% }) %>
-        </select>
-        <p class="hint" id="role-hint">The President confirms officer roles. Until then, you'll use the portal as a student.</p>
+      <%# Right to be informed (RA 10173, W3): what is collected and why, at the point of collection %>
+      <div class="notice" id="privacy-summary">
+        <p><strong>Your privacy.</strong> We keep your name, student number and CSPC e-mail so you can log in,
+          join organizations and use their services. Officers of an organization see your name and student
+          number only when you join it or use its service; SASO sees them only for its review work.
+          <a href="/privacy">Read the full privacy notice</a>.</p>
+      </div>
+      <div class="form-field form-check">
+        <input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="privacy-summary"<% if (old.consent) { %> checked<% } %> required>
+        <label for="consent">I have read the privacy notice and agree to it.</label>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Create account <span class="arrow" aria-hidden="true">&rarr;</span></button>

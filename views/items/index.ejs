@@ -15,7 +15,7 @@
       <h1>Things you can borrow</h1>
       <p class="page-lead">Choose an item and send a request. Pick it up from the Property Custodian at the SSC office once it's approved.</p>
     </div>
-    <% if (['property_custodian', 'president'].includes(currentUser.role)) { %>
+    <% if (['property_custodian', 'president'].includes(sscPosition)) { %>
       <a class="btn btn-secondary" href="/manage/items">Manage items</a>
     <% } %>
   </div>

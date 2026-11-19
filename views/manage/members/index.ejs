@@ -1,0 +1,74 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only · <%= activeOrg.acronym %> · School year <%= schoolYear %></p>
+      <h1><%= activeOrg.acronym %> members</h1>
+      <p class="page-lead">Approve join requests and give positions. The President's position is assigned by the SASO head.</p>
+    </div>
+  </div>
+
+  <% if (members.length === 0) { %>
+    <div class="card empty-state">
+      <p>No members or requests for this school year yet.</p>
+    </div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Student number</th>
+            <th scope="col">Status</th>
+            <th scope="col">Position</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% members.forEach((m) => { %>
+            <tr>
+              <td><strong><%= m.first_name %> <%= m.last_name %></strong></td>
+              <td><%= m.student_no || '—' %></td>
+              <td><%- include('../../partials/status-pill', { status: m.status }) %></td>
+              <td>
+                <% if (m.status === 'active' && m.position !== 'president') { %>
+                  <form method="post" action="/manage/members/<%= m.id %>/position" class="inline-form">
+                    <label for="position-<%= m.id %>" class="visually-hidden">Position of <%= m.first_name %> <%= m.last_name %></label>
+                    <select id="position-<%= m.id %>" name="position">
+                      <% positions.forEach((p) => { %>
+                        <option value="<%= p %>"<% if (p === m.position) { %> selected<% } %>><%= positionLabels[p] || p %></option>
+                      <% }) %>
+                    </select>
+                    <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                  </form>
+                <% } else { %>
+                  <%= positionLabels[m.position] || m.position %>
+                <% } %>
+              </td>
+              <td class="actions">
+                <% if (m.status === 'pending') { %>
+                  <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form">
+                    <button type="submit" class="btn btn-secondary btn-sm">Approve</button>
+                  </form>
+                  <form method="post" action="/manage/members/<%= m.id %>/reject" class="inline-form">
+                    <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                  </form>
+                <% } else if (m.position !== 'president') { %>
+                  <form method="post" action="/manage/members/<%= m.id %>/remove" class="inline-form">
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                <% } else { %>
+                  <span class="muted">—</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

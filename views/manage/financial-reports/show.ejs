@@ -3,7 +3,7 @@
 
 <%
   const r = report;
-  const canWrite = ['treasurer', 'president'].includes(currentUser.role);
+  const canWrite = ['treasurer', 'president'].includes(orgPosition);
   const editable = canWrite && r.status === 'draft';
   const base = '/manage/financial-reports/' + r.id;
   const spent = Number(r.total_expenses);
@@ -52,7 +52,7 @@
       <%- include('../../partials/review-actions', {
         base: '/manage/financial-reports', id: r.id, status: r.status, label: 'report',
         canWrite,
-        canPublish: currentUser.role === 'president',
+        canPublish: orgPosition === 'president',
         publicUrl: '/documents/financial-reports/' + r.id
       }) %>
       <% if (canWrite && r.status !== 'draft') { %>

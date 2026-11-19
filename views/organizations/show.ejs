@@ -1,0 +1,89 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/orgs"><span aria-hidden="true">&larr;</span> All organizations</a>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= orgCategoryLabels[org.category] || org.category %> &middot; <%= orgStatusLabels[org.status] || org.status %></p>
+      <h1><%= org.name %> (<%= org.acronym %>)</h1>
+      <% if (org.description) { %><p class="page-lead"><%= org.description %></p><% } %>
+    </div>
+
+    <%# Join: students only; the server checks again (requireLogin, role, UNIQUE per school year) %>
+    <% if (membership) { %>
+      <p class="card org-membership">
+        Your membership this school year:
+        <%- include('../partials/status-pill', { status: membership.status }) %>
+        <% if (membership.status === 'active') { %> &middot; <%= positionLabels[membership.position] || membership.position %><% } %>
+      </p>
+    <% } else if (!currentUser) { %>
+      <a class="btn btn-primary" href="/login">Log in to join</a>
+    <% } else if (currentUser.role === 'student') { %>
+      <form method="post" action="/orgs/<%= org.id %>/join" class="inline-form">
+        <button type="submit" class="btn btn-primary">Ask to join</button>
+      </form>
+    <% } %>
+  </div>
+
+  <nav aria-label="<%= org.acronym %> pages">
+    <ul class="filter-links">
+      <li><a href="/about?org=<%= org.id %>">About</a></li>
+      <li><a href="/officers?org=<%= org.id %>">Officers</a></li>
+      <li><a href="/documents?org=<%= org.id %>">Documents</a></li>
+    </ul>
+  </nav>
+
+  <div class="card-grid-2 section-gap">
+    <section class="card" aria-labelledby="news-title">
+      <h2 id="news-title" class="section-heading">Latest news</h2>
+      <% if (announcements.length === 0) { %>
+        <p class="muted">No news yet.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% announcements.forEach((a) => { %>
+            <li><a href="/announcements/<%= a.id %>"><%= a.title %></a> <span class="meta"><%= formatDate(a.news_date || a.published_at) %></span></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="card" aria-labelledby="events-title">
+      <h2 id="events-title" class="section-heading">Upcoming events</h2>
+      <% if (events.length === 0) { %>
+        <p class="muted">No upcoming events.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% events.forEach((e) => { %>
+            <li><a href="/events/<%= e.id %>"><%= e.title %></a> <span class="meta"><%= formatDate(e.event_date) %></span></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <section class="section-gap" aria-labelledby="officers-title">
+    <div class="section-heading"><h2 id="officers-title">Officers</h2></div>
+    <% if (officers.length === 0) { %>
+      <div class="card empty-state"><p>The officers will be listed here soon.</p></div>
+    <% } else { %>
+      <div class="card table-wrap">
+        <table>
+          <thead><tr><th scope="col">Name</th><th scope="col">Position</th><th scope="col">Term</th></tr></thead>
+          <tbody>
+            <% officers.forEach((o) => { %>
+              <tr><td><%= o.full_name %></td><td><%= o.position %></td><td><%= o.term %></td></tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <% if (org.adviser_name) { %>
+    <p class="section-gap meta">Adviser: <%= org.adviser_name %></p>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

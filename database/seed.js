@@ -46,48 +46,46 @@ async function main() {
 
     // ---------- users ----------
     // Officers: the real SY 2026-2027 SSC officers with their school e-mails (decision C15).
-    // Their student numbers are placeholders. VP External and Auditor have no officer role in
-    // the system, so they log in as students. The Property Custodian manages items (C19).
+    // Their student numbers are placeholders. Everyone except SASO and the superadmin has the
+    // system role 'student'; officer positions are given per organization in org_members below.
     // Students: fake demo accounts.
     const users = [
-      // key, student_no, first, last, email, role, requested_role, request_status
-      ['president', '2023-10001', 'Jester Carl SJ.', 'Sumpay', 'jesumpay@my.cspc.edu.ph', 'president', null, 'none'],
-      ['vpInternal', '2023-10002', 'Ralph Joe Francis', 'Abonal', 'raabonal@my.cspc.edu.ph', 'vp_internal', null, 'none'],
-      ['vpExternal', '2023-10003', 'Jessil', 'Martinez', 'jemartinez@my.cspc.edu.ph', 'student', null, 'none'],
-      ['secretary', '2024-10004', 'Ma. Lourdes', 'Tulabot', 'matulabot@my.cspc.edu.ph', 'secretary', null, 'none'],
-      ['treasurer', '2024-10005', 'Rj Patrick', 'Sernal', 'rjsernal@my.cspc.edu.ph', 'treasurer', null, 'none'],
-      ['auditor', '2024-10006', 'Krystine', 'Gospe', 'krgospe@my.cspc.edu.ph', 'student', null, 'none'],
+      // key, student_no, first, last, email, system role
+      ['president', '2023-10001', 'Jester Carl SJ.', 'Sumpay', 'jesumpay@my.cspc.edu.ph', 'student'],
+      ['vpInternal', '2023-10002', 'Ralph Joe Francis', 'Abonal', 'raabonal@my.cspc.edu.ph', 'student'],
+      ['vpExternal', '2023-10003', 'Jessil', 'Martinez', 'jemartinez@my.cspc.edu.ph', 'student'],
+      ['secretary', '2024-10004', 'Ma. Lourdes', 'Tulabot', 'matulabot@my.cspc.edu.ph', 'student'],
+      ['treasurer', '2024-10005', 'Rj Patrick', 'Sernal', 'rjsernal@my.cspc.edu.ph', 'student'],
+      ['auditor', '2024-10006', 'Krystine', 'Gospe', 'krgospe@my.cspc.edu.ph', 'student'],
       // The PIO holds the pro role (announcements and events)
-      ['pro', '2024-10007', 'Camille', 'Salvadora', 'casalvadora@my.cspc.edu.ph', 'pro', null, 'none'],
-      ['custodian', '2024-10008', 'Luke', 'Ronquillo', 'luronquillo@my.cspc.edu.ph', 'property_custodian', null, 'none'],
-      ['paolo', '2025-10009', 'Paolo', 'Reyes', 'paolo.reyes@my.cspc.edu.ph', 'student', null, 'none'],
-      ['aisha', '2025-10010', 'Aisha', 'Mamalinta', 'aisha.mamalinta@my.cspc.edu.ph', 'student', null, 'none'],
-      ['liza', '2025-10011', 'Liza', 'Ramos', 'liza.ramos@my.cspc.edu.ph', 'student', 'pro', 'pending'],
-      ['joshua', '2026-10012', 'Joshua', 'Tan', 'joshua.tan@my.cspc.edu.ph', 'student', null, 'none'],
-      ['mika', '2025-10013', 'Mika', 'Dela Peña', 'mika.delapena@my.cspc.edu.ph', 'student', null, 'none'],
-      ['rafael', '2024-10014', 'Rafael', 'Odicta', 'rafael.odicta@my.cspc.edu.ph', 'student', null, 'none'],
+      ['pro', '2024-10007', 'Camille', 'Salvadora', 'casalvadora@my.cspc.edu.ph', 'student'],
+      ['custodian', '2024-10008', 'Luke', 'Ronquillo', 'luronquillo@my.cspc.edu.ph', 'student'],
+      ['paolo', '2025-10009', 'Paolo', 'Reyes', 'paolo.reyes@my.cspc.edu.ph', 'student'],
+      ['aisha', '2025-10010', 'Aisha', 'Mamalinta', 'aisha.mamalinta@my.cspc.edu.ph', 'student'],
+      ['liza', '2025-10011', 'Liza', 'Ramos', 'liza.ramos@my.cspc.edu.ph', 'student'],
+      ['joshua', '2026-10012', 'Joshua', 'Tan', 'joshua.tan@my.cspc.edu.ph', 'student'],
+      ['mika', '2025-10013', 'Mika', 'Dela Peña', 'mika.delapena@my.cspc.edu.ph', 'student'],
+      ['rafael', '2024-10014', 'Rafael', 'Odicta', 'rafael.odicta@my.cspc.edu.ph', 'student'],
       // SASO and the system administrator (C32): FAKE demo accounts, no student number.
       // The superadmin is created ONLY here; no form in the app can create one.
-      ['superadmin', null, 'Arnel', 'Bautista', 'superadmin.demo@cspc.edu.ph', 'superadmin', null, 'none'],
-      ['sasoAdmin', null, 'Rosario', 'Villanueva', 'saso.head.demo@cspc.edu.ph', 'saso_admin', null, 'none'],
-      ['sasoModerator', null, 'Nor-Ain', 'Pangandaman', 'saso.staff.demo@cspc.edu.ph', 'saso_moderator', null, 'none']
+      ['superadmin', null, 'Arnel', 'Bautista', 'superadmin.demo@cspc.edu.ph', 'superadmin'],
+      ['sasoAdmin', null, 'Rosario', 'Villanueva', 'saso.head.demo@cspc.edu.ph', 'saso_admin'],
+      ['sasoModerator', null, 'Nor-Ain', 'Pangandaman', 'saso.staff.demo@cspc.edu.ph', 'saso_moderator']
     ];
     const ids = {};
-    for (const [key, studentNo, first, last, email, role, requestedRole, requestStatus] of users) {
+    for (const [key, studentNo, first, last, email, role] of users) {
       const [result] = await conn.query(
-        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role,
-           requested_role, officer_request_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [studentNo, first, last, email, hash, role, requestedRole, requestStatus]
+        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [studentNo, first, last, email, hash, role]
       );
       ids[key] = result.insertId;
     }
     const { president, vpInternal, pro, treasurer, secretary, custodian, paolo, aisha, liza } = ids;
 
     // ---------- organizations (C28) ----------
-    // The SSC MUST be inserted first: it is id 1, the default org_id of every Round 1 table
-    // (R1 transition). The other two are FAKE sample organizations for testing organization
-    // scoping in R2; they get no news or events until R2, so the SSC pages do not show them.
+    // The SSC MUST be inserted first: it is id 1 (SSC_ORG_ID in models/organizationModel.js),
+    // which runs the SSC-only campus services (C29). The other two are FAKE sample organizations.
     const organizations = [
       ['Supreme Student Council', 'SSC', 'student_government', 'active',
         'The highest student governing body of Camarines Sur Polytechnic Colleges.', null, null],
@@ -107,11 +105,12 @@ async function main() {
       );
       orgIds[acronym] = result.insertId;
     }
-    if (orgIds.SSC !== 1) throw new Error('The SSC must be organization id 1 (R1 default org_id).');
+    if (orgIds.SSC !== 1) throw new Error('The SSC must be organization id 1 (SSC_ORG_ID).');
+    const SSC = orgIds.SSC;
 
     // ---------- organization members, SY 2026-2027 (C28, FR-TRM-01) ----------
-    // R1 TRANSITION: the SSC officers keep their users.role too, so Round 1 pages still work.
-    // R2 makes org_members the only source of positions.
+    // org_members is the ONLY place positions are stored (C28). Liza's pending SSC membership
+    // replaces the Round 1 "officer request".
     const schoolYear = '2026-2027';
     const members = [
       // org, user key, position, status
@@ -147,8 +146,9 @@ async function main() {
 
     // ---------- About SSC (the single row) ----------
     await conn.query(
-      'INSERT INTO about_ssc (id, overview, mission, vision, goals, updated_by) VALUES (1, ?, ?, ?, ?, ?)',
+      'INSERT INTO org_about (org_id, overview, mission, vision, goals, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
       [
+        SSC,
         'The Supreme Student Council (SSC) is the highest student governing body of Camarines Sur ' +
           'Polytechnic Colleges. It represents all students and works with the administration on ' +
           'student welfare, activities and services.',
@@ -184,8 +184,8 @@ async function main() {
     const committeeIds = [];
     for (const [name, description] of committees) {
       const [result] = await conn.query(
-        'INSERT INTO committees (name, description) VALUES (?, ?)',
-        [name, description]
+        'INSERT INTO committees (org_id, name, description) VALUES (?, ?, ?)',
+        [SSC, name, description]
       );
       committeeIds.push(result.insertId);
     }
@@ -205,17 +205,17 @@ async function main() {
     ];
     for (const [fullName, position, committeeId, photo, sortOrder, userId] of officers) {
       await conn.query(
-        `INSERT INTO officers (full_name, position, committee_id, term, photo_path, sort_order, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [fullName, position, committeeId, term, `/img/officers/${photo}`, sortOrder, userId]
+        `INSERT INTO officers (org_id, full_name, position, committee_id, term, photo_path, sort_order, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [SSC, fullName, position, committeeId, term, `/img/officers/${photo}`, sortOrder, userId]
       );
     }
 
     // ---------- announcements (one per status) ----------
     await conn.query(
-      `INSERT INTO announcements (title, category, body, news_date, status, created_by, reviewed_by, published_at)
-       VALUES (?, ?, ?, ?, 'published', ?, ?, ?)`,
-      ['Enrollment advisory for the second semester', 'academic',
+      `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by, reviewed_by, published_at)
+       VALUES (?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
+      [SSC, 'Enrollment advisory for the second semester', 'academic',
         'Enrollment for the second semester opens next month. Please settle your clearance early.',
         dayFromToday(-100), pro, vpInternal, dayFromToday(-100)]
     );
@@ -238,9 +238,9 @@ async function main() {
     ];
     for (const [title, category, date, folder, files] of newsPosts) {
       const [post] = await conn.query(
-        `INSERT INTO announcements (title, category, body, news_date, status, created_by, reviewed_by, published_at)
-         VALUES (?, ?, ?, ?, 'published', ?, ?, ?)`,
-        [title, category, 'Details to follow.', date, pro, vpInternal, date]
+        `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by, reviewed_by, published_at)
+         VALUES (?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
+        [SSC, title, category, 'Details to follow.', date, pro, vpInternal, date]
       );
       for (let i = 0; i < files.length; i++) {
         await conn.query(
@@ -250,37 +250,37 @@ async function main() {
       }
     }
     await conn.query(
-      `INSERT INTO announcements (title, category, body, news_date, status, created_by)
-       VALUES (?, ?, ?, ?, 'pending', ?)`,
-      ['Call for student volunteers', 'opportunity',
+      `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      [SSC, 'Call for student volunteers', 'opportunity',
         'The SSC is looking for volunteers for the upcoming foundation week.', dayFromToday(-2), pro]
     );
     await conn.query(
-      `INSERT INTO announcements (title, category, body, news_date, status, created_by)
-       VALUES (?, ?, ?, ?, 'draft', ?)`,
-      ['Library hours update', 'advisory', 'Draft: confirm the new library hours with the admin office.',
+      `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by)
+       VALUES (?, ?, ?, ?, ?, 'draft', ?)`,
+      [SSC, 'Library hours update', 'advisory', 'Draft: confirm the new library hours with the admin office.',
         dayFromToday(0), pro]
     );
 
     // ---------- events ----------
     const [openEvent] = await conn.query(
-      `INSERT INTO events (title, description, venue, event_date, start_time, end_time, capacity,
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
          status, created_by, reviewed_by, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, NOW())`,
-      ['Leadership Training Seminar', 'A half-day seminar on student leadership and teamwork.',
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, NOW())`,
+      [SSC, 'Leadership Training Seminar', 'A half-day seminar on student leadership and teamwork.',
         'CSPC Gymnasium', dayFromToday(14), '08:00', '12:00', 100, pro, vpInternal]
     );
     await conn.query(
-      `INSERT INTO events (title, description, venue, event_date, start_time, capacity, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
-      ['Campus Clean-up Drive', 'Help keep our campus clean and green.',
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      [SSC, 'Campus Clean-up Drive', 'Help keep our campus clean and green.',
         'Main Quadrangle', dayFromToday(21), '07:00', 50, pro]
     );
     await conn.query(
-      `INSERT INTO events (title, description, venue, event_date, start_time, end_time, capacity,
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
          documentation, status, created_by, reviewed_by, published_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`,
-      ['Freshmen Welcome Assembly', 'Orientation and welcome program for first-year students.',
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`,
+      [SSC, 'Freshmen Welcome Assembly', 'Orientation and welcome program for first-year students.',
         'CSPC Auditorium', dayFromToday(-30), '13:00', '17:00', 300,
         'About 250 first-year students attended. Officers introduced SSC services.',
         pro, vpInternal, dayFromToday(-45)]
@@ -301,10 +301,10 @@ async function main() {
     ];
     for (const [title, date, folder, files] of photoEvents) {
       const [photoEvent] = await conn.query(
-        `INSERT INTO events (title, description, venue, event_date, start_time, capacity,
+        `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity,
            documentation, status, created_by, reviewed_by, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`,
-        [title, 'Details to follow.', 'CSPC Campus', date, '08:00', 100,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?)`,
+        [SSC, title, 'Details to follow.', 'CSPC Campus', date, '08:00', 100,
           'Details to follow.', pro, vpInternal, date]
       );
       for (let i = 0; i < files.length; i++) {
@@ -383,8 +383,8 @@ async function main() {
 
     // ---------- annual budget and liquidation reports (decision C18) ----------
     await conn.query(
-      'INSERT INTO annual_budgets (school_year, amount, updated_by) VALUES (?, ?, ?)',
-      ['2026-2027', 1000000.00, treasurer]
+      'INSERT INTO annual_budgets (org_id, school_year, amount, updated_by) VALUES (?, ?, ?, ?)',
+      [SSC, '2026-2027', 1000000.00, treasurer]
     );
 
     // The SSC's liquidation reports, line by line. Totals are NOT stored: the app adds them up
@@ -439,10 +439,10 @@ async function main() {
     ];
     for (const report of liquidations) {
       const [result] = await conn.query(
-        `INSERT INTO financial_reports (title, school_year, period_start, period_end, notes,
+        `INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, notes,
            status, created_by, reviewed_by, published_at)
-         VALUES (?, '2026-2027', ?, ?, ?, 'published', ?, ?, '2026-08-12 10:00:00')`,
-        [report.title, report.start, report.end, report.notes, treasurer, president]
+         VALUES (?, ?, '2026-2027', ?, ?, ?, 'published', ?, ?, '2026-08-12 10:00:00')`,
+        [SSC, report.title, report.start, report.end, report.notes, treasurer, president]
       );
       for (const [item, receiptNo, date, particulars, amount] of report.expenses) {
         await conn.query(
@@ -502,17 +502,17 @@ async function main() {
     ];
     for (const [no, adopted, title, body] of resolutions) {
       await conn.query(
-        `INSERT INTO resolutions (resolution_no, title, body, date_adopted, photo_path, pdf_path, status,
+        `INSERT INTO resolutions (org_id, resolution_no, title, body, date_adopted, photo_path, pdf_path, status,
            created_by, reviewed_by, published_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
-        [`SSC-RES-2025-${no}`, title, body, adopted, `/img/resolutions/res-${no}.jpg`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?)`,
+        [SSC, `SSC-RES-2025-${no}`, title, body, adopted, `/img/resolutions/res-${no}.jpg`,
           `/files/resolutions/resolution-${no}-s2025-2026.pdf`, secretary, president, adopted]
       );
     }
     await conn.query(
-      `INSERT INTO documents (title, doc_type, body, status, created_by)
-       VALUES (?, ?, ?, 'draft', ?)`,
-      ['Minutes of the first general assembly', 'minutes',
+      `INSERT INTO documents (org_id, title, doc_type, body, status, created_by)
+       VALUES (?, ?, ?, ?, 'draft', ?)`,
+      [SSC, 'Minutes of the first general assembly', 'minutes',
         'Draft minutes: attendance, agenda items and decisions.', secretary]
     );
 
@@ -583,9 +583,9 @@ async function main() {
     }
 
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
-    console.log(`Pending officer request: Liza Ramos (id ${liza}).`);
+    console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');
-    console.log('system administrator: superadmin.demo@cspc.edu.ph. These roles have no pages until R2/R3.');
+    console.log('system administrator: superadmin.demo@cspc.edu.ph.');
     console.log(`Office code for check-in: ${officeCode} (the President can regenerate it).`);
     console.log('All demo accounts use the SEED_PASSWORD from .env.');
   } finally {

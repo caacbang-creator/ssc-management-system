@@ -1573,6 +1573,7 @@ a.stat-card:active {
 .pill-under-review { background: #DBEAFE; color: #1E3A8A; }
 .pill-responded { background: #E0E7FF; color: #3730A3; }
 .pill-approved,
+.pill-active,
 .pill-resolved,
 .pill-completed { background: #DCFCE7; color: #166534; }
 .pill-rejected,
@@ -5542,3 +5543,108 @@ img.team-avatar {
 .detail-photo {
   margin-bottom: 1rem;
 }
+
+/* ---------- Round 2: organizations (C28) ---------- */
+
+/* Privacy summary on the registration form (RA 10173) */
+.notice {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--blue);
+  border-radius: var(--radius);
+  background: var(--blue-tint);
+  color: var(--ink);
+}
+
+.notice p { margin: 0; }
+
+/* A checkbox with its label on the same line */
+.form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.form-check input {
+  width: auto;
+  margin-top: 0.25rem;
+}
+
+.form-check label { margin: 0; font-weight: 500; }
+
+/* Organization directory: search form, then a grid of cards */
+.org-search {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (min-width: 700px) {
+  .org-search { grid-template-columns: 2fr 1fr auto; }
+}
+
+.org-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 700px) {
+  .org-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1000px) {
+  .org-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+.org-grid > li { display: flex; }
+
+.org-card {
+  flex: 1;
+  color: var(--ink);
+  background: var(--white);
+}
+
+.org-card h2 { margin: 0; font-size: 1.15rem; color: var(--navy); }
+
+.org-acronym {
+  align-self: flex-start;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--navy);
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.org-card-text { margin: 0; color: var(--muted); }
+
+.org-membership {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+}
+
+/* Sidebar: which organization's officer pages to work in */
+.org-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+.org-switcher label { margin: 0; font-size: 0.85rem; }
+
+.org-switcher select { width: auto; flex: 1; min-width: 6rem; }
+
+/* Long text pages such as the privacy notice */
+.prose h2 { margin-top: 1.5rem; font-size: 1.2rem; color: var(--navy); }
+
+.prose ul { padding-left: 1.25rem; }

@@ -34,8 +34,8 @@
     <aside class="split-aside" aria-label="Next step">
       <%- include('../../partials/review-actions', {
         base: '/manage/documents', id: d.id, status: d.status, label: 'document',
-        canWrite: ['secretary', 'president'].includes(currentUser.role),
-        canPublish: currentUser.role === 'president',
+        canWrite: ['secretary', 'president'].includes(orgPosition),
+        canPublish: orgPosition === 'president',
         publicUrl: '/documents/other/' + d.id
       }) %>
     </aside>

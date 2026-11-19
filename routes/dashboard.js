@@ -7,24 +7,19 @@ const eventModel = require('../models/eventModel');
 
 const router = express.Router();
 
-// What each officer role should act on: [label, count field, link].
-// Every role sees only its own list; the links lead to pages that check the role again.
-const OFFICER_TASKS = {
+// What each officer should act on: [label, count field, link].
+// ORG_TASKS: by position in the ACTIVE organization (counts use that organization only).
+// SSC_TASKS: by position in the SSC, for the campus services (C29).
+// The links lead to pages that check the position again on the server.
+const ORG_TASKS = {
   pro: [
     ['Announcement drafts', 'announcements_draft', '/manage/announcements?status=draft'],
     ['Event drafts', 'events_draft', '/manage/events?status=draft'],
-    ['Past events to mark completed', 'events_to_complete', '/manage/events?status=published'],
-    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
-    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review'],
-    ['New requests to review', 'transactions_pending', '/manage/transactions?status=pending'],
-    ['Approved requests to complete', 'transactions_approved', '/manage/transactions?status=approved']
+    ['Past events to mark completed', 'events_to_complete', '/manage/events?status=published']
   ],
   vp_internal: [
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
-    ['Events to approve', 'events_pending', '/manage/events?status=pending'],
-    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
-    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
-    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review']
+    ['Events to approve', 'events_pending', '/manage/events?status=pending']
   ],
   treasurer: [
     ['Financial report drafts', 'financial_draft', '/manage/financial-reports?status=draft'],
@@ -36,23 +31,43 @@ const OFFICER_TASKS = {
     ['Resolutions waiting for the President', 'resolutions_pending', '/manage/resolutions?status=pending'],
     ['Documents waiting for the President', 'documents_pending', '/manage/documents?status=pending']
   ],
+  president: [
+    ['Membership requests', 'members_pending', '/manage/members'],
+    ['Financial reports to publish', 'financial_pending', '/manage/financial-reports?status=pending'],
+    ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
+    ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],
+    ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
+    ['Events to approve', 'events_pending', '/manage/events?status=pending']
+  ]
+};
+
+const SSC_TASKS = {
+  pro: [
+    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
+    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review'],
+    ['New requests to review', 'transactions_pending', '/manage/transactions?status=pending'],
+    ['Approved requests to complete', 'transactions_approved', '/manage/transactions?status=approved']
+  ],
+  vp_internal: [
+    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
+    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
+    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review']
+  ],
   property_custodian: [
     ['Approved requests to hand over', 'loans_to_release', '/manage/items/loans'],
     ['Overdue returns', 'loans_overdue', '/manage/items/loans'],
     ['Items out on loan', 'loans_out', '/manage/items/loans']
   ],
   president: [
-    ['Officer role requests', 'officer_requests_pending', '/manage/officer-requests'],
-    ['Financial reports to publish', 'financial_pending', '/manage/financial-reports?status=pending'],
-    ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
-    ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],
-    ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
-    ['Events to approve', 'events_pending', '/manage/events?status=pending'],
     ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
     ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted']
   ]
 };
 
+// Turns a task list into [{ label, count, href }]
+function toTasks(list, counts) {
+  return (list || []).map(([label, field, href]) => ({ label, count: Number(counts[field]), href }));
+}
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -92,13 +107,17 @@ router.get('/dashboard', async (req, res, next) => {
 
     const now = new Date();
 
-    // Officer section: only for officer roles, and only that role's tasks
+    // Officer section: the active organization's tasks for this position, then the SSC
+    // service tasks for the SSC position. Only what needs doing (count above 0) is shown.
     let tasks = [];
-    const role = req.user.role;
-    if (OFFICER_TASKS[role]) {
-      const counts = await dashboardModel.getOfficerCounts();
-      // Only what needs doing (count above 0) is listed on the dashboard
-      tasks = OFFICER_TASKS[role].map(([label, field, href]) => ({ label, count: Number(counts[field]), href }));
+    if (req.org && ORG_TASKS[req.org.position]) {
+      const counts = await dashboardModel.getOrgCounts(req.org.id, req.app.locals.schoolYearOf());
+      tasks = tasks.concat(toTasks(ORG_TASKS[req.org.position], counts));
+    }
+    if (SSC_TASKS[req.sscPosition]) {
+      const counts = await dashboardModel.getSscServiceCounts();
+      // A task with the same link is listed once (e.g. a President of the SSC)
+      tasks = tasks.concat(toTasks(SSC_TASKS[req.sscPosition], counts).filter((task) => !tasks.some((x) => x.href === task.href)));
     }
 
     res.render('dashboard/index', {
@@ -124,6 +143,19 @@ router.post('/preferences/sidebar', (req, res) => {
   const back = String(req.body.returnTo ?? '');
   const safe = /^\/(?!\/)[A-Za-z0-9/_\-.?=&%]*$/.test(back) ? back : '/dashboard';
   res.redirect(303, safe);
+});
+
+// The header's organization switcher: which organization's officer pages to work in.
+// Only an organization where the user is an officer RIGHT NOW is accepted; anything else
+// (another organization's id, a typed value) is refused. loadUser checks it again on every request.
+router.post('/preferences/organization', (req, res) => {
+  const orgId = Number(req.body.orgId);
+  const officerOrgs = res.locals.officerOrgs;
+  const choice = officerOrgs.find((m) => m.org_id === orgId);
+  if (!choice) return res.status(403).render('errors/403', { title: 'Access denied' });
+  req.session.orgId = choice.org_id;
+  req.session.flash = { type: 'success', message: `You are now working in ${choice.org_name}.` };
+  res.redirect(303, '/dashboard');
 });
 
 router.get('/profile', (req, res) => {

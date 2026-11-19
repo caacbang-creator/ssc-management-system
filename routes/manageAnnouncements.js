@@ -1,5 +1,5 @@
 // Officers: announcement drafts and approval.
-// Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('pro', 'vp_internal', 'president').
 // Each action below adds its own, narrower role check:
 //   writers (PRO, President): create, edit, delete drafts, submit
 //   reviewers (VP Internal, President): approve, return with remarks, unpublish
@@ -7,7 +7,7 @@ const express = require('express');
 const announcementModel = require('../models/announcementModel');
 const announcementPhotoModel = require('../models/announcementPhotoModel');
 const announcementVideoModel = require('../models/announcementVideoModel');
-const { requireRole } = require('../middleware/auth');
+const { requireOrgRole } = require('../middleware/auth');
 const {
   photoUpload, videoUpload, isRealImage, isRealVideo, removeFiles, removeUploadedPhoto, MAX_FILES
 } = require('../middleware/upload');
@@ -16,9 +16,9 @@ const router = express.Router();
 
 const CATEGORIES = ['general', 'academic', 'advisory', 'opportunity'];
 const STATUSES = ['draft', 'pending', 'published'];
-const writersOnly = requireRole('pro', 'president');
-const reviewersOnly = requireRole('vp_internal', 'president');
-const presidentOnly = requireRole('president');
+const writersOnly = requireOrgRole('pro', 'president');
+const reviewersOnly = requireOrgRole('vp_internal', 'president');
+const presidentOnly = requireOrgRole('president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -72,7 +72,7 @@ function validate(body) {
 // A status change matched 0 rows: either the announcement does not exist (404),
 // or it is not in the right status for this action (refused, with a message).
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await announcementModel.findById(id);
+  const existing = await announcementModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `/manage/announcements/${id}`);
@@ -83,7 +83,7 @@ router.get('/', async (req, res, next) => {
   try {
     // The filter is checked against an allow-list before it reaches the model
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const announcements = await announcementModel.listForManage(status);
+    const announcements = await announcementModel.listForManage(req.org.id, status);
     res.render('manage/announcements/index', {
       title: 'Manage announcements', announcements, status
     });
@@ -109,7 +109,7 @@ router.post('/', writersOnly, async (req, res, next) => {
         errors, old, remarks: null
       });
     }
-    const id = await announcementModel.create(old, req.user.id);
+    const id = await announcementModel.create(req.org.id, old, req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it for approval when it is ready.' };
     res.redirect(303, `/manage/announcements/${id}`);
   } catch (err) {
@@ -121,7 +121,7 @@ router.post('/', writersOnly, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const announcement = id ? await announcementModel.findById(id) : null;
+    const announcement = id ? await announcementModel.findById(req.org.id, id) : null;
     if (!announcement) return notFound(res);
     res.render('manage/announcements/show', {
       title: announcement.title, announcement, errors: [], oldRemarks: ''
@@ -138,7 +138,7 @@ const NOT_EDITABLE = 'Only drafts and published posts can be edited. Pending pos
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const announcement = id ? await announcementModel.findById(id) : null;
+    const announcement = id ? await announcementModel.findById(req.org.id, id) : null;
     if (!announcement) return notFound(res);
     if (!EDITABLE.includes(announcement.status)) {
       req.session.flash = { type: 'error', message: NOT_EDITABLE };
@@ -157,7 +157,7 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
 router.post('/:id', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const existing = id ? await announcementModel.findById(id) : null;
+    const existing = id ? await announcementModel.findById(req.org.id, id) : null;
     if (!existing) return notFound(res);
     if (!EDITABLE.includes(existing.status)) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     const live = existing.status === 'published';
@@ -172,8 +172,8 @@ router.post('/:id', writersOnly, async (req, res, next) => {
 
     // The status is checked again inside the SQL, in case it changed since we read it
     const changed = live
-      ? await announcementModel.updatePublished(id, old)
-      : await announcementModel.updateDraft(id, old);
+      ? await announcementModel.updatePublished(req.org.id, id, old)
+      : await announcementModel.updateDraft(req.org.id, id, old);
     if (changed === 0) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     req.session.flash = {
       type: 'success',
@@ -192,7 +192,7 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await announcementModel.deleteDraft(id);
+    const changed = await announcementModel.deleteDraft(req.org.id, id);
     if (changed === 0) {
       return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published announcements are unpublished instead.');
     }
@@ -208,7 +208,7 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await announcementModel.submit(id);
+    const changed = await announcementModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted for approval.');
     req.session.flash = { type: 'success', message: 'Submitted for approval.' };
     res.redirect(303, `/manage/announcements/${id}`);
@@ -222,7 +222,7 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await announcementModel.approve(id, req.user.id);
+    const changed = await announcementModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be approved.');
     req.session.flash = { type: 'success', message: 'Announcement approved and published.' };
     res.redirect(303, `/manage/announcements/${id}`);
@@ -238,7 +238,7 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const announcement = await announcementModel.findById(id);
+      const announcement = await announcementModel.findById(req.org.id, id);
       if (!announcement) return notFound(res);
       return res.status(422).render('manage/announcements/show', {
         title: announcement.title,
@@ -247,7 +247,7 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
         oldRemarks: remarks
       });
     }
-    const changed = await announcementModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await announcementModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be returned.');
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `/manage/announcements/${id}`);
@@ -261,7 +261,7 @@ router.post('/:id/unpublish', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await announcementModel.unpublish(id, req.user.id);
+    const changed = await announcementModel.unpublish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published announcements can be unpublished.');
     req.session.flash = { type: 'success', message: 'Announcement unpublished. It is a draft again.' };
     res.redirect(303, `/manage/announcements/${id}`);
@@ -278,7 +278,7 @@ const uploadPosters = photoUpload('news');
 // Finds the announcement for a poster page. Sends the 404 / refusal itself and returns null.
 async function findPosterPost(req, res) {
   const id = parseId(req.params.id);
-  const announcement = id ? await announcementModel.findById(id) : null;
+  const announcement = id ? await announcementModel.findById(req.org.id, id) : null;
   if (!announcement) {
     notFound(res);
     return null;
@@ -304,7 +304,7 @@ async function renderPosters(res, status, announcement, errors, extra = {}) {
 // After a successful change: a published post goes back to Pending. Returns the flash text.
 async function afterPosterChange(announcement, message) {
   if (announcement.status !== 'published') return message;
-  await announcementModel.sendBackForApproval(announcement.id);
+  await announcementModel.sendBackForApproval(announcement.org_id, announcement.id);
   return `${message} The post was sent back for approval and is hidden until it is approved.`;
 }
 
@@ -414,7 +414,7 @@ router.post('/:id/photos/:photoId/delete', writersOnly, async (req, res, next) =
 // Step 1 shows what will be lost; step 2 (a POST from that page) deletes it.
 async function findPublishedPost(req, res) {
   const id = parseId(req.params.id);
-  const announcement = id ? await announcementModel.findById(id) : null;
+  const announcement = id ? await announcementModel.findById(req.org.id, id) : null;
   if (!announcement) {
     notFound(res);
     return null;
@@ -450,7 +450,7 @@ router.post('/:id/remove', presidentOnly, async (req, res, next) => {
       ...await announcementPhotoModel.listForAnnouncement(announcement.id),
       ...await announcementVideoModel.listForAnnouncement(announcement.id)
     ];
-    const deleted = await announcementModel.deletePublished(announcement.id);
+    const deleted = await announcementModel.deletePublished(req.org.id, announcement.id);
     if (deleted === 0) return refuseOrNotFound(req, res, announcement.id, 'Only published posts can be deleted this way.');
     media.forEach((m) => removeUploadedPhoto(m.file_path));
     req.session.flash = { type: 'success', message: `"${announcement.title}" was deleted permanently.` };

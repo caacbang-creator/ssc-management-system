@@ -1,19 +1,24 @@
-// All SQL for the about_ssc table (always one row, id = 1)
+// All SQL for the org_about table: each organization's About page (at most one row each).
 const pool = require('../db');
 
-async function get() {
+async function get(orgId) {
   const [rows] = await pool.query(
-    'SELECT overview, mission, vision, goals, updated_at FROM about_ssc WHERE id = 1'
+    'SELECT overview, mission, vision, goals, updated_at FROM org_about WHERE org_id = ?',
+    [orgId]
   );
   return rows[0] || null;
 }
 
-async function update(about, userId) {
-  const [result] = await pool.query(
-    'UPDATE about_ssc SET overview = ?, mission = ?, vision = ?, goals = ?, updated_by = ? WHERE id = 1',
-    [about.overview, about.mission, about.vision, about.goals, userId]
+// Creates the organization's row the first time, changes it after that.
+// VALUES(column) means "the value this INSERT tried to put in"; it works on MySQL and MariaDB.
+async function save(orgId, about, userId) {
+  await pool.query(
+    `INSERT INTO org_about (org_id, overview, mission, vision, goals, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE overview = VALUES(overview), mission = VALUES(mission),
+       vision = VALUES(vision), goals = VALUES(goals), updated_by = VALUES(updated_by)`,
+    [orgId, about.overview, about.mission, about.vision, about.goals, userId]
   );
-  return result.affectedRows;
 }
 
-module.exports = { get, update };
+module.exports = { get, save };

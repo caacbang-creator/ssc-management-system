@@ -1,35 +1,59 @@
 // All SQL for the events and event_registrations tables.
 // Every status change has the CURRENT status in its WHERE clause, so an illegal
 // transition changes 0 rows.
+// Every officer query also has org_id in its WHERE (C28): an event of another organization
+// changes 0 rows and is not found, so the route answers 404.
 const pool = require('../db');
+const { PUBLIC_STATUSES } = require('./organizationModel');
 
 // Counts registrations for each event row (used in several SELECTs)
 const REGISTERED_COUNT =
   '(SELECT COUNT(*) FROM event_registrations r WHERE r.event_id = e.id) AS registered_count';
 
-// ---------- Public ----------
-// Published or cancelled events that have not happened yet
-async function listUpcoming() {
+// The organization columns shown with public events
+const ORG_COLUMNS = 'e.org_id, o.acronym AS org_acronym, o.name AS org_name';
+
+// ---------- Public (organizations the public may see) ----------
+// Published or cancelled events that have not happened yet. orgId optional: one organization's.
+async function listUpcoming(orgId = null) {
+  const params = [PUBLIC_STATUSES];
+  let where = '';
+  if (orgId) {
+    where = 'AND e.org_id = ?';
+    params.push(orgId);
+  }
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.end_time, e.capacity, e.status,
-            ${REGISTERED_COUNT}
+            ${ORG_COLUMNS}, ${REGISTERED_COUNT}
      FROM events e
-     WHERE e.status IN ('published', 'cancelled') AND e.event_date >= CURDATE()
-     ORDER BY e.event_date ASC, e.start_time ASC`
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.status IN ('published', 'cancelled') AND e.event_date >= CURDATE() AND o.status IN (?)
+     ${where}
+     ORDER BY e.event_date ASC, e.start_time ASC`,
+    params
   );
   return rows;
 }
 
 // cover_path = the first photo (NULL when the event has none)
-async function listCompleted() {
+async function listCompleted(orgId = null) {
+  const params = [PUBLIC_STATUSES];
+  let where = '';
+  if (orgId) {
+    where = 'AND e.org_id = ?';
+    params.push(orgId);
+  }
   const [rows] = await pool.query(
-    `SELECT e.id, e.title, e.venue, e.event_date,
+    `SELECT e.id, e.title, e.venue, e.event_date, ${ORG_COLUMNS},
             (SELECT p.file_path FROM event_photos p
              WHERE p.event_id = e.id ORDER BY p.sort_order LIMIT 1) AS cover_path,
             (SELECT COUNT(*) FROM event_photos p WHERE p.event_id = e.id) AS photo_count
      FROM events e
-     WHERE e.status = 'completed'
-     ORDER BY e.event_date DESC`
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.status = 'completed' AND o.status IN (?)
+     ${where}
+     ORDER BY e.event_date DESC`,
+    params
   );
   return rows;
 }
@@ -38,10 +62,11 @@ async function listCompleted() {
 async function findPublicById(id) {
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
-            e.capacity, e.documentation, e.status, ${REGISTERED_COUNT}
+            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT}
      FROM events e
-     WHERE e.id = ? AND e.status IN ('published', 'completed', 'cancelled')`,
-    [id]
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.id = ? AND e.status IN ('published', 'completed', 'cancelled') AND o.status IN (?)`,
+    [id, PUBLIC_STATUSES]
   );
   return rows[0] || null;
 }
@@ -64,10 +89,11 @@ async function register(eventId, userId) {
     await conn.beginTransaction();
 
     const [events] = await conn.query(
-      `SELECT id, capacity FROM events
-       WHERE id = ? AND status = 'published' AND event_date >= CURDATE()
+      `SELECT e.id, e.capacity FROM events e
+       JOIN organizations o ON o.id = e.org_id
+       WHERE e.id = ? AND e.status = 'published' AND e.event_date >= CURDATE() AND o.status IN (?)
        FOR UPDATE`,
-      [eventId]
+      [eventId, PUBLIC_STATUSES]
     );
     if (events.length === 0) {
       await conn.rollback();
@@ -102,9 +128,11 @@ async function register(eventId, userId) {
 
 async function listRegistrationsForUser(userId) {
   const [rows] = await pool.query(
-    `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.status, r.registered_at
+    `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.status, r.registered_at,
+            o.acronym AS org_acronym
      FROM event_registrations r
      JOIN events e ON e.id = r.event_id
+     JOIN organizations o ON o.id = e.org_id
      WHERE r.user_id = ?
      ORDER BY e.event_date DESC`,
     [userId]
@@ -112,12 +140,12 @@ async function listRegistrationsForUser(userId) {
   return rows;
 }
 
-// ---------- Officers ----------
-async function listForManage(status) {
-  const params = [];
-  let where = '';
+// ---------- Officers (always inside one organization) ----------
+async function listForManage(orgId, status) {
+  const params = [orgId];
+  let where = 'WHERE e.org_id = ?';
   if (status) {
-    where = 'WHERE e.status = ?';
+    where += ' AND e.status = ?';
     params.push(status);
   }
   const [rows] = await pool.query(
@@ -130,9 +158,9 @@ async function listForManage(status) {
   return rows;
 }
 
-async function findById(id) {
+async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT e.id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
+    `SELECT e.id, e.org_id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
             e.capacity, e.documentation, e.status, e.review_remarks, e.published_at,
             e.created_at, e.updated_at, ${REGISTERED_COUNT},
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
@@ -140,133 +168,136 @@ async function findById(id) {
      FROM events e
      JOIN users u ON u.id = e.created_by
      LEFT JOIN users rv ON rv.id = e.reviewed_by
-     WHERE e.id = ?`,
-    [id]
+     WHERE e.id = ? AND e.org_id = ?`,
+    [id, orgId]
   );
   return rows[0] || null;
 }
 
-async function create(event, userId) {
+async function create(orgId, event, userId) {
   const [result] = await pool.query(
-    `INSERT INTO events (title, description, venue, event_date, start_time, end_time, capacity,
+    `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
        status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-    [event.title, event.description, event.venue, event.eventDate, event.startTime,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    [orgId, event.title, event.description, event.venue, event.eventDate, event.startTime,
       event.endTime, event.capacity, userId]
   );
   return result.insertId;
 }
 
-async function updateDraft(id, event) {
+async function updateDraft(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
      SET title = ?, description = ?, venue = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?
-     WHERE id = ? AND status = 'draft'`,
+     WHERE id = ? AND org_id = ? AND status = 'draft'`,
     [event.title, event.description, event.venue, event.eventDate, event.startTime,
-      event.endTime, event.capacity, id]
+      event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
 }
 
 // Editing a published event sends it back for approval (C14): the new details and the
 // status change happen in ONE query, so a live event can never show unapproved text.
-async function updatePublished(id, event) {
+async function updatePublished(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
      SET title = ?, description = ?, venue = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?,
          status = 'pending', review_remarks = NULL
-     WHERE id = ? AND status = 'published'`,
+     WHERE id = ? AND org_id = ? AND status = 'published'`,
     [event.title, event.description, event.venue, event.eventDate, event.startTime,
-      event.endTime, event.capacity, id]
+      event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
 }
 
-async function deleteDraft(id) {
+async function deleteDraft(orgId, id) {
   const [result] = await pool.query(
-    `DELETE FROM events WHERE id = ? AND status = 'draft'`,
-    [id]
+    `DELETE FROM events WHERE id = ? AND org_id = ? AND status = 'draft'`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
 
 // President only (C23): permanently deletes an event that is public (published, completed or
 // cancelled). Registrations, photos and videos rows go with it (ON DELETE CASCADE).
-async function deletePublic(id) {
+async function deletePublic(orgId, id) {
   const [result] = await pool.query(
-    `DELETE FROM events WHERE id = ? AND status IN ('published', 'completed', 'cancelled')`,
-    [id]
+    `DELETE FROM events WHERE id = ? AND org_id = ? AND status IN ('published', 'completed', 'cancelled')`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
 
 // draft -> pending
-async function submit(id) {
+async function submit(orgId, id) {
   const [result] = await pool.query(
-    `UPDATE events SET status = 'pending' WHERE id = ? AND status = 'draft'`,
-    [id]
+    `UPDATE events SET status = 'pending' WHERE id = ? AND org_id = ? AND status = 'draft'`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
 
-// pending -> published (only if the event has not already passed)
-async function approve(id, reviewerId) {
+// pending -> published
+async function approve(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE events
      SET status = 'published', reviewed_by = ?, review_remarks = NULL, published_at = NOW()
-     WHERE id = ? AND status = 'pending'`,
-    [reviewerId, id]
+     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+    [reviewerId, id, orgId]
   );
   return result.affectedRows;
 }
 
 // pending -> draft, with remarks
-async function returnToDraft(id, reviewerId, remarks) {
+async function returnToDraft(orgId, id, reviewerId, remarks) {
   const [result] = await pool.query(
     `UPDATE events SET status = 'draft', reviewed_by = ?, review_remarks = ?
-     WHERE id = ? AND status = 'pending'`,
-    [reviewerId, remarks, id]
+     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+    [reviewerId, remarks, id, orgId]
   );
   return result.affectedRows;
 }
 
 // published -> cancelled
-async function cancel(id, reviewerId) {
+async function cancel(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE events SET status = 'cancelled', reviewed_by = ?
-     WHERE id = ? AND status = 'published'`,
-    [reviewerId, id]
+     WHERE id = ? AND org_id = ? AND status = 'published'`,
+    [reviewerId, id, orgId]
   );
   return result.affectedRows;
 }
 
 // published -> completed (only on or after the event date)
-async function complete(id) {
+async function complete(orgId, id) {
   const [result] = await pool.query(
     `UPDATE events SET status = 'completed'
-     WHERE id = ? AND status = 'published' AND event_date <= CURDATE()`,
-    [id]
+     WHERE id = ? AND org_id = ? AND status = 'published' AND event_date <= CURDATE()`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
 
 // Documentation is only for completed events
-async function saveDocumentation(id, documentation) {
+async function saveDocumentation(orgId, id, documentation) {
   const [result] = await pool.query(
-    `UPDATE events SET documentation = ? WHERE id = ? AND status = 'completed'`,
-    [documentation, id]
+    `UPDATE events SET documentation = ? WHERE id = ? AND org_id = ? AND status = 'completed'`,
+    [documentation, id, orgId]
   );
   return result.affectedRows;
 }
 
-async function listRegistrants(eventId) {
+// The JOIN on events makes the organization part of the query: another organization's
+// event id returns no rows, even if a route forgot to check the event first.
+async function listRegistrants(orgId, eventId) {
   const [rows] = await pool.query(
     `SELECT u.student_no, u.first_name, u.last_name, u.email, r.registered_at
      FROM event_registrations r
      JOIN users u ON u.id = r.user_id
-     WHERE r.event_id = ?
+     JOIN events e ON e.id = r.event_id
+     WHERE r.event_id = ? AND e.org_id = ?
      ORDER BY r.registered_at ASC`,
-    [eventId]
+    [eventId, orgId]
   );
   return rows;
 }
