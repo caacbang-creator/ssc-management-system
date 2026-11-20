@@ -1,0 +1,75 @@
+# Manual test cases (W14) — Round 2
+
+Run on a fresh demo database (`npm run db:reset`). Every demo account uses the `SEED_PASSWORD` from `.env`.
+Write **Pass / Fail**, the tester's name and the date in the last column. A failure goes to `docs/defect-log.md`.
+The automated suite (`npm test`) covers many of these too; the column **Auto** names the test file.
+
+**Accounts used:** SSC President `jesumpay@`, SSC VP Internal `raabonal@`, SSC PRO `casalvadora@`,
+YEC President `mika.delapena@`, YEC Treasurer `rafael.odicta@`, LAKBAY President `joshua.tan@`, member `paolo.reyes@`,
+student `aisha.mamalinta@` (all `@my.cspc.edu.ph`); SASO staff `saso.staff.demo@`, SASO head `saso.head.demo@`,
+superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
+
+## A. Accounts and login
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-A1 | Register with an `@gmail.com` e-mail | 422, "Must end in @my.cspc.edu.ph", typed values kept | – | |
+| TC-A2 | Register without ticking the privacy box | 422, privacy message | – | |
+| TC-A3 | Log in with a wrong password, then with an unknown e-mail | The same "Incorrect e-mail or password." both times | security | |
+| TC-A4 | Wrong password 5 times, then the right one | 6th try: "Too many tries. Please wait …" (429) | security, unit | |
+| TC-A5 | Open `/manage/members` logged out, then log in as the SSC President | Back on `/manage/members` after login | security | |
+| TC-A6 | Superadmin locks the member account while the member is logged in elsewhere | The member's next click goes to the login page; they cannot log in | security | |
+
+## B. Organizations and membership
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-B1 | Logged out, open Organizations, search "YEC", filter "Academic" | YEC shown; LAKBAY (pending) not listed | – | |
+| TC-B2 | Type `/orgs/<LAKBAY id>` | 404 | access | |
+| TC-B3 | Student asks to join the SSC twice | First: "Request sent"; second: "You already have … this school year" | workflows | |
+| TC-B4 | SSC President approves the request, then presses Back and approves again | First: approved; second: 404 | workflows | |
+| TC-B5 | SSC President gives a member the position "Treasurer" | Position saved; the member now sees Financial reports | – | |
+| TC-B6 | In the browser's developer tools change the position value to `president` and save | "Choose a position from the list."; nothing changes | workflows | |
+| TC-B7 | Remove a member: click Remove, then "Yes, remove" | Asks first; then removed | – | |
+| TC-B8 | Paolo (SSC member + YEC member) is made President of a new organization | Sidebar shows "Working in"; switching changes the officer pages | – | |
+
+## C. Organization-scoped access (another organization's record)
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-C1 | As YEC Treasurer, type `/manage/financial-reports/<an SSC report id>` | 404 | access | |
+| TC-C2 | As YEC President, type `/manage/events/<an SSC event id>` | 404 | access | |
+| TC-C3 | As YEC President, open `/manage/concerns` and `/office/check-in` | 403 (SSC services only) | access | |
+| TC-C4 | As SSC President, send the switcher form with YEC's id (developer tools) | 403 | access | |
+
+## D. SASO review
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-D1 | SSC VP approves "Campus Clean-up Drive" | "Approved and sent to SASO"; status "With SASO"; not on the public Events page | workflows | |
+| TC-D2 | SASO head opens it before a moderator checks it | No Approve button; "after a SASO moderator endorses it" | workflows | |
+| TC-D3 | SASO staff endorses; SASO head approves | Published; visible on the public Events page | workflows | |
+| TC-D4 | SASO staff returns "Teaching Demo Workshop" with empty remarks, then with remarks | 422 first; then a draft with "SASO: …" remarks the YEC President can read | workflows | |
+| TC-D5 | SSC President presses "Send to SASO" on a pending financial report | Status "With SASO"; SASO acknowledges → published | workflows | |
+| TC-D6 | LAKBAY accreditation: staff takes it for review; head tries to approve | Approve not possible until all six documents are ticked | workflows | |
+| TC-D7 | Staff ticks all six; head approves | Approved; LAKBAY appears in the public directory | workflows | |
+| TC-D8 | Superadmin types `/saso` | 403 (the superadmin never reviews records) | access | |
+
+## E. Security
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-E1 | Open any form, delete the hidden `_csrf` field in developer tools, submit | 403 "This form has expired …" | security | |
+| TC-E2 | Leave a form open, log out in another tab, submit the form | 403 form expired (no data changed) | – | |
+| TC-E3 | Check the response headers of `/` (developer tools → Network) | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`; no `X-Powered-By` | security | |
+| TC-E4 | Paste a 200 KB text into the login e-mail field | Error page with a short reference id, no technical details | security | |
+| TC-E5 | Superadmin → Audit log | Logins, failed logins (without e-mails), SASO decisions, account changes | – | |
+
+## F. E-mail and accessibility
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-F1 | Without SMTP settings, approve a membership | The server log says `[mail] not configured, would send to …` | – | |
+| TC-F2 | Set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`, restart, approve a membership | The approval still works; the log says `[mail] failed to send …` | – | |
+| TC-F3 | Do TC-B3, TC-B4 and TC-D3 with the keyboard only | Every step reachable; the gold focus ring always visible | – | |
+| TC-F4 | Zoom to 200%; make the window 320 px wide | No sideways scrolling except inside tables | – | |

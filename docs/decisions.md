@@ -553,3 +553,25 @@ chosen because it is about three weeks old; the newest release (10.6.0) was four
 already succeeded (W13 "failure never breaks the main action"). Routes do not wait for it. Without SMTP settings
 in `.env` the mailer only logs "would send to ..." — the demo and the tests need no mail server. SMTP passwords
 live only in `.env`.
+
+## C38 — Automated tests with Vitest and SuperTest (R6, W14–15)
+
+**Date:** 2026-11-20 · **Status:** recorded **before** `npm install` (C31); the team confirms in the PR review.
+
+**Packages (dev only, pinned exactly):** `vitest` **5.0.5** (test runner; about five weeks old, needs Node 22.12+ —
+we use 24) and `supertest` **7.3.1** (sends HTTP requests to the Express app without starting a server; seven
+weeks old). Neither is deployed: they are `devDependencies`.
+
+**Rules:**
+- `app.js` exports the app; `server.js` starts it (`npm start`). Tests `require('../app')` and never open a port.
+- Tests use a **separate database**, `ssc_test` (`DB_NAME` set by `vitest.config.js`). The test setup refuses to
+  run unless the name ends in `_test`, so `npm test` can never wipe the demo data in `ssc_db`.
+- `database/seed.js` now builds the database named in `DB_NAME` (it used to always rebuild `ssc_db`, even when
+  `DB_NAME` said otherwise). The name is checked to be letters, digits and `_` before it is put in the SQL.
+- Test files are plain CommonJS with Vitest's globals (`describe`, `it`, `expect`), like the rest of the code.
+- Mutation check: `tests/mutation-check.js` breaks one key line at a time (for example removes \`AND org_id = ?\`),
+  runs the tests and restores the file. A mutation the tests do not notice ("survived") shows a missing test.
+
+**C38 result (2026-11-21):** `npm test` — 4 files, 70 tests, all pass. `npm run test:mutation` — first run 11 of 13
+mutations killed; the 2 survivors (members treated as officers, "president" given through `setPosition`) got new
+tests; second run **13 of 13 killed**. The demo database `ssc_db` was checked unchanged after a full test run.

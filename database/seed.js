@@ -25,6 +25,14 @@ async function main() {
     process.exit(1);
   }
 
+  // The database to (re)build: ssc_db for the demo, ssc_test for the automated tests (C38).
+  // The name goes into the SQL text, so only letters, digits and _ are accepted.
+  const dbName = process.env.DB_NAME || 'ssc_db';
+  if (!/^[A-Za-z0-9_]{1,64}$/.test(dbName)) {
+    console.error('DB_NAME may only contain letters, digits and _.');
+    process.exit(1);
+  }
+
   // multipleStatements is needed to run the whole schema file at once.
   // It is used ONLY here, on our own file - never in the app or with user input.
   const conn = await mysql.createConnection({
@@ -37,7 +45,8 @@ async function main() {
 
   try {
     await conn.query(`SET SESSION sql_mode = '${STRICT_MODE}'`);
-    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    // schema.sql says "ssc_db" (so it can also be imported in phpMyAdmin); use DB_NAME instead
+    const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8').split('ssc_db').join(dbName);
     await conn.query(schema);
     console.log('Schema created.');
 

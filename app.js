@@ -50,7 +50,6 @@ if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
 }
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
 // Do not announce "X-Powered-By: Express"; send the security headers on every response
 app.disable('x-powered-by');
@@ -278,10 +277,5 @@ app.use((err, req, res, next) => {
   res.status(status).render('errors/500', { title: 'Something went wrong', ref });
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`SSC system running at http://localhost:${PORT}`);
-});
-
-// Node stops a request after 5 minutes by default. A 250 MB video (C21) on slow Wi-Fi can
-// take longer, so uploads get up to 30 minutes.
-server.requestTimeout = 30 * 60 * 1000;
+// server.js starts the app; the automated tests use it without opening a port (C38)
+module.exports = app;
