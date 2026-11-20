@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
+const { MySqlSessionStore, startCleanup } = require('./sessionStore');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
 const manageMemberRoutes = require('./routes/manageMembers');
@@ -50,6 +51,12 @@ if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
 }
 
 const app = express();
+const isProduction = process.env.NODE_ENV === 'production';
+
+// On the hosting service the app runs behind a proxy that handles HTTPS (W16). trust proxy makes
+// req.secure, req.ip and secure cookies use the proxy's headers. Only the first proxy is trusted,
+// so a visitor cannot fake their IP address (the login limit counts per IP).
+if (isProduction) app.set('trust proxy', 1);
 
 // Do not announce "X-Powered-By: Express"; send the security headers on every response
 app.disable('x-powered-by');
@@ -154,18 +161,22 @@ app.use(express.urlencoded({ extended: false }));
 // Serve CSS and images from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Sessions: the browser keeps only a signed cookie with a random id; the data stays on the server
+// Sessions: the browser keeps only a signed cookie with a random id; the data stays on the server,
+// in the MySQL sessions table (C39), so a restart or a new deployment does not log everyone out
 app.use(session({
   name: 'ssc.sid',
   secret: process.env.SESSION_SECRET,
+  store: new MySqlSessionStore(),
   resave: false,
   saveUninitialized: false,
   cookie: {
     httpOnly: true,           // JavaScript in the page cannot read the cookie
     sameSite: 'lax',          // not sent on form posts from other websites
+    secure: isProduction,     // deployed: the cookie travels only over HTTPS
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   }
 }));
+startCleanup();
 
 // CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
 app.locals.csrfToken = '';   // fallback for a page rendered before the session exists

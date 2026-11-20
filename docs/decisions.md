@@ -575,3 +575,19 @@ weeks old). Neither is deployed: they are `devDependencies`.
 **C38 result (2026-11-21):** `npm test` — 4 files, 70 tests, all pass. `npm run test:mutation` — first run 11 of 13
 mutations killed; the 2 survivors (members treated as officers, "president" given through `setPosition`) got new
 tests; second run **13 of 13 killed**. The demo database `ssc_db` was checked unchanged after a full test run.
+
+## C39 — Deployment settings and a database session store (R7, W16)
+
+**Date:** 2026-11-21 · **Status:** AI-suggested during R7; the team confirms in the PR review.
+
+**Decision:** sessions are kept in a MySQL table `sessions` by a hand-written store (`sessionStore.js`, about 40
+lines) instead of the default memory store, which loses every login on restart and is not meant for production.
+**No package is installed:** the only maintained one, `express-mysql-session` (last release July 2024), brings
+its own older copy of `mysql2`; ours reuses the app's pool. Expired rows are deleted every hour.
+
+In production (`NODE_ENV=production`): `trust proxy` is set to **1** (only the hosting service's own proxy is
+trusted, so a visitor cannot fake their IP address for the login limit), and the session cookie is `secure`
+(HTTPS only). HSTS is already sent over HTTPS (C36). `PORT` comes from the environment (`server.js`).
+
+**Still in memory (known limit):** the login rate limiter. With one server this is fine; with several it would
+need a shared store.

@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS accreditation_items;
 DROP TABLE IF EXISTS accreditations;
@@ -686,4 +687,15 @@ CREATE TABLE audit_log (
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_audit_org FOREIGN KEY (org_id)
     REFERENCES organizations (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- sessions (C39, W16): login sessions, so a restart or redeploy does not log everyone out.
+-- Written only by sessionStore.js. data holds the session as JSON (user id, flash message,
+-- CSRF token) - never a password. expires is a Unix time in seconds; old rows are deleted hourly.
+CREATE TABLE sessions (
+  session_id VARCHAR(128) NOT NULL PRIMARY KEY,
+  expires INT UNSIGNED NOT NULL,
+  data MEDIUMTEXT NOT NULL,
+  INDEX idx_sessions_expires (expires)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

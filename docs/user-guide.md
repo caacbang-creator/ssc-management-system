@@ -1,0 +1,83 @@
+# User guide
+
+For students, organization officers and SASO staff of CSPC. Find your role below.
+
+---
+
+## Everyone
+
+- **Organizations** (top menu) lists every recognized organization. Search by name or acronym, or choose a category.
+  Open one to see its news, events, officers and documents.
+- **News**, **Events** and **Documents** show what organizations have published. You do not need an account.
+- **Track a concern** (footer): type the code you got when you sent a concern to see its status and the answer.
+
+## Students
+
+**Create an account:** *Join now* → fill in your name, student number and your **@my.cspc.edu.ph** e-mail →
+read the privacy notice and tick the box → *Create account*. You can use it right away.
+
+**Join an organization:** open the organization → *Ask to join*. Its President decides; you get an e-mail, and
+*My profile* shows your memberships and their status. You can ask once per organization each school year.
+
+**Register for an event:** open the event → *Register*. You can register only for published events that have not
+happened yet and still have room.
+
+**SSC services** (the SSC serves every student):
+- *Concerns* → send a concern. You may send it anonymously: then only the code can find it, so keep the code.
+- *Services* → book a clearance or SSC appointment, or borrow an item. Follow the request in *My dashboard*.
+
+## Organization officers
+
+You see a **menu of your tools** on *My dashboard* (press *Menu* at the top left). It shows only what your position
+may do, and **only for your own organization**.
+
+**Officer of two organizations?** At the top of the menu, *Working in* → choose the organization → *Switch*.
+
+| Position | Main jobs |
+|---|---|
+| President | Approve members and give positions; edit the About page; approve news and events; send financial reports to SASO; publish resolutions and documents; apply for accreditation |
+| VP Internal | Approve news and events, or send them back with remarks |
+| PRO | Write news and events; mark events completed; upload photos |
+| Treasurer | Write financial reports and the annual budget, then send them to the President |
+| Secretary | Write resolutions and documents, then send them to the President |
+
+**The way to approval:** *Draft* → *Waiting for approval* (inside your organization) → *With SASO* (events and
+financial reports only) → *Published*. If someone sends it back, it is a draft again and their remarks are shown
+at the top. Fix it and send it again. Only drafts can be edited.
+
+**Accreditation (Presidents, once per school year):** *Menu* → *Accreditation* → *Start the application* → add a
+note if you like → *Send to SASO*. **Bring the six paper documents to the SASO office**; SASO ticks each one
+when it arrives. You will see SASO's remarks on the same page, and get an e-mail when SASO decides.
+
+## SASO staff (moderator)
+
+*SASO office* shows what is waiting for you.
+- **Accreditation:** open an application → *Take for review* → tick each document as it arrives → *Save checklist*.
+  If something is wrong, write remarks → *Return with remarks*.
+- **Activity proposals and financial reports:** open one → check it → *Endorse to the SASO head*, or write remarks
+  → *Return with remarks* (it goes back to the organization as a draft).
+- You cannot give the final approval: that is the SASO head's (separation of duties).
+
+## SASO head (admin)
+
+- **Approve** an activity proposal or financial report after a moderator has endorsed it; it is then published.
+- **Approve or reject** an accreditation once all six documents are ticked. Approval makes the organization active.
+- **Organization registry:** *Register an organization* (it starts as pending); on an organization's page set its
+  status, or assign its President by student number (the student must already have an account).
+- **Decisions log:** every SASO decision, who made it and when.
+
+## System administrator
+
+- **Accounts:** create SASO accounts (a `@cspc.edu.ph` e-mail and a first password you give the person in
+  private), change office roles, and lock or unlock any account. A locked person is logged out at once.
+- **Audit log:** logins, failed logins, SASO decisions and account changes.
+- You cannot lock yourself, and the system always keeps at least one active administrator.
+
+## If something goes wrong
+
+| You see | What to do |
+|---|---|
+| "This form has expired …" | Go back, reload the page and send the form again (you were logged out, or the page was open too long) |
+| "Too many tries. Please wait …" | Wait the minutes shown, then log in again. Forgot your password? Ask the SASO office |
+| "This page isn't for your account" | Your position does not include this page. Officers of two organizations: check *Working in* |
+| "Something went wrong" with a reference | Try again later. If it keeps happening, give the reference to the SASO office |
