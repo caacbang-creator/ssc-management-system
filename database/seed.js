@@ -94,16 +94,26 @@ async function main() {
 
     // ---------- organizations (C28) ----------
     // The SSC MUST be inserted first: it is id 1 (SSC_ORG_ID in models/organizationModel.js),
-    // which runs the SSC-only campus services (C29). The other two are FAKE sample organizations.
+    // which runs the SSC-only campus services (C29). Then the college and campus student councils
+    // overseen by SASO. Advisers are left empty: the real ones are entered by SASO, not invented here.
+    const council = (college) => `The student council of the ${college} of Camarines Sur Polytechnic Colleges.`;
     const organizations = [
       ['Supreme Student Council', 'SSC', 'student_government', 'active',
         'The highest student governing body of Camarines Sur Polytechnic Colleges.', null, null],
-      ['Young Educators’ Circle', 'YEC', 'academic', 'active',
-        'Sample organization: future teachers who run tutorial and reading programs.',
-        'Teresita Magistrado', 'adviser.yec.demo@cspc.edu.ph'],
-      ['Lakbay Mountaineering Club', 'LAKBAY', 'non_academic', 'pending',
-        'Sample organization: outdoor and environmental activities. Waiting for accreditation.',
-        'Dante Cuya', 'adviser.lakbay.demo@cspc.edu.ph']
+      ['College of Engineering and Architecture Student Council', 'CEA-SC', 'student_government', 'active',
+        council('College of Engineering and Architecture'), null, null],
+      ['College of Arts and Science Student Council', 'CAS-SC', 'student_government', 'active',
+        council('College of Arts and Science'), null, null],
+      ['College of Computer Studies Student Council', 'CCS-SC', 'student_government', 'active',
+        council('College of Computer Studies'), null, null],
+      ['College of Health Science Student Council', 'CHS-SC', 'student_government', 'active',
+        council('College of Health Science'), null, null],
+      ['College of Tourism, Hospitality and Business Management Student Council', 'CTHBM-SC', 'student_government', 'active',
+        council('College of Tourism, Hospitality and Business Management'), null, null],
+      ['Buhi Campus Student Council', 'BUHI-SC', 'student_government', 'active',
+        'The student council of the Buhi Campus of Camarines Sur Polytechnic Colleges.', null, null],
+      ['College of Technological and Developmental Education Student Council', 'CTDE-SC', 'student_government', 'active',
+        council('College of Technological and Developmental Education'), null, null]
     ];
     const orgIds = {};
     for (const [name, acronym, category, status, description, adviser, adviserEmail] of organizations) {
@@ -133,11 +143,12 @@ async function main() {
       ['SSC', 'custodian', 'property_custodian', 'active'],
       ['SSC', 'paolo', 'member', 'active'],
       ['SSC', 'liza', 'member', 'pending'],
-      ['YEC', 'mika', 'president', 'active'],
-      ['YEC', 'rafael', 'treasurer', 'active'],
-      ['YEC', 'paolo', 'member', 'active'],          // one student, two organizations
-      ['YEC', 'aisha', 'member', 'pending'],
-      ['LAKBAY', 'joshua', 'president', 'active']
+      // The people below are FAKE demo accounts, not the councils' real officers
+      ['CCS-SC', 'mika', 'president', 'active'],
+      ['CCS-SC', 'rafael', 'treasurer', 'active'],
+      ['CCS-SC', 'paolo', 'member', 'active'],       // one student, two organizations
+      ['CCS-SC', 'aisha', 'member', 'pending'],
+      ['CTDE-SC', 'joshua', 'president', 'active']
     ];
     for (const [org, userKey, position, status] of members) {
       await conn.query(
@@ -591,13 +602,13 @@ async function main() {
       }
     }
 
-    // ---------- SASO review demo (C30): fake YEC and LAKBAY records waiting for SASO ----------
-    const YEC = orgIds.YEC;
+    // ---------- SASO review demo (C30): fake CCS-SC and CTDE-SC records waiting for SASO ----------
+    const CCS = orgIds['CCS-SC'];
     await conn.query(
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
          status, created_by, reviewed_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?)`,
-      [YEC, 'Teaching Demo Workshop', 'Future teachers practise a 15-minute demonstration lesson and get feedback.',
+      [CCS, 'Web Development Workshop', 'A hands-on afternoon: build and publish a first web page.',
         'Audio-Visual Room', dayFromToday(18), '13:00', '16:00', 40, ids.mika, ids.mika]
     );
     // Already checked by the SASO moderator: the SASO head can approve it
@@ -605,14 +616,14 @@ async function main() {
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity,
          status, created_by, reviewed_by, saso_endorsed_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?, ?)`,
-      [YEC, 'Storytelling for Young Learners', 'A reading session with pupils of a nearby elementary school.',
+      [CCS, 'Tech Talk: Careers in IT', 'Alumni share what working in the IT industry is like.',
         'Library Function Hall', dayFromToday(25), '09:00', 30, ids.mika, ids.mika, ids.sasoModerator]
     );
     const [yecReport] = await conn.query(
       `INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, notes,
          status, created_by, reviewed_by)
        VALUES (?, ?, '2026-2027', ?, ?, ?, 'saso_review', ?, ?)`,
-      [YEC, 'Book Drive Liquidation', '2026-08-01', '2026-08-15', 'Fake sample report for the SASO review demo.',
+      [CCS, 'Coding Bootcamp Liquidation', '2026-08-01', '2026-08-15', 'Fake sample report for the SASO review demo.',
         ids.rafael, ids.mika]
     );
     for (const [item, receiptNo, particulars, amount] of [
@@ -626,26 +637,26 @@ async function main() {
       );
     }
 
-    // Accreditation SY 2026-2027: YEC approved (all documents in), LAKBAY sent and waiting
+    // Accreditation SY 2026-2027: CCS-SC approved (all documents in), CTDE-SC sent and waiting
     // The same keys as accreditationModel.ITEMS
     const ITEM_KEYS = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan', 'financial_statement'];
-    const [yecAccr] = await conn.query(
+    const [ccsAccr] = await conn.query(
       `INSERT INTO accreditations (org_id, school_year, status, submitted_by, submitted_at, reviewed_by, decided_by, decided_at)
        VALUES (?, ?, 'approved', ?, ?, ?, ?, ?)`,
-      [YEC, schoolYear, ids.mika, dayFromToday(-40), ids.sasoModerator, ids.sasoAdmin, dayFromToday(-35)]
+      [CCS, schoolYear, ids.mika, dayFromToday(-40), ids.sasoModerator, ids.sasoAdmin, dayFromToday(-35)]
     );
-    const [lakbayAccr] = await conn.query(
+    const [ctdeAccr] = await conn.query(
       `INSERT INTO accreditations (org_id, school_year, status, org_remarks, submitted_by, submitted_at)
        VALUES (?, ?, 'submitted', ?, ?, ?)`,
-      [orgIds.LAKBAY, schoolYear, 'We will bring the documents on Friday.', ids.joshua, dayFromToday(-2)]
+      [orgIds['CTDE-SC'], schoolYear, 'We will bring the documents on Friday.', ids.joshua, dayFromToday(-2)]
     );
     for (const key of ITEM_KEYS) {
       await conn.query(
         `INSERT INTO accreditation_items (accreditation_id, item_key, is_received, received_by, received_at)
          VALUES (?, ?, 1, ?, ?)`,
-        [yecAccr.insertId, key, ids.sasoModerator, dayFromToday(-37)]
+        [ccsAccr.insertId, key, ids.sasoModerator, dayFromToday(-37)]
       );
-      await conn.query('INSERT INTO accreditation_items (accreditation_id, item_key) VALUES (?, ?)', [lakbayAccr.insertId, key]);
+      await conn.query('INSERT INTO accreditation_items (accreditation_id, item_key) VALUES (?, ?)', [ctdeAccr.insertId, key]);
     }
 
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);

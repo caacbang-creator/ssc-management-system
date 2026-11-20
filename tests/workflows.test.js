@@ -54,7 +54,7 @@ describe('activity proposal: organization -> SASO moderator -> SASO head (C35)',
     expect((await (await visitor()).get(`/events/${eventId}`)).status).toBe(200);
   });
   it('returning needs remarks (422); with remarks it becomes a draft', async () => {
-    const demo = (await one("SELECT id FROM events WHERE title = 'Teaching Demo Workshop'")).id;
+    const demo = (await one("SELECT id FROM events WHERE title = 'Web Development Workshop'")).id;
     const moderator = await login('sasoModerator');
     expect((await post(moderator, `/saso/reviews/events/${demo}/return`, { remarks: '' })).status).toBe(422);
     await post(moderator, `/saso/reviews/events/${demo}/return`, { remarks: 'Add the program flow.' });
@@ -69,7 +69,7 @@ describe('activity proposal: organization -> SASO moderator -> SASO head (C35)',
 
 describe('financial report: "publish" now sends it to SASO (C35)', () => {
   it('pending -> saso_review, then acknowledged -> published', async () => {
-    const report = await one("SELECT id FROM financial_reports WHERE title = 'Book Drive Liquidation'");
+    const report = await one("SELECT id FROM financial_reports WHERE title = 'Coding Bootcamp Liquidation'");
     await post(await login('sasoModerator'), `/saso/reviews/financial-reports/${report.id}/endorse`);
     await post(await login('sasoAdmin'), `/saso/reviews/financial-reports/${report.id}/approve`);
     expect((await one('SELECT status FROM financial_reports WHERE id = ?', [report.id])).status).toBe('published');
@@ -79,7 +79,7 @@ describe('financial report: "publish" now sends it to SASO (C35)', () => {
 describe('accreditation (C35)', () => {
   let application;
   beforeAll(async () => {
-    application = await one("SELECT a.id, a.org_id FROM accreditations a JOIN organizations o ON o.id = a.org_id WHERE o.acronym = 'LAKBAY'");
+    application = await one("SELECT a.id, a.org_id FROM accreditations a JOIN organizations o ON o.id = a.org_id WHERE o.acronym = 'CTDE-SC'");
   });
   it('the head cannot approve with documents missing', async () => {
     await post(await login('sasoModerator'), `/saso/accreditations/${application.id}/start`);
@@ -101,7 +101,7 @@ describe('accreditation (C35)', () => {
 
 describe('registry and accounts: invalid forms re-render with 422', () => {
   it('a new organization with a used acronym', async () => {
-    const res = await post(await login('sasoAdmin'), '/saso/organizations', { name: 'Another Name', acronym: 'YEC', category: 'academic' });
+    const res = await post(await login('sasoAdmin'), '/saso/organizations', { name: 'Another Name', acronym: 'CCS-SC', category: 'academic' });
     expect(res.status).toBe(422);
     expect(res.text).toContain('already used');
   });

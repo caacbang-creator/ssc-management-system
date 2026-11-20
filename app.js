@@ -42,7 +42,8 @@ const dashboardRoutes = require('./routes/dashboard');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
-const { SSC_ORG_ID } = require('./models/organizationModel');
+const organizationModel = require('./models/organizationModel');
+const { SSC_ORG_ID } = organizationModel;
 
 // A short secret can be guessed, and then anyone could sign a session cookie (W12)
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
@@ -207,12 +208,14 @@ app.use((req, res, next) => {
 });
 
 // Routes
-// Home shows the newest news and the next few events, so the most useful information is on the first page
+// Home (SASO's front page): every recognized organization, then the next events and the newest news
+// from all of them, so the most useful information is on the first page
 app.get('/', async (req, res, next) => {
   try {
+    const organizations = await organizationModel.listPublic();
     const announcements = (await announcementModel.listPublished()).slice(0, 2);
     const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published').slice(0, 3);
-    res.render('home', { title: 'Home', announcements, events });
+    res.render('home', { title: 'Home', organizations, announcements, events });
   } catch (err) {
     next(err);
   }

@@ -5,7 +5,7 @@ Write **Pass / Fail**, the tester's name and the date in the last column. A fail
 The automated suite (`npm test`) covers many of these too; the column **Auto** names the test file.
 
 **Accounts used:** SSC President `jesumpay@`, SSC VP Internal `raabonal@`, SSC PRO `casalvadora@`,
-YEC President `mika.delapena@`, YEC Treasurer `rafael.odicta@`, LAKBAY President `joshua.tan@`, member `paolo.reyes@`,
+CCS-SC President `mika.delapena@`, CCS-SC Treasurer `rafael.odicta@`, CTDE-SC President `joshua.tan@`, member `paolo.reyes@`,
 student `aisha.mamalinta@` (all `@my.cspc.edu.ph`); SASO staff `saso.staff.demo@`, SASO head `saso.head.demo@`,
 superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 
@@ -24,23 +24,23 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 
 | ID | Steps | Expected | Auto | Result |
 |---|---|---|---|---|
-| TC-B1 | Logged out, open Organizations, search "YEC", filter "Academic" | YEC shown; LAKBAY (pending) not listed | – | |
-| TC-B2 | Type `/orgs/<LAKBAY id>` | 404 | access | |
+| TC-B1 | Logged out, open Organizations, search "CCS", filter "Academic" | CCS-SC shown | – | |
+| TC-B2 | Type `/orgs/<id of an organization SASO set to pending>` | 404 | access | |
 | TC-B3 | Student asks to join the SSC twice | First: "Request sent"; second: "You already have … this school year" | workflows | |
 | TC-B4 | SSC President approves the request, then presses Back and approves again | First: approved; second: 404 | workflows | |
 | TC-B5 | SSC President gives a member the position "Treasurer" | Position saved; the member now sees Financial reports | – | |
 | TC-B6 | In the browser's developer tools change the position value to `president` and save | "Choose a position from the list."; nothing changes | workflows | |
 | TC-B7 | Remove a member: click Remove, then "Yes, remove" | Asks first; then removed | – | |
-| TC-B8 | Paolo (SSC member + YEC member) is made President of a new organization | Sidebar shows "Working in"; switching changes the officer pages | – | |
+| TC-B8 | Paolo (SSC member + CCS-SC member) is made President of a new organization | Sidebar shows "Working in"; switching changes the officer pages | – | |
 
 ## C. Organization-scoped access (another organization's record)
 
 | ID | Steps | Expected | Auto | Result |
 |---|---|---|---|---|
-| TC-C1 | As YEC Treasurer, type `/manage/financial-reports/<an SSC report id>` | 404 | access | |
-| TC-C2 | As YEC President, type `/manage/events/<an SSC event id>` | 404 | access | |
-| TC-C3 | As YEC President, open `/manage/concerns` and `/office/check-in` | 403 (SSC services only) | access | |
-| TC-C4 | As SSC President, send the switcher form with YEC's id (developer tools) | 403 | access | |
+| TC-C1 | As CCS-SC Treasurer, type `/manage/financial-reports/<an SSC report id>` | 404 | access | |
+| TC-C2 | As CCS-SC President, type `/manage/events/<an SSC event id>` | 404 | access | |
+| TC-C3 | As CCS-SC President, open `/manage/concerns` and `/office/check-in` | 403 (SSC services only) | access | |
+| TC-C4 | As SSC President, send the switcher form with CCS-SC's id (developer tools) | 403 | access | |
 
 ## D. SASO review
 
@@ -49,10 +49,10 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-D1 | SSC VP approves "Campus Clean-up Drive" | "Approved and sent to SASO"; status "With SASO"; not on the public Events page | workflows | |
 | TC-D2 | SASO head opens it before a moderator checks it | No Approve button; "after a SASO moderator endorses it" | workflows | |
 | TC-D3 | SASO staff endorses; SASO head approves | Published; visible on the public Events page | workflows | |
-| TC-D4 | SASO staff returns "Teaching Demo Workshop" with empty remarks, then with remarks | 422 first; then a draft with "SASO: …" remarks the YEC President can read | workflows | |
+| TC-D4 | SASO staff returns "Web Development Workshop" with empty remarks, then with remarks | 422 first; then a draft with "SASO: …" remarks the CCS-SC President can read | workflows | |
 | TC-D5 | SSC President presses "Send to SASO" on a pending financial report | Status "With SASO"; SASO acknowledges → published | workflows | |
-| TC-D6 | LAKBAY accreditation: staff takes it for review; head tries to approve | Approve not possible until all six documents are ticked | workflows | |
-| TC-D7 | Staff ticks all six; head approves | Approved; LAKBAY appears in the public directory | workflows | |
+| TC-D6 | CTDE-SC accreditation: staff takes it for review; head tries to approve | Approve not possible until all six documents are ticked | workflows | |
+| TC-D7 | Staff ticks all six; head approves | Approved for this school year | workflows | |
 | TC-D8 | Superadmin types `/saso` | 403 (the superadmin never reviews records) | access | |
 
 ## E. Security

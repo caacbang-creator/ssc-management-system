@@ -18,15 +18,15 @@ consent to take notes (no recording without written consent; RA 10173).
 ## Tasks
 | ID | Role | Task (read it to them; do not show them where to click) | Success = |
 |---|---|---|---|
-| U1 | Student | "Create an account and ask to join the Young Educators' Circle." | Request sent |
+| U1 | Student | "Create an account and ask to join the College of Computer Studies Student Council." | Request sent |
 | U2 | Student | "Find out when the Leadership Training Seminar is and register for it." | Registered |
 | U3 | Org President | "Approve the student who asked to join, and make another member your Secretary." | Both done |
-| U4 | Org officer | "Write a financial report for a book drive with two receipts, and send it to your President." | Status "With the President" |
+| U4 | Org officer | "Write a financial report for a coding bootcamp with two receipts, and send it to your President." | Status "With the President" |
 | U5 | Org President | "Send that report to SASO." | Status "With SASO" |
 | U6 | SASO staff | "Check the report and pass it to the SASO head." | Endorsed |
 | U7 | SASO head | "Publish the report." | Published |
-| U8 | SASO staff | "LAKBAY brought all its documents today. Record that." | Six ticked |
-| U9 | SASO head | "Accredit LAKBAY." | LAKBAY active |
+| U8 | SASO staff | "CTDE-SC brought all its documents today. Record that." | Six ticked |
+| U9 | SASO head | "Accredit CTDE-SC." | CTDE-SC accredited |
 | U10 | Student | "You have a problem with the canteen. Tell the SSC without giving your name, and later check if they answered." | Concern sent and tracked |
 
 ## What to record per task

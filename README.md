@@ -47,9 +47,9 @@ Requirements: Node.js 22 or 24 and XAMPP (MySQL / MariaDB).
 | SSC President | `jesumpay@my.cspc.edu.ph` |
 | SSC VP Internal / PIO (PRO) / Treasurer / Secretary | `raabonal@` / `casalvadora@` / `rjsernal@` / `matulabot@my.cspc.edu.ph` |
 | SSC Property Custodian | `luronquillo@my.cspc.edu.ph` |
-| YEC President / YEC Treasurer (sample organization) | `mika.delapena@` / `rafael.odicta@my.cspc.edu.ph` |
-| LAKBAY President (organization waiting for accreditation) | `joshua.tan@my.cspc.edu.ph` |
-| Student, member of the SSC and YEC | `paolo.reyes@my.cspc.edu.ph` |
+| CCS-SC President / CCS-SC Treasurer (fake demo officers) | `mika.delapena@` / `rafael.odicta@my.cspc.edu.ph` |
+| CTDE-SC President (accreditation sent, waiting for SASO) | `joshua.tan@my.cspc.edu.ph` |
+| Student, member of the SSC and CCS-SC | `paolo.reyes@my.cspc.edu.ph` |
 | SASO staff / SASO head | `saso.staff.demo@cspc.edu.ph` / `saso.head.demo@cspc.edu.ph` |
 | System administrator | `superadmin.demo@cspc.edu.ph` |
 
