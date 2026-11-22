@@ -1,7 +1,7 @@
 <%#
   One organization's own menu bar (C46), under the SASO header. Shown on every page of that
   organization: its overview, About, News, Events, Officers and Documents. The SSC also has
-  Concerns and Services (C29). Usage: include('org-nav', { org, path })
+  Services (C29). Every organization has "Send a concern" (C52). Usage: include('org-nav', { org, path })
 %>
 <%
   const q = `?org=${org.id}`;
@@ -13,8 +13,9 @@
     { href: '/officers' + q, base: '/officers', label: 'Officers' },
     { href: '/documents' + q, base: '/documents', label: 'Documents' }
   ];
+  // Any council takes concerns (C52): this link pre-selects it on the form
+  orgLinks.push({ href: `/concerns/new?org=${org.id}`, label: 'Send a concern' });
   if (org.id === SSC_ORG_ID) {
-    orgLinks.push({ href: '/concerns', base: '/concerns', label: 'Concerns' });
     orgLinks.push({ href: '/transactions', base: '/transactions', label: 'Services', also: '/items' });
   }
   const under = (base) => base && (path === base || path.startsWith(base + '/'));

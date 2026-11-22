@@ -47,24 +47,26 @@ describe('one organization at a time', () => {
 describe('menus', () => {
   it('the SASO menu no longer has one organization\'s News, Events or Documents', async () => {
     const res = await request(app).get('/');
-    expect(res.text).not.toMatch(/href="\/(announcements|events|documents|concerns|transactions)"/);
+    expect(res.text).not.toMatch(/href="\/(announcements|events|documents|transactions)"/);
     expect(res.text).toContain('href="/calendar"');
+    expect(res.text).toContain('href="/concerns"');   // every council's concerns (C52)
     expect(res.text).not.toContain('Enrollment advisory for the second semester');   // no mixed news feed
   });
-  it('an organization page shows its own bar; only the SSC bar has Concerns and Services', async () => {
+  it('an organization page shows its own bar; every bar sends concerns to that council; only the SSC has Services', async () => {
     const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
     const ccsPage = (await request(app).get(`/orgs/${ccs.id}`)).text;
     expect(ccsPage).toContain(`href="/announcements?org=${ccs.id}"`);
-    expect(ccsPage).not.toContain('href="/concerns"');
+    expect(ccsPage).toContain(`href="/concerns/new?org=${ccs.id}"`);
+    expect(ccsPage).not.toContain('href="/transactions"');
     const sscPage = (await request(app).get('/orgs/1')).text;
-    expect(sscPage).toContain('href="/concerns"');
+    expect(sscPage).toContain('href="/concerns/new?org=1"');
     expect(sscPage).toContain('href="/transactions"');
   });
   it('one announcement shows the bar of its own organization, whatever the address says', async () => {
     const a = await one("SELECT id, org_id FROM announcements WHERE title = 'CCS sample hackathon news'");
     const res = await request(app).get(`/announcements/${a.id}?org=1`);
     expect(res.text).toContain(`href="/announcements?org=${a.org_id}"`);
-    expect(res.text).not.toContain('href="/concerns"');
+    expect(res.text).not.toContain('href="/announcements?org=1"');
   });
   it('the SSC services pages show the SSC bar', async () => {
     const res = await (await login('student')).get('/transactions');

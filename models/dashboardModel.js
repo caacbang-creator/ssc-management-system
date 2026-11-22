@@ -35,18 +35,18 @@ async function getOrgCounts(orgId, schoolYear) {
        (SELECT COUNT(*) FROM resolutions WHERE org_id = ? AND status = 'draft') AS resolutions_draft,
        (SELECT COUNT(*) FROM resolutions WHERE org_id = ? AND status = 'pending') AS resolutions_pending,
        (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'draft') AS documents_draft,
-       (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'pending') AS documents_pending`,
-    [orgId, schoolYear, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId]
+       (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'pending') AS documents_pending,
+       (SELECT COUNT(*) FROM concerns WHERE org_id = ? AND status = 'submitted') AS concerns_submitted,
+       (SELECT COUNT(*) FROM concerns WHERE org_id = ? AND status = 'under_review') AS concerns_under_review`,
+    [orgId, schoolYear, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId]
   );
   return rows[0];
 }
 
-// Work waiting in the SSC campus services (C29): concerns, requests and item loans
+// Work waiting in the SSC campus services (C29): requests and item loans (concerns are per council, C52)
 async function getSscServiceCounts() {
   const [rows] = await pool.query(
     `SELECT
-       (SELECT COUNT(*) FROM concerns WHERE status = 'submitted') AS concerns_submitted,
-       (SELECT COUNT(*) FROM concerns WHERE status = 'under_review') AS concerns_under_review,
        (SELECT COUNT(*) FROM transactions WHERE status = 'pending') AS transactions_pending,
        (SELECT COUNT(*) FROM transactions WHERE status = 'under_review') AS transactions_under_review,
        (SELECT COUNT(*) FROM transactions WHERE status = 'approved') AS transactions_approved,

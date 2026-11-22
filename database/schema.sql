@@ -343,6 +343,8 @@ CREATE TABLE event_videos (
 CREATE TABLE concerns (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   reference_no VARCHAR(20) NULL,
+  -- C52: the council the concern is sent to (before C52 every concern went to the SSC, id 1)
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   user_id INT UNSIGNED NULL,
   category ENUM('academic', 'facilities', 'student_services', 'other') NOT NULL,
   subject VARCHAR(150) NOT NULL,
@@ -356,6 +358,9 @@ CREATE TABLE concerns (
   UNIQUE KEY uq_concerns_reference (reference_no),
   INDEX idx_concerns_user (user_id),
   INDEX idx_concerns_status (status),
+  INDEX idx_concerns_org (org_id, status),
+  CONSTRAINT fk_concerns_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_concerns_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_concerns_responder FOREIGN KEY (responded_by)

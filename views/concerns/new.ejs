@@ -8,7 +8,7 @@
     <div>
       <p class="eyebrow">Concerns</p>
       <h1>Raise a concern</h1>
-      <p class="page-lead">Tell us what happened. An SSC officer will read it and reply here.</p>
+      <p class="page-lead">Tell us what happened. An officer of the council you choose will read it and reply here.</p>
     </div>
   </div>
 
@@ -19,6 +19,15 @@
 
       <form method="post" action="/concerns" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-field">
+          <label for="orgId">Send it to</label>
+          <select id="orgId" name="orgId" required aria-describedby="orgId-hint">
+            <% organizations.forEach((o) => { %>
+              <option value="<%= o.id %>"<% if (String(o.id) === String(old.orgId)) { %> selected<% } %>><%= o.name %> (<%= o.acronym %>)</option>
+            <% }) %>
+          </select>
+          <p class="hint" id="orgId-hint">Campus-wide problems go to the Supreme Student Council; college matters to your college's council.</p>
+        </div>
         <%# Topic tiles: real radio buttons inside a fieldset, so keyboards and screen readers work as usual %>
         <fieldset class="tile-picker">
           <legend>What is it about?</legend>

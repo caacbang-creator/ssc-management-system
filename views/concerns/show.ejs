@@ -12,7 +12,7 @@
 
   <div class="page-heading">
     <div>
-      <p class="eyebrow"><%= info.label %> &middot; <%= concern.reference_no %></p>
+      <p class="eyebrow"><%= info.label %> &middot; <%= concern.reference_no %> &middot; Sent to <%= concern.org_acronym %></p>
       <h1><%= concern.subject %></h1>
       <p class="page-lead">Sent <%= formatDate(concern.created_at) %></p>
     </div>

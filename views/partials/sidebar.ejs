@@ -13,18 +13,19 @@
   if (isSscOfficer) dashboardLinks.push(['Office check-in', '/office/check-in', 'clipboard']);
   const orgGroups = {
     president: [
-      ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book'], ['Organization profile', '/manage/org-profile', 'building']]],
+      ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book'], ['Organization profile', '/manage/org-profile', 'building'], ['Concerns', '/manage/concerns', 'chat']]],
       ['SASO', [['Memos', '/manage/memos', 'megaphone'], ['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield']]],
       ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Membership dues', '/manage/dues', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
     ],
     pro: [
       ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
-      ['People', [['Officer directory', '/manage/officers', 'users']]]
+      ['People', [['Officer directory', '/manage/officers', 'users'], ['Concerns', '/manage/concerns', 'chat']]]
     ],
     vp_internal: [
       ['Approvals', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar']]],
-      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file']]]
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file']]],
+      ['People', [['Concerns', '/manage/concerns', 'chat']]]
     ],
     treasurer: [
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money'], ['Membership dues', '/manage/dues', 'money']]]
@@ -36,10 +37,10 @@
   const sscGroups = {
     president: [
       ['SSC office duty', [['Office now', '/manage/duty/now', 'users'], ['Officer performance', '/manage/duty/performance', 'check'], ['Schedule and code', '/manage/duty', 'calendar']]],
-      ['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']]]
+      ['SSC services', [['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']]]
     ],
-    pro: [['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]]],
-    vp_internal: [['SSC services', [['Concerns', '/manage/concerns', 'chat'], ['Requests', '/manage/transactions', 'clipboard']]]],
+    pro: [['SSC services', [['Requests', '/manage/transactions', 'clipboard']]]],
+    vp_internal: [['SSC services', [['Requests', '/manage/transactions', 'clipboard']]]],
     property_custodian: [['SSC services', [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]]]
   };
   // SASO staff and the system administrator (C32): office tools by system role

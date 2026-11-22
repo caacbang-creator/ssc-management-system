@@ -752,3 +752,20 @@ The organization is `req.org` (President of the active organization, checked at 
   Rejecting needs remarks, which the President sees. The moderator can see, not decide (C32).
 - The nominee and the outgoing President are notified. Every step is in the audit log. Nominations are kept as
   a record (`president_nominations`), never deleted. SASO's direct "Assign President" stays for emergencies.
+
+## C52 — Concerns for every council (changes C29 for concerns)
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("go 1-7", feature 6). **This changes C29:**
+concerns are no longer SSC-only. Transactions, items and office duty stay SSC-only. The team should update the
+C29 line in CLAUDE.md §3 to match. No new package.
+
+- `concerns.org_id` (NOT NULL, FK to `organizations`, default 1 so every earlier concern stays the SSC's).
+- The student **chooses the council** on the form (any organization the public can see; allow-listed on the
+  server; `?org=` only pre-selects). The SSC is the default. Anonymous concerns (C8) work the same way.
+- `/manage/concerns` is mounted with `requireOrgRole('pro', 'vp_internal', 'president')`: the same positions as
+  before, but in the officer's **active organization**. Every query has `AND org_id = ?` with `req.org.id`, so
+  another council's concern is a **404** and its status cannot be changed.
+- The student is told which council answered. Public tracking by reference number is unchanged (status and
+  response only). The dashboard counts and sidebar link moved from "SSC services" to each organization's tools.
+- Menus: *Concerns* is in SASO's top menu (shared by every council), and each organization's bar has
+  *Send a concern*, which pre-selects that council.

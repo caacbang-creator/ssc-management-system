@@ -44,9 +44,9 @@ describe('positions inside an organization (wrong position -> 403)', () => {
     expect((await agent.get('/manage/announcements')).status).toBe(403);
     expect((await agent.get('/manage/members')).status).toBe(403);
   });
-  it('SSC services need an SSC position: a CCS-SC officer is refused', async () => {
+  it('SSC services need an SSC position: a CCS-SC officer is refused (concerns are per council, C52)', async () => {
     const agent = await login('ccsPresident');
-    for (const url of ['/manage/concerns', '/manage/transactions', '/manage/items', '/manage/duty', '/office/check-in']) {
+    for (const url of ['/manage/transactions', '/manage/items', '/manage/duty', '/office/check-in']) {
       expect((await agent.get(url)).status).toBe(403);
     }
   });

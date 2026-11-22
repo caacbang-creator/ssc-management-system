@@ -20,13 +20,17 @@ const router = express.Router();
 // The links lead to pages that check the position again on the server.
 const ORG_TASKS = {
   pro: [
+    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
+    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review'],
     ['Announcement drafts', 'announcements_draft', '/manage/announcements?status=draft'],
     ['Event drafts', 'events_draft', '/manage/events?status=draft'],
     ['Post-activity reports to file', 'events_to_complete', '/manage/events?status=published']
   ],
   vp_internal: [
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
-    ['Events to approve', 'events_pending', '/manage/events?status=pending']
+    ['Events to approve', 'events_pending', '/manage/events?status=pending'],
+    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
+    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review']
   ],
   treasurer: [
     ['Financial report drafts', 'financial_draft', '/manage/financial-reports?status=draft'],
@@ -45,21 +49,18 @@ const ORG_TASKS = {
     ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
     ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
-    ['Events to approve', 'events_pending', '/manage/events?status=pending']
+    ['Events to approve', 'events_pending', '/manage/events?status=pending'],
+    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted']
   ]
 };
 
 const SSC_TASKS = {
   pro: [
-    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
-    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review'],
     ['New requests to review', 'transactions_pending', '/manage/transactions?status=pending'],
     ['Approved requests to complete', 'transactions_approved', '/manage/transactions?status=approved']
   ],
   vp_internal: [
-    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
-    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
-    ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review']
+    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review']
   ],
   property_custodian: [
     ['Approved requests to hand over', 'loans_to_release', '/manage/items/loans'],
@@ -67,8 +68,7 @@ const SSC_TASKS = {
     ['Items out on loan', 'loans_out', '/manage/items/loans']
   ],
   president: [
-    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
-    ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted']
+    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review']
   ]
 };
 

@@ -256,7 +256,7 @@ app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
 app.use('/forms', formRoutes.publicForms);   // SASO's blank forms (FR-FRM-01)
 app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
-app.use('/concerns', sscOrg, concernRoutes); // submit and "my concerns" need login; tracking is public
+app.use('/concerns', concernRoutes); // every council's (C52); submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
 app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
 
@@ -287,7 +287,7 @@ app.use('/manage/resolutions', requireOrgRole('secretary', 'vp_internal', 'presi
 app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDocumentRoutes);
 
 // SSC campus services (C29): the position in the SSC counts, whatever organization is active
-app.use('/manage/concerns', requireSscRole('pro', 'vp_internal', 'president'), manageConcernRoutes);
+app.use('/manage/concerns', requireOrgRole('pro', 'vp_internal', 'president'), manageConcernRoutes);   // own council (C52)
 app.use('/manage/transactions', requireSscRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
 app.use('/manage/items', requireSscRole('property_custodian', 'president'), manageItemRoutes);
 app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
