@@ -170,14 +170,14 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-RPT-02 | 12 | The same counts download as a CSV file containing no personal data. | SASO admin | Could | **Built (F2, C43)** |
 | FR-SRC-01 | 13 | Lists of organizations, events, news and the SASO queue have a keyword search and show 20 items per page with page links. | All users | Should | **Built (F2, C43)** |
 | FR-DIR-01 | 14 | The public organization directory can be filtered by category and searched by name; each organization shows its logo, adviser, current officers and a "Request to join" button for logged-in students (extends FR-OR-03). | Public, students | Should | Proposed |
-| FR-NTE-01 | 15 | SASO can add dated internal notes to an organization (e.g. warnings). Notes are visible only to SASO roles; anyone else gets 403 (role) or never sees them. | SASO moderator, admin | Could | Interview |
+| FR-NTE-01 | 15 | SASO can add dated internal notes to an organization (e.g. warnings). Notes are visible only to SASO roles; anyone else gets 403 (role) or never sees them. | SASO moderator, admin | Could | **Built (F3, C44)** |
 | FR-AUD-01 | 16 | See FR-SU-03 (superadmin audit log viewer), plus SASO admin sees the log of SASO decisions only. | Superadmin, SASO admin | Should | Proposed |
-| FR-SES-01 | 17 | After the session expires, the next page says "You were logged out after 2 hours of inactivity" and, after logging in again, returns the user to the page they wanted (local paths only, never an outside URL). | All users | Could | Proposed |
-| FR-FRM-01 | 18 | SASO publishes downloadable blank forms (title, description, file) for organizations. | SASO admin | Could | Interview |
-| FR-DUE-01 | 19 | An organization's Treasurer records which members paid membership dues for a school year and the amount (no online payment); members see only their own status. | Org Treasurer, member | Could | Interview |
-| FR-ARC-01 | 20 | SASO admin closes a school year: that year's accreditations, reports and events become read-only and appear under "Archive". | SASO admin | Could | Interview |
-| FR-PDF-01 | 22 | Certificates of participation (FR-ATT-02) and approved accreditations can be downloaded as PDF. **Needs a package approved first (C33).** Fallback: print-to-PDF from the browser using the print page. | Students, org President | Could | Proposed |
-| FR-PWA-01 | 23 | The site can be installed on a phone and shows the last-loaded calendar and news while offline. **Needs a service worker (client-side JavaScript), approved first (C33).** | Students | Could | Proposed |
+| FR-SES-01 | 17 | After the session expires, the next page says "You were logged out after 2 hours of inactivity" and, after logging in again, returns the user to the page they wanted (local paths only, never an outside URL). | All users | Could | **Built (F3, C44)** |
+| FR-FRM-01 | 18 | SASO publishes downloadable blank forms (title, description, file) for organizations. | SASO admin | Could | **Built (F3, C44)** |
+| FR-DUE-01 | 19 | An organization's Treasurer records which members paid membership dues for a school year and the amount (no online payment); members see only their own status. | Org Treasurer, member | Could | **Built (F3, C44)** |
+| FR-ARC-01 | 20 | SASO admin closes a school year: that year's accreditations, reports and events become read-only and appear under "Archive". | SASO admin | Could | **Built (F3, C44)** |
+| FR-PDF-01 | 22 | Certificates of participation (FR-ATT-02) and approved accreditations can be downloaded as PDF. **Needs a package approved first (C33).** Fallback: print-to-PDF from the browser using the print page. | Students, org President | Could | **Built (F3, C44)** |
+| FR-PWA-01 | 23 | The site can be installed on a phone and shows the last-loaded calendar and news while offline. **Needs a service worker (client-side JavaScript), approved first (C33).** | Students | Could | **Not built** (team decision, C44) |
 
 ## 5. Non-functional requirements
 

@@ -1,0 +1,60 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO</p>
+      <h1>Archive</h1>
+      <p class="page-lead">A closed school year's financial reports and accreditations can no longer change. Everything stays readable here.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <section class="card" aria-labelledby="closed-title">
+      <h2 id="closed-title">Closed school years</h2>
+      <% if (closed.length === 0) { %>
+        <p class="muted">No school year has been closed yet.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% closed.forEach((c) => { %>
+            <li><a href="/saso/archive/<%= c.school_year %>"><%= c.school_year %></a>
+              <span class="meta"> &middot; closed <%= formatDate(c.closed_at) %> by <%= c.closed_by_name %></span></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <% if (currentUser.role === 'saso_admin') { %>
+      <aside class="split-aside" aria-labelledby="close-title">
+        <div class="card">
+          <h2 id="close-title">Close a school year</h2>
+          <% if (closable.length === 0) { %>
+            <p class="muted">No finished school year is waiting to be closed.</p>
+          <% } else { %>
+            <%# Closing cannot be undone from the system, so it asks once more (heuristic 5) %>
+            <form method="post" action="/saso/archive/close">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="school_year">School year</label>
+                <select id="school_year" name="school_year">
+                  <% closable.forEach((y) => { %><option value="<%= y %>"><%= y %></option><% }) %>
+                </select>
+              </div>
+              <details class="confirm">
+                <summary class="btn btn-danger btn-sm">Close this year</summary>
+                <div class="confirm-box">
+                  <p>Its financial reports and accreditations become read-only. This cannot be undone here.</p>
+                  <button type="submit" class="btn btn-danger btn-sm">Yes, close it</button>
+                </div>
+              </details>
+            </form>
+          <% } %>
+        </div>
+      </aside>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

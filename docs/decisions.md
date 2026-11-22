@@ -645,3 +645,17 @@ confirm with SASO.** No new package.
 | Semester report (FR-RPT-01/02) | SASO head only, at `/saso/report`; counts only, **no personal data**. Default semesters: **June–October, November–March, April–May (midyear)**; any period can be chosen. Activities proposed / approved / returned / completed / cancelled, overdue reports, financial reports acknowledged / returned / waiting, and one line per organization. Printable (print style) and downloadable at `/saso/report/csv`; CSV cells are quoted and a leading `= + - @` is neutralised (CSV injection). |
 | Search and pages (FR-SRC-01) | News and upcoming events: `?q=` searches the title, text or venue and the organization acronym (placeholders, never SQL text), **20 per page** with Previous / Next links; a bad page number means page 1. The organization directory already had its search (R2). |
 | Venue list (FR-ACT-02) | The SASO head adds venues (`UNIQUE` name) and retires or brings them back; a retired venue stays on old events but cannot be chosen for a new one. |
+
+## C44 — F3 features: session expiry, SASO notes, forms, dues, archive, PDF certificate
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("go on, but not the installable phone app").
+**#23 (PWA) is not built** and stays out. **No new package**, including for the PDF.
+
+| Feature | How |
+|---|---|
+| Session expiry (FR-SES-01) | Sessions now end after **2 hours without activity** (`rolling: true`), not 2 hours after login. At login a marker cookie `ssc.seen=1` (no id, no secret) is set and logout removes it; when it is present but the session is gone, the login page says "You were logged out after 2 hours without activity". The page asked for is still returned to after login (R2). |
+| SASO notes (FR-NTE-01) | On SASO's organization page only (all under `/saso`, so every other role is refused at the mount). Both SASO roles add notes (2,000 characters); notes are never edited or deleted. |
+| Forms (FR-FRM-01) | The SASO head uploads blank forms as **PDF** (role checked at the mount before multer, PDF type **and** first bytes `%PDF-`, server-chosen file name, 10 MB, CSRF checked after multer; C13). The public `/forms` page lists active ones; a form is retired, never deleted. |
+| Dues (FR-DUE-01) | The Treasurer or President records an amount and the date paid for each **active** member this school year (one row each, `UNIQUE`); no online payment (Won't). The insert only works for an active member of the officer's own organization. Members see their own status on My profile. Default: no fixed amount; each payment's amount is typed. |
+| Archive (FR-ARC-01) | The SASO head closes a school year **that has already ended** (never the current one). Its financial reports and accreditations then become read-only: every change query on them has `AND school_year NOT IN (closed years)` in the SQL, and a new report for a closed year is refused. SASO staff read the archive by year. Default: events, memberships and dues are not locked (they belong to the year by date and are already past). |
+| PDF certificate (FR-PDF-01) | `pdf.js` writes the PDF by hand: one A4 landscape page using two of the standard PDF fonts (Helvetica, Helvetica-Bold), so nothing is embedded and no package is needed. Text is converted to the font's encoding (accented letters such as ñ are kept; unknown characters become "?"), and `\ ( )` are escaped. Same rule as the certificate page: an attendee of a completed event, otherwise 404. |

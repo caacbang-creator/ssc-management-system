@@ -14,8 +14,16 @@ function forbidden(res) {
   return res.status(403).render('errors/403', { title: 'Access denied' });
 }
 
+// The marker cookie set at login (routes/auth.js): its presence without a session means the
+// session ran out, not that the visitor never logged in (FR-SES-01)
+const SEEN_COOKIE = /(?:^|;\s*)ssc\.seen=1(?:;|$)/;
+
 function toLogin(req, res) {
-  req.session.flash = { type: 'error', message: 'Please log in to continue.' };
+  const expired = SEEN_COOKIE.test(req.headers.cookie || '');
+  if (expired) res.clearCookie('ssc.seen');
+  req.session.flash = expired
+    ? { type: 'error', message: 'You were logged out after 2 hours without activity. Please log in again.' }
+    : { type: 'error', message: 'Please log in to continue.' };
   // Come back here after logging in. Only GET pages: a POST cannot be repeated by a redirect.
   if (req.method === 'GET') req.session.returnTo = req.originalUrl;
   return res.redirect(303, '/login');

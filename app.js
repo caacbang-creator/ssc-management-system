@@ -46,6 +46,9 @@ const sasoMemoRoutes = require('./routes/sasoMemos');
 const manageMemoRoutes = require('./routes/manageMemos');
 const sasoReportRoutes = require('./routes/sasoReport');
 const sasoVenueRoutes = require('./routes/sasoVenues');
+const formRoutes = require('./routes/forms');
+const manageDuesRoutes = require('./routes/manageDues');
+const sasoArchiveRoutes = require('./routes/sasoArchive');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
@@ -189,6 +192,7 @@ app.use(session({
   store: new MySqlSessionStore(),
   resave: false,
   saveUninitialized: false,
+  rolling: true,              // the 2 hours count from the LAST request, so only inactivity logs you out
   cookie: {
     httpOnly: true,           // JavaScript in the page cannot read the cookie
     sameSite: 'lax',          // not sent on form posts from other websites
@@ -250,6 +254,7 @@ app.use('/about', aboutRoutes);
 app.use('/officers', officerRoutes);
 app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
+app.use('/forms', formRoutes.publicForms);   // SASO's blank forms (FR-FRM-01)
 app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
 app.use('/concerns', concernRoutes); // submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
@@ -270,6 +275,7 @@ app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
 app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
 app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
+app.use('/manage/dues', requireOrgRole('treasurer', 'president'), manageDuesRoutes);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
@@ -292,8 +298,10 @@ app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
+app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
 app.use('/saso/report', requireRole('saso_admin'), sasoReportRoutes);   // the SASO head only
 app.use('/saso/venues', requireRole('saso_admin'), sasoVenueRoutes);
+app.use('/saso/forms', requireRole('saso_admin'), formRoutes.saso);   // role checked before multer (C13)
 app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records

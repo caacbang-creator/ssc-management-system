@@ -41,11 +41,11 @@ it; `docs/decisions.md` explains **why** it is built this way — read C28–C39
 | Item | Notes |
 |---|---|
 | SASO interview | Every SASO rule is a proposal until confirmed (`docs/saso-interview.md`, C30, C35) |
-| No password change or reset page | Planned: F1 change password, F2 reset by e-mail (C33) |
+| Password reset needs e-mail | Built (C42); it only works once the SMTP settings are filled in |
 | Uploaded files on free hosts | Many hosts erase files on redeploy; photos would disappear |
 | Login limiter in memory | Fine for one server; several servers would need a shared store (C39) |
 | CLAUDE.md §8a vs the stylesheet | §8a describes the light "Palette A"; `style.css` uses a dark navy theme. The team must decide which is the official design and update the other |
-| Features F1–F3 (C33) | Not built yet: calendar, venue conflicts, notifications page, attendance, evaluations, memos and the rest of §4.5 |
+| Features F1–F3 (C33) | Built (C40–C44) with **defaults to confirm with SASO**. Not built: the installable phone app (#23, team decision) and organization logos on the directory (needs an upload for Presidents) |
 | Nodemon warnings | `npm audit` (dev only) shows 2 moderate findings in nodemon; it is never deployed |
 
 ## 6. Where to look when something breaks

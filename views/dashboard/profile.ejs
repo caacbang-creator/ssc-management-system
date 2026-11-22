@@ -30,6 +30,10 @@
             <a href="/orgs/<%= m.org_id %>"><%= m.org_name %> (<%= m.org_acronym %>)</a>
             &middot; <%= positionLabels[m.position] || m.position %>
             <%- include('../partials/status-pill', { status: m.status }) %>
+            <% if (m.status === 'active') { %>
+              <% const paid = (locals.dues || []).find((d) => d.org_id === m.org_id); %>
+              <span class="meta"> &middot; Dues: <%= paid ? formatMoney(paid.amount) + ' paid ' + formatDate(paid.paid_on) : 'not recorded' %></span>
+            <% } %>
           </li>
         <% }) %>
       </ul>

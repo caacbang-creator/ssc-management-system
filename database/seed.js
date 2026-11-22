@@ -730,6 +730,15 @@ async function main() {
     );
     await conn.query('INSERT INTO event_registrations (event_id, user_id) VALUES (?, ?)', [todayEvent.insertId, paolo]);
 
+    // ---------- F3 demo (C44): a SASO note and a dues payment (fake) ----------
+    await conn.query('INSERT INTO org_notes (org_id, body, created_by) VALUES (?, ?, ?)',
+      [CCS, 'Reminded the President by phone about the overdue post-activity report.', ids.sasoModerator]);
+    await conn.query(
+      `INSERT INTO membership_dues (org_id, user_id, school_year, amount, paid_on, recorded_by)
+       VALUES (?, ?, ?, 50.00, ?, ?)`,
+      [SSC, paolo, schoolYear, dayFromToday(-20), treasurer]
+    );
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

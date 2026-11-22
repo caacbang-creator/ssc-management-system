@@ -44,6 +44,29 @@
         <% } %>
       </section>
 
+      <%# SASO's internal notes (FR-NTE-01): this page is under /saso, so only SASO roles reach it %>
+      <section class="card section-gap" aria-labelledby="notes-title">
+        <h2 id="notes-title">SASO notes <span class="meta">(only SASO sees these)</span></h2>
+        <form method="post" action="/saso/organizations/<%= org.id %>/notes" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="note-body">New note</label>
+            <textarea id="note-body" name="body" rows="3" maxlength="2000" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm">Save note</button>
+        </form>
+        <% const notes = locals.notes || []; %>
+        <% if (notes.length === 0) { %>
+          <p class="muted section-gap">No notes yet.</p>
+        <% } else { %>
+          <ul class="plain-list section-gap">
+            <% notes.forEach((n) => { %>
+              <li><p class="keep-lines"><%= n.body %></p><span class="meta"><%= n.author_name %> &middot; <%= formatDate(n.created_at) %></span></li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
       <%# Recent completed events: post-activity report and evaluations (FR-ACT-03, FR-EVL-02) %>
       <section class="card section-gap" aria-labelledby="done-title">
         <h2 id="done-title">Completed events</h2>

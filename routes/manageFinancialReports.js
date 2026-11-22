@@ -9,6 +9,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const financialReportModel = require('../models/financialReportModel');
+const archiveModel = require('../models/archiveModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
 const annualBudgetModel = require('../models/annualBudgetModel');
@@ -52,6 +53,9 @@ function schoolYearChoices(req) {
   const start = Number(current.slice(0, 4));
   return [`${start - 1}-${start}`, current, `${start + 1}-${start + 2}`];
 }
+
+// A school year SASO has closed (FR-ARC-01): its reports can no longer change
+const CLOSED_YEAR = 'That school year is closed by SASO; its reports can no longer change.';
 
 // ---------- Report details ----------
 function validate(body) {
@@ -377,6 +381,7 @@ router.get('/new', writersOnly, (req, res) => {
 router.post('/', writersOnly, async (req, res, next) => {
   try {
     const sheet = readSheet(req.body, { expenses: [], sales: [] });
+    if (await archiveModel.isClosed(sheet.old.school_year)) sheet.errors.push(CLOSED_YEAR);
     if (sheet.errors.length > 0) {
       return renderSheet(req, res, 422, {
         title: 'New financial report', action: BASE, old: sheet.old, remarks: null,
@@ -450,6 +455,7 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     if (!found) return;
     const { report, expenses, sales } = found;
     const sheet = readSheet(req.body, { expenses, sales });
+    if (await archiveModel.isClosed(sheet.old.school_year)) sheet.errors.push(CLOSED_YEAR);
     if (sheet.errors.length > 0) {
       return renderSheet(req, res, 422, {
         title: 'Edit financial report', action: `${BASE}/${report.id}`, old: sheet.old,

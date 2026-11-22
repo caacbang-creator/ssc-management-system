@@ -7,6 +7,7 @@ const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
 const { loginLimiter } = require('../middleware/security');
 const { destroyUserSessions } = require('../sessionStore');
+const duesModel = require('../models/duesModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 
@@ -167,9 +168,15 @@ router.post('/preferences/organization', (req, res) => {
   res.redirect(303, '/dashboard');
 });
 
-router.get('/profile', (req, res) => {
-  // req.user comes from loadUser and never includes the password hash
-  res.render('dashboard/profile', { title: 'My profile' });
+router.get('/profile', async (req, res, next) => {
+  try {
+    // req.user comes from loadUser and never includes the password hash.
+    // The member's own dues this school year (FR-DUE-01): only user_id = ? in the SQL
+    const dues = await duesModel.listForUser(req.user.id, req.app.locals.schoolYearOf());
+    res.render('dashboard/profile', { title: 'My profile', dues });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---------- My data (FR-PRV-02): a copy of everything stored about me, as a file ----------

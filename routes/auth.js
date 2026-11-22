@@ -178,6 +178,11 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
         req.session.userId = user.id;
         req.session.flash = { type: 'success', message: 'You are now logged in.' };
         await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
+        // A marker only (no id, no secret): if it is still here when the session is gone, the
+        // session timed out and the login page can say so (FR-SES-01). Removed at logout.
+        res.cookie('ssc.seen', '1', {
+          httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 24 * 60 * 60 * 1000
+        });
         res.redirect(303, returnTo);
       } catch (auditErr) {
         next(auditErr);
@@ -200,6 +205,7 @@ router.post('/logout', async (req, res, next) => {
   // regenerate() destroys the old session (userId, CSRF token, everything) and starts an empty one
   req.session.regenerate((err) => {
     if (err) return next(err);
+    res.clearCookie('ssc.seen');   // logged out on purpose: no "session expired" message later
     req.session.flash = { type: 'success', message: 'You have been logged out.' };
     res.redirect(303, '/');
   });

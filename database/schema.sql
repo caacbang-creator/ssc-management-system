@@ -16,6 +16,10 @@ DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS event_evaluations;
 DROP TABLE IF EXISTS memo_recipients;
 DROP TABLE IF EXISTS memos;
+DROP TABLE IF EXISTS closed_school_years;
+DROP TABLE IF EXISTS membership_dues;
+DROP TABLE IF EXISTS saso_forms;
+DROP TABLE IF EXISTS org_notes;
 DROP TABLE IF EXISTS event_attendance;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS accreditation_items;
@@ -806,4 +810,60 @@ CREATE TABLE memo_recipients (
     REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_memo_recipients_ack FOREIGN KEY (acknowledged_by)
     REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- org_notes (FR-NTE-01, F3): SASO's internal notes about an organization (e.g. a warning).
+-- Only SASO roles can read or add them. Notes are kept: never edited or deleted.
+CREATE TABLE org_notes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  body VARCHAR(2000) NOT NULL,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_org_notes_org (org_id, created_at),
+  CONSTRAINT fk_org_notes_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_org_notes_author FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- saso_forms (FR-FRM-01, F3): blank forms SASO publishes for organizations (PDF files).
+-- file_path is chosen by the server (C13); a retired form stays but is no longer listed.
+CREATE TABLE saso_forms (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  description VARCHAR(500) NULL,
+  file_path VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  uploaded_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_saso_forms_uploader FOREIGN KEY (uploaded_by) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- membership_dues (FR-DUE-01, F3): who paid their organization's dues for a school year, and how
+-- much. A record only: no online payment (Won't list). One row per member per year (UNIQUE).
+CREATE TABLE membership_dues (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,
+  amount DECIMAL(10, 2) NOT NULL,
+  paid_on DATE NOT NULL,
+  recorded_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_dues (org_id, user_id, school_year),
+  CONSTRAINT fk_dues_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_dues_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_dues_recorder FOREIGN KEY (recorded_by) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT chk_dues_amount CHECK (amount > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- closed_school_years (FR-ARC-01, F3): the SASO head closes a finished school year. Its
+-- accreditations, financial reports and dues then become read-only and appear in the archive.
+CREATE TABLE closed_school_years (
+  school_year CHAR(9) NOT NULL PRIMARY KEY,
+  closed_by INT UNSIGNED NOT NULL,
+  closed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_closed_years_user FOREIGN KEY (closed_by) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT chk_closed_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

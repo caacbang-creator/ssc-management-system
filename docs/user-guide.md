@@ -102,3 +102,11 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 | President | *Members* | Choose a school year; *Carry over* last year's members |
 | SASO staff / head | *SASO office* | *Compliance*, *Memos* (send to all or chosen organizations, see who acknowledged) |
 | SASO head | *SASO office* | *Semester report* (print or CSV), *Venues* |
+| Everyone | Footer → *SASO forms* | Blank forms from SASO to download |
+| Everyone | Log in | After 2 hours without activity you are logged out; the page says so |
+| Students | *My certificate* | *Download PDF* |
+| Students | *My profile* | Your dues status per organization |
+| Treasurer / President | *Menu* → *Membership dues* | Record who paid, the amount and the date |
+| SASO staff / head | An organization's page | *SASO notes*: private notes only SASO sees |
+| SASO staff / head | *Archive* | Closed school years, read-only |
+| SASO head | *Forms*; *Archive* → *Close a school year* | Publish PDF forms; close a finished year (its reports and accreditations become read-only) |

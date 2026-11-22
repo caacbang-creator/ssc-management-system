@@ -5,6 +5,7 @@ const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
 const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
+const { certificatePdf } = require('../pdf');
 const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -123,6 +124,19 @@ router.get('/:id/certificate', requireLogin, async (req, res, next) => {
     const certificate = id ? await attendanceModel.findCertificate(id, req.user.id) : null;
     if (!certificate) return notFound(res);
     res.render('events/certificate', { title: `Certificate: ${certificate.title}`, c: certificate });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The same certificate as a PDF file to keep (FR-PDF-01): the same rule, so a non-attendee gets 404
+router.get('/:id/certificate.pdf', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const certificate = id ? await attendanceModel.findCertificate(id, req.user.id) : null;
+    if (!certificate) return notFound(res);
+    res.set('Content-Disposition', `attachment; filename="certificate-${certificate.org_acronym}-${id}.pdf"`);
+    res.type('application/pdf').send(certificatePdf(certificate, req.app.locals.formatDate));
   } catch (err) {
     next(err);
   }

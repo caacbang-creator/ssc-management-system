@@ -7,6 +7,7 @@ const orgMemberModel = require('../models/orgMemberModel');
 const accreditationModel = require('../models/accreditationModel');
 const userModel = require('../models/userModel');
 const eventModel = require('../models/eventModel');
+const noteModel = require('../models/noteModel');
 const auditModel = require('../models/auditModel');
 const { requireRole } = require('../middleware/auth');
 
@@ -101,8 +102,9 @@ router.get('/:id', async (req, res, next) => {
     const members = (await orgMemberModel.listForOrg(id, rosterYear)).filter((m) => m.status === 'active');
     const accreditations = await accreditationModel.listForOrg(id);
     const completedEvents = (await eventModel.listCompleted(id)).slice(0, 10);
+    const notes = await noteModel.listForOrg(id);
     res.render('saso/organizations/show', {
-      title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents,
+      title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents, notes, oldNote: '',
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
     });
   } catch (err) {
@@ -155,6 +157,27 @@ router.post('/:id/president', adminOnly, async (req, res, next) => {
     await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `President of ${org.acronym}` });
     req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the President of ${org.acronym}.` };
     res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// SASO's internal note about an organization (FR-NTE-01). Both SASO roles may add one; only SASO
+// pages show them. Notes are never edited or deleted, so they stay a reliable record.
+router.post('/:id/notes', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org) return notFound(res);
+    const body = String(req.body.body ?? '').trim();
+    if (body === '' || body.length > 2000) {
+      req.session.flash = { type: 'error', message: 'Write the note (up to 2,000 characters).' };
+      return res.redirect(303, `/saso/organizations/${id}#notes-title`);
+    }
+    const noteId = await noteModel.create(id, body, req.user.id);
+    await auditModel.record(req, 'saso.note.create', { targetType: 'org_note', targetId: noteId, orgId: id });
+    req.session.flash = { type: 'success', message: 'Note saved. Only SASO can see it.' };
+    res.redirect(303, `/saso/organizations/${id}#notes-title`);
   } catch (err) {
     next(err);
   }

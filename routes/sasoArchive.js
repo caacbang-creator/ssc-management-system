@@ -1,0 +1,61 @@
+// The archive of closed school years (FR-ARC-01). Mounted in app.js with requireRole for SASO
+// staff (both can look); closing a year is the SASO head's (requireRole('saso_admin') below).
+const express = require('express');
+const archiveModel = require('../models/archiveModel');
+const auditModel = require('../models/auditModel');
+const { requireRole } = require('../middleware/auth');
+
+const router = express.Router();
+const YEAR = /^(\d{4})-(\d{4})$/;
+
+// Only a school year that has already ended may be closed: never the current one or a future one
+function isPastYear(schoolYear, currentYear) {
+  const m = YEAR.exec(String(schoolYear));
+  return Boolean(m) && Number(m[2]) === Number(m[1]) + 1 && schoolYear < currentYear;
+}
+
+router.get('/', async (req, res, next) => {
+  try {
+    const currentYear = req.app.locals.schoolYearOf();
+    const closed = await archiveModel.listClosed();
+    const closedYears = closed.map((c) => c.school_year);
+    const closable = (await archiveModel.listYearsWithRecords()).filter((y) => isPastYear(y, currentYear) && !closedYears.includes(y));
+    res.render('saso/archive/index', { title: 'Archive', closed, closable });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/close', requireRole('saso_admin'), async (req, res, next) => {
+  try {
+    const schoolYear = String(req.body.school_year ?? '').trim();
+    if (!isPastYear(schoolYear, req.app.locals.schoolYearOf())) {
+      req.session.flash = { type: 'error', message: 'Only a school year that has already ended can be closed.' };
+      return res.redirect(303, '/saso/archive');
+    }
+    const changed = await archiveModel.close(schoolYear, req.user.id);
+    if (changed === 1) await auditModel.record(req, 'saso.year.close', { details: schoolYear });
+    req.session.flash = changed === 1
+      ? { type: 'success', message: `${schoolYear} is closed. Its reports and accreditations are now read-only.` }
+      : { type: 'error', message: `${schoolYear} was already closed.` };
+    res.redirect(303, '/saso/archive');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:year', async (req, res, next) => {
+  try {
+    const schoolYear = req.params.year;
+    if (!YEAR.test(schoolYear) || !(await archiveModel.isClosed(schoolYear))) {
+      return res.status(404).render('errors/404', { title: 'Page not found' });
+    }
+    const data = await archiveModel.findYear(schoolYear);
+    res.render('saso/archive/year', { title: `Archive ${schoolYear}`, schoolYear, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+module.exports.isPastYear = isPastYear;   // for the unit tests

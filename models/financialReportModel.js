@@ -8,6 +8,8 @@ const pool = require('../db');
 const financialExpenseModel = require('./financialExpenseModel');
 const financialSaleModel = require('./financialSaleModel');
 const { PUBLIC_STATUSES } = require('./organizationModel');
+// A closed school year's reports are read-only (FR-ARC-01): every change query below has this
+const { notClosed } = require('./archiveModel');
 
 const TOTALS = `
   (SELECT COALESCE(SUM(x.amount), 0) FROM financial_report_expenses x WHERE x.report_id = f.id) AS total_expenses,
@@ -105,7 +107,7 @@ async function saveSheet(orgId, id, report, userId, expenses, sales) {
       reportId = result.insertId;
     } else {
       const [rows] = await conn.query(
-        "SELECT id FROM financial_reports WHERE id = ? AND org_id = ? AND status = 'draft' FOR UPDATE",
+        `SELECT id FROM financial_reports WHERE id = ? AND org_id = ? AND status = 'draft' AND ${notClosed('financial_reports')} FOR UPDATE`,
         [reportId, orgId]
       );
       if (rows.length === 0) {
@@ -134,7 +136,7 @@ async function saveSheet(orgId, id, report, userId, expenses, sales) {
 // Its expense and sales lines are deleted with it (ON DELETE CASCADE)
 async function deleteDraft(orgId, id) {
   const [result] = await pool.query(
-    `DELETE FROM financial_reports WHERE id = ? AND org_id = ? AND status = 'draft'`,
+    `DELETE FROM financial_reports WHERE id = ? AND org_id = ? AND status = 'draft' AND ${notClosed('financial_reports')}`,
     [id, orgId]
   );
   return result.affectedRows;
@@ -143,7 +145,7 @@ async function deleteDraft(orgId, id) {
 // draft -> pending
 async function submit(orgId, id) {
   const [result] = await pool.query(
-    `UPDATE financial_reports SET status = 'pending' WHERE id = ? AND org_id = ? AND status = 'draft'`,
+    `UPDATE financial_reports SET status = 'pending' WHERE id = ? AND org_id = ? AND status = 'draft' AND ${notClosed('financial_reports')}`,
     [id, orgId]
   );
   return result.affectedRows;
@@ -154,7 +156,7 @@ async function sendToSaso(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE financial_reports
      SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
-     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+     WHERE id = ? AND org_id = ? AND status = 'pending' AND ${notClosed('financial_reports')}`,
     [reviewerId, id, orgId]
   );
   return result.affectedRows;
@@ -164,7 +166,7 @@ async function sendToSaso(orgId, id, reviewerId) {
 async function returnToDraft(orgId, id, reviewerId, remarks) {
   const [result] = await pool.query(
     `UPDATE financial_reports SET status = 'draft', reviewed_by = ?, review_remarks = ?
-     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+     WHERE id = ? AND org_id = ? AND status = 'pending' AND ${notClosed('financial_reports')}`,
     [reviewerId, remarks, id, orgId]
   );
   return result.affectedRows;
@@ -174,7 +176,7 @@ async function returnToDraft(orgId, id, reviewerId, remarks) {
 async function unpublish(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE financial_reports SET status = 'draft', reviewed_by = ?, published_at = NULL
-     WHERE id = ? AND org_id = ? AND status = 'published'`,
+     WHERE id = ? AND org_id = ? AND status = 'published' AND ${notClosed('financial_reports')}`,
     [reviewerId, id, orgId]
   );
   return result.affectedRows;

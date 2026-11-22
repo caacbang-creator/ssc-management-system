@@ -197,6 +197,37 @@ function resolutionFilesUpload() {
   };
 }
 
+// ---------- One PDF in the field "file" (SASO forms, FR-FRM-01) ----------
+// Same rules: PDF type AND first bytes (isRealPdf in the route), 10 MB, the server picks the name.
+function pdfUpload(folder) {
+  const dir = path.join(__dirname, '..', 'public', 'uploads', folder);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: dir,
+      filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}.pdf`)
+    }),
+    limits: { fileSize: PDF_MAX_SIZE, files: 1 },
+    fileFilter: (req, file, cb) => {
+      if (file.mimetype === 'application/pdf') return cb(null, true);
+      req.skippedFiles = (req.skippedFiles || 0) + 1;
+      cb(null, false);
+    }
+  });
+
+  return (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
+      if (err instanceof multer.MulterError) {
+        req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? 'The PDF must be 10 MB or smaller.' : 'Upload one PDF only.';
+        return next();
+      }
+      next(err);
+    });
+  };
+}
+
 // A real PDF always starts with "%PDF-"
 function isRealPdf(filePath) {
   const fd = fs.openSync(filePath, 'r');
@@ -233,6 +264,6 @@ function removeUploadedPhoto(filePath) {
 }
 
 module.exports = {
-  photoUpload, singlePhotoUpload, videoUpload, resolutionFilesUpload, isRealImage, isRealVideo, isRealPdf,
+  photoUpload, singlePhotoUpload, videoUpload, resolutionFilesUpload, pdfUpload, isRealImage, isRealVideo, isRealPdf,
   removeFiles, removeUploadedPhoto, MAX_FILES
 };

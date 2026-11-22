@@ -4,6 +4,8 @@
 //   SASO admin:             under_review -> approved / rejected
 // Every status change has the CURRENT status in its WHERE clause, so an illegal move changes nothing.
 const pool = require('../db');
+// A closed school year's applications are read-only (FR-ARC-01): every change query below has this
+const { notClosed } = require('./archiveModel');
 
 // The paper documents SASO asks for. To be confirmed in the SASO interview (docs/saso-interview.md).
 const ITEMS = [
@@ -82,7 +84,7 @@ async function submit(orgId, id, userId, orgRemarks) {
   const [result] = await pool.query(
     `UPDATE accreditations
      SET status = 'submitted', org_remarks = ?, submitted_by = ?, submitted_at = NOW()
-     WHERE id = ? AND org_id = ? AND status IN ('draft', 'returned')`,
+     WHERE id = ? AND org_id = ? AND status IN ('draft', 'returned') AND ${notClosed('accreditations')}`,
     [orgRemarks, userId, id, orgId]
   );
   return result.affectedRows;
@@ -114,7 +116,7 @@ async function findForSaso(id) {
 // submitted -> under_review (moderator)
 async function startReview(id, moderatorId) {
   const [result] = await pool.query(
-    "UPDATE accreditations SET status = 'under_review', reviewed_by = ? WHERE id = ? AND status = 'submitted'",
+    `UPDATE accreditations SET status = 'under_review', reviewed_by = ? WHERE id = ? AND status = 'submitted' AND ${notClosed('accreditations')}`,
     [moderatorId, id]
   );
   return result.affectedRows;
@@ -127,7 +129,7 @@ async function setReceived(id, itemKey, received, moderatorId) {
     `UPDATE accreditation_items i
      JOIN accreditations a ON a.id = i.accreditation_id
      SET i.is_received = ?, i.received_by = ?, i.received_at = IF(? = 1, NOW(), NULL)
-     WHERE i.accreditation_id = ? AND i.item_key = ? AND a.status = 'under_review' AND i.is_received <> ?`,
+     WHERE i.accreditation_id = ? AND i.item_key = ? AND a.status = 'under_review' AND i.is_received <> ? AND ${notClosed('a')}`,
     [received ? 1 : 0, received ? moderatorId : null, received ? 1 : 0, id, itemKey, received ? 1 : 0]
   );
   return result.affectedRows;
@@ -137,7 +139,7 @@ async function setReceived(id, itemKey, received, moderatorId) {
 async function returnToOrg(id, userId, remarks) {
   const [result] = await pool.query(
     `UPDATE accreditations SET status = 'returned', saso_remarks = ?, reviewed_by = ?
-     WHERE id = ? AND status = 'under_review'`,
+     WHERE id = ? AND status = 'under_review' AND ${notClosed('accreditations')}`,
     [remarks, userId, id]
   );
   return result.affectedRows;
@@ -152,7 +154,7 @@ async function approve(id, adminId) {
     const [result] = await conn.query(
       `UPDATE accreditations a
        SET a.status = 'approved', a.decided_by = ?, a.decided_at = NOW(), a.saso_remarks = NULL
-       WHERE a.id = ? AND a.status = 'under_review'
+       WHERE a.id = ? AND a.status = 'under_review' AND ${notClosed('a')}
          AND NOT EXISTS (SELECT 1 FROM accreditation_items i WHERE i.accreditation_id = a.id AND i.is_received = 0)`,
       [adminId, id]
     );
@@ -177,7 +179,7 @@ async function approve(id, adminId) {
 async function reject(id, adminId, remarks) {
   const [result] = await pool.query(
     `UPDATE accreditations SET status = 'rejected', decided_by = ?, decided_at = NOW(), saso_remarks = ?
-     WHERE id = ? AND status = 'under_review'`,
+     WHERE id = ? AND status = 'under_review' AND ${notClosed('accreditations')}`,
     [adminId, remarks, id]
   );
   return result.affectedRows;

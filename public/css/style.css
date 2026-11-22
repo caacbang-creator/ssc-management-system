@@ -5996,3 +5996,7 @@ img.team-avatar {
   body { background: #FFFFFF; color: #1A1A1A; }
   .certificate { margin: 0 auto; border-color: #B8860B; }
 }
+
+/* Membership dues: the amount and date side by side in a table cell */
+.dues-form input[name="amount"] { width: 7rem; }
+.dues-form input[type="date"] { width: auto; }
