@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS president_nominations;
 DROP TABLE IF EXISTS event_waitlist;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS notifications;
@@ -886,4 +887,29 @@ CREATE TABLE event_waitlist (
     REFERENCES events (id) ON DELETE CASCADE,
   CONSTRAINT fk_waitlist_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- president_nominations (C51): the outgoing President names a successor (an active member);
+-- the SASO head approves (the nominee becomes President, as in FR-OR-06) or rejects with remarks.
+-- The President can withdraw while it is pending. Only one pending nomination per organization
+-- (checked by the INSERT ... WHERE NOT EXISTS in the model). Kept as a record: never deleted.
+-- ---------------------------------------------------------------
+CREATE TABLE president_nominations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,
+  nominee_id INT UNSIGNED NOT NULL,
+  nominated_by INT UNSIGNED NOT NULL,
+  reason VARCHAR(500) NULL,
+  status ENUM('pending', 'approved', 'rejected', 'withdrawn') NOT NULL DEFAULT 'pending',
+  remarks VARCHAR(500) NULL,
+  decided_by INT UNSIGNED NULL,
+  decided_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_nominations_status (status),
+  CONSTRAINT fk_nominations_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_nominations_nominee FOREIGN KEY (nominee_id) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_nominations_by FOREIGN KEY (nominated_by) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_nominations_decider FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

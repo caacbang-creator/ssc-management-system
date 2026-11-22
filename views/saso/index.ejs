@@ -42,6 +42,20 @@
     <% }) %>
   </div>
 
+  <%# Presidency handovers (C51): the SASO head decides; the moderator only sees them %>
+  <section class="section-gap" aria-labelledby="handovers-title">
+    <div class="section-heading"><h2 id="handovers-title">Presidency handovers waiting</h2></div>
+    <% if (nominations.length === 0) { %>
+      <p class="muted">No handover is waiting.</p>
+    <% } else { %>
+      <ul class="plain-list">
+        <% nominations.forEach((n) => { %>
+          <li><a href="/saso/organizations/<%= n.org_id %>#handover"><%= n.org_acronym %></a>: <%= n.first_name %> <%= n.last_name %> <span class="meta">nominated <%= formatDate(n.created_at) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
   <% if (isAdmin) { %>
     <p class="section-gap"><a class="text-link" href="/saso/audit">SASO decisions log <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
   <% } %>

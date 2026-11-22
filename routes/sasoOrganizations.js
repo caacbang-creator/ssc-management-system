@@ -9,6 +9,8 @@ const userModel = require('../models/userModel');
 const eventModel = require('../models/eventModel');
 const noteModel = require('../models/noteModel');
 const auditModel = require('../models/auditModel');
+const nominationModel = require('../models/nominationModel');
+const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -103,7 +105,9 @@ router.get('/:id', async (req, res, next) => {
     const accreditations = await accreditationModel.listForOrg(id);
     const completedEvents = (await eventModel.listCompleted(id)).slice(0, 10);
     const notes = await noteModel.listForOrg(id);
+    const nomination = await nominationModel.findPendingForOrg(id);   // C51
     res.render('saso/organizations/show', {
+      nomination,
       title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents, notes, oldNote: '',
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
     });
@@ -146,6 +150,7 @@ router.post('/:id/president', adminOnly, async (req, res, next) => {
     if (!student) {
       const schoolYear = req.app.locals.schoolYearOf();
       return res.status(422).render('saso/organizations/show', {
+        nomination: await nominationModel.findPendingForOrg(id),
         title: org.acronym, org, schoolYear, rosterYear: schoolYear, years: [schoolYear], statuses: organizationModel.STATUSES,
         members: (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active'),
         accreditations: await accreditationModel.listForOrg(id),
@@ -156,6 +161,48 @@ router.post('/:id/president', adminOnly, async (req, res, next) => {
     await orgMemberModel.assignPresident(id, student.id, req.app.locals.schoolYearOf(), req.user.id);
     await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `President of ${org.acronym}` });
     req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the President of ${org.acronym}.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Handover decisions (C51): SASO head only ----------
+// Approving makes the nominee President in the same transaction (nominationModel.approve)
+router.post('/:id/nominations/:nid/approve', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const nid = parseId(req.params.nid);
+    const org = id ? await organizationModel.findById(id) : null;
+    const done = org && nid ? await nominationModel.approve(id, nid, req.user.id) : null;
+    if (!done) return notFound(res);
+    await auditModel.record(req, 'saso.org.handover.approve', { targetType: 'user', targetId: done.nominee_id, orgId: id, details: `President of ${org.acronym}` });
+    await notify(done.nominee_id, `SASO approved you as the new President of ${org.acronym}.`, '/dashboard');
+    await notify(done.nominated_by, `SASO approved your handover: you are now a member of ${org.acronym}.`, '/my-organizations');
+    req.session.flash = { type: 'success', message: `Handover approved. ${org.acronym} has a new President.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/nominations/:nid/reject', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const nid = parseId(req.params.nid);
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org || !nid) return notFound(res);
+    const remarks = String(req.body.remarks ?? '').trim();
+    if (remarks.length < 5 || remarks.length > 500) {
+      req.session.flash = { type: 'error', message: 'Write remarks (5 to 500 characters) so the President knows why.' };
+      return res.redirect(303, `/saso/organizations/${id}`);
+    }
+    const changed = await nominationModel.reject(id, nid, req.user.id, remarks);
+    if (changed === 0) return notFound(res);
+    const n = await nominationModel.findById(id, nid);
+    await auditModel.record(req, 'saso.org.handover.reject', { targetType: 'user', targetId: n.nominee_id, orgId: id });
+    await notify(n.nominated_by, `SASO did not approve your handover for ${org.acronym}.`, '/manage/members', [`Remarks: ${remarks}`]);
+    req.session.flash = { type: 'success', message: 'Handover rejected. The President can see your remarks.' };
     res.redirect(303, `/saso/organizations/${id}`);
   } catch (err) {
     next(err);

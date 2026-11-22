@@ -736,3 +736,19 @@ spaces, commas or semicolons; same format rule as registration). For this school
 - a number with no student account is reported as "not found" (SASO accounts have no student number).
 Each student added is notified. An empty list, a bad number or more than 100 is **422** with the text kept.
 The organization is `req.org` (President of the active organization, checked at the mount), never the form.
+
+## C51 — Handing the presidency over
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+- On *Members*, the organization's **President nominates a successor**: an **active member of this school year**
+  of the same organization (never themselves), with an optional reason (500 characters). The member is looked up
+  with `org_id = req.org.id`, so another organization's member is not found (422).
+- **One nomination waits at a time** per organization (`INSERT … WHERE NOT EXISTS`). The President can
+  **withdraw** it while it waits. Nothing changes until SASO decides.
+- The **SASO head** approves or rejects it on the organization's registry page (listed on the SASO home page).
+  Approving runs **one transaction**: the nomination is marked approved, the outgoing President becomes a member
+  and the nominee becomes President (the same statements as FR-OR-06, `orgMemberModel.setPresident`).
+  Rejecting needs remarks, which the President sees. The moderator can see, not decide (C32).
+- The nominee and the outgoing President are notified. Every step is in the audit log. Nominations are kept as
+  a record (`president_nominations`), never deleted. SASO's direct "Assign President" stays for emergencies.

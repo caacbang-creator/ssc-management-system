@@ -1,6 +1,7 @@
 // SASO home: what is waiting for the office, and the SASO decisions log.
 // Mounted in app.js with requireRole('saso_moderator', 'saso_admin').
 const express = require('express');
+const nominationModel = require('../models/nominationModel');
 const sasoReviewModel = require('../models/sasoReviewModel');
 const auditModel = require('../models/auditModel');
 const eventModel = require('../models/eventModel');
@@ -13,7 +14,8 @@ const PAGE_SIZE = 50;
 router.get('/', async (req, res, next) => {
   try {
     const counts = await sasoReviewModel.getCounts();
-    res.render('saso/index', { title: 'SASO office', counts });
+    const nominations = await nominationModel.listPending();   // handovers (C51)
+    res.render('saso/index', { title: 'SASO office', counts, nominations });
   } catch (err) {
     next(err);
   }

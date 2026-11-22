@@ -7,6 +7,7 @@ const orgMemberModel = require('../models/orgMemberModel');
 const auditModel = require('../models/auditModel');
 const { notify } = require('../notify');
 const { SSC_ORG_ID } = require('../models/organizationModel');
+const nominationModel = require('../models/nominationModel');
 
 const router = express.Router();
 
@@ -30,7 +31,8 @@ function notFound(res) {
 router.get('/', (req, res, next) => renderMembers(req, res, next));
 
 // The members page; status 422 with errors and the typed text after a bad bulk invite
-async function renderMembers(req, res, next, status = 200, bulk = { errors: [], studentNos: '' }) {
+async function renderMembers(req, res, next, status = 200, bulk = { errors: [], studentNos: '' },
+  handover = { errors: [], memberId: '', reason: '' }) {
   try {
     const currentYear = req.app.locals.schoolYearOf();
     const years = await orgMemberModel.listYears(req.org.id);
@@ -38,8 +40,17 @@ async function renderMembers(req, res, next, status = 200, bulk = { errors: [], 
     const schoolYear = years.includes(req.query.year) ? req.query.year : currentYear;
     const members = await orgMemberModel.listForOrg(req.org.id, schoolYear);
     const lastYear = orgMemberModel.previousSchoolYear(currentYear);
+    // Handover (C51): the waiting nomination, the last decision, and who can be nominated
+    const nomination = await nominationModel.findPendingForOrg(req.org.id);
+    const lastNomination = await nominationModel.findLastDecided(req.org.id);
+    const nominees = schoolYear === currentYear
+      ? members.filter((m) => m.status === 'active' && m.user_id !== req.user.id) : [];
     res.status(status).render('manage/members/index', {
       bulk,
+      handover,
+      nomination,
+      lastNomination,
+      nominees,
       title: `${req.org.acronym} members`,
       members,
       schoolYear,
@@ -53,6 +64,48 @@ async function renderMembers(req, res, next, status = 200, bulk = { errors: [], 
     next(err);
   }
 }
+
+// ---------- Handing the presidency over (C51) ----------
+// The President nominates an active member of THIS organization this year; the SASO head decides.
+router.post('/nominate', async (req, res, next) => {
+  try {
+    const memberId = parseId(String(req.body.memberId ?? ''));
+    const reason = String(req.body.reason ?? '').trim();
+    const schoolYear = req.app.locals.schoolYearOf();
+    const errors = [];
+    // The member is looked up with org_id = req.org.id: another organization's member is not found
+    const member = memberId ? await orgMemberModel.findInOrg(req.org.id, memberId) : null;
+    if (!member || member.status !== 'active' || member.school_year !== schoolYear || member.user_id === req.user.id) {
+      errors.push('Choose an active member of this school year (not yourself).');
+    }
+    if (reason.length > 500) errors.push('Keep the reason to 500 characters or fewer.');
+    if (errors.length > 0) {
+      return await renderMembers(req, res, next, 422, undefined, { errors, memberId: String(req.body.memberId ?? ''), reason: reason.slice(0, 500) });
+    }
+    const id = await nominationModel.create(req.org.id, schoolYear, member.user_id, req.user.id, reason || null);
+    if (!id) {
+      req.session.flash = { type: 'error', message: 'A nomination is already waiting for SASO. Withdraw it first to name someone else.' };
+      return res.redirect(303, '/manage/members');
+    }
+    await auditModel.record(req, 'org.president.nominate', { targetType: 'user', targetId: member.user_id, orgId: req.org.id });
+    req.session.flash = { type: 'success', message: `${member.first_name} ${member.last_name} is nominated. The SASO head will decide.` };
+    res.redirect(303, '/manage/members');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/nomination/withdraw', async (req, res, next) => {
+  try {
+    const changed = await nominationModel.withdraw(req.org.id);
+    if (changed === 0) return notFound(res);
+    await auditModel.record(req, 'org.president.withdraw', { orgId: req.org.id });
+    req.session.flash = { type: 'success', message: 'The nomination is withdrawn.' };
+    res.redirect(303, '/manage/members');
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ---------- Bulk invite (C50) ----------
 // Student numbers separated by new lines, spaces, commas or semicolons; up to 100 at once.

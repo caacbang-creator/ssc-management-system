@@ -29,6 +29,51 @@
     <% } %>
   </div>
 
+  <%# Handing the presidency over (C51): the SASO head decides; the server checks everything again %>
+  <% if (isCurrent) { %>
+    <section class="card section-gap" aria-labelledby="handover-title">
+      <h2 id="handover-title">Hand over the presidency</h2>
+      <% if (nomination) { %>
+        <p>
+          <%- include('../../partials/status-pill', { status: 'pending' }) %>
+          You nominated <strong><%= nomination.first_name %> <%= nomination.last_name %></strong>
+          (<%= nomination.student_no %>). The SASO head will decide; you stay President until then.
+        </p>
+        <form method="post" action="/manage/members/nomination/withdraw">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-secondary btn-sm">Withdraw the nomination</button>
+        </form>
+      <% } else { %>
+        <% if (lastNomination && lastNomination.status === 'rejected') { %>
+          <p class="alert alert-info">SASO did not approve <%= lastNomination.first_name %> <%= lastNomination.last_name %><% if (lastNomination.remarks) { %>: <%= lastNomination.remarks %><% } %></p>
+        <% } %>
+        <% if (nominees.length === 0) { %>
+          <p class="muted">Add active members first: your successor must be one of them.</p>
+        <% } else { %>
+          <p class="muted">Name your successor. If the SASO head approves, they become President and you become a member.</p>
+          <%- include('../../partials/form-errors', { errors: handover.errors }) %>
+          <form method="post" action="/manage/members/nominate" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="memberId">Successor</label>
+              <select id="memberId" name="memberId" required>
+                <option value="">Choose a member</option>
+                <% nominees.forEach((m) => { %>
+                  <option value="<%= m.id %>"<% if (String(m.id) === handover.memberId) { %> selected<% } %>><%= m.last_name %>, <%= m.first_name %> (<%= positionLabels[m.position] || m.position %>)</option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="reason">Reason for SASO (optional)</label>
+              <textarea id="reason" name="reason" rows="3" maxlength="500"><%= handover.reason %></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary">Send the nomination to SASO</button>
+          </form>
+        <% } %>
+      <% } %>
+    </section>
+  <% } %>
+
   <%# Bulk invite (C50): only for the current school year %>
   <% if (isCurrent) { %>
     <details class="card section-gap"<% if (bulk.errors.length) { %> open<% } %>>

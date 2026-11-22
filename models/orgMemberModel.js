@@ -189,17 +189,7 @@ async function assignPresident(orgId, userId, schoolYear, deciderId) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.query(
-      `UPDATE org_members SET position = 'member'
-       WHERE org_id = ? AND school_year = ? AND position = 'president' AND user_id <> ?`,
-      [orgId, schoolYear, userId]
-    );
-    await conn.query(
-      `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
-       VALUES (?, ?, ?, 'president', 'active', ?, NOW())
-       ON DUPLICATE KEY UPDATE position = 'president', status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
-      [orgId, userId, schoolYear, deciderId]
-    );
+    await setPresident(conn, orgId, userId, schoolYear, deciderId);
     await conn.commit();
   } catch (err) {
     await conn.rollback();
@@ -207,6 +197,22 @@ async function assignPresident(orgId, userId, schoolYear, deciderId) {
   } finally {
     conn.release();
   }
+}
+
+// The two statements of assignPresident, on a connection that is already in a transaction
+// (also used by an approved handover, C51, so both changes are saved together or not at all)
+async function setPresident(conn, orgId, userId, schoolYear, deciderId) {
+  await conn.query(
+    `UPDATE org_members SET position = 'member'
+     WHERE org_id = ? AND school_year = ? AND position = 'president' AND user_id <> ?`,
+    [orgId, schoolYear, userId]
+  );
+  await conn.query(
+    `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+     VALUES (?, ?, ?, 'president', 'active', ?, NOW())
+     ON DUPLICATE KEY UPDATE position = 'president', status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
+    [orgId, userId, schoolYear, deciderId]
+  );
 }
 
 // ---------- SSC officers (office duty C25, appointments C26) ----------
@@ -238,6 +244,7 @@ async function findSscOfficer(userId) {
 }
 
 module.exports = {
+  setPresident,
   addByStudentNumbers,
   SSC_POSITION_SQL,
   OFFICER_POSITIONS,

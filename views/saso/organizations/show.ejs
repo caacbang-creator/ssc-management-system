@@ -117,6 +117,28 @@
           </form>
         </div>
 
+        <%# Handover nominated by the outgoing President (C51) %>
+        <% if (nomination) { %>
+          <div class="card section-gap" id="handover">
+            <h2>Handover waiting</h2>
+            <p><strong><%= nomination.first_name %> <%= nomination.last_name %></strong> (<%= nomination.student_no %>)
+              is nominated as the next President.</p>
+            <% if (nomination.reason) { %><p class="muted">Reason: <%= nomination.reason %></p><% } %>
+            <form method="post" action="/saso/organizations/<%= org.id %>/nominations/<%= nomination.id %>/approve">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary">Approve the handover</button>
+            </form>
+            <form method="post" action="/saso/organizations/<%= org.id %>/nominations/<%= nomination.id %>/reject" class="section-gap-sm" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="nomination-remarks">Remarks (needed to reject)</label>
+                <textarea id="nomination-remarks" name="remarks" rows="3" maxlength="500" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-danger">Reject</button>
+            </form>
+          </div>
+        <% } %>
+
         <div class="card section-gap">
           <h2>President <%= schoolYear %></h2>
           <%- include('../../partials/form-errors') %>
@@ -127,7 +149,7 @@
               <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>
               <p class="hint" id="sn-hint">The current President (if any) becomes a member.</p>
             </div>
-            <button type="submit" class="btn btn-primary">Assign President</button>
+            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Assign President</button>
           </form>
         </div>
       </aside>
