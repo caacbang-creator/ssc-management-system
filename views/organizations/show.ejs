@@ -7,7 +7,10 @@
   <div class="page-heading">
     <div>
       <p class="eyebrow"><%= orgCategoryLabels[org.category] || org.category %> &middot; <%= orgStatusLabels[org.status] || org.status %></p>
-      <h1><%= org.name %> (<%= org.acronym %>)</h1>
+      <div class="org-title">
+        <%- include('../partials/org-badge', { o: org }) %>
+        <h1><%= org.name %> (<%= org.acronym %>)</h1>
+      </div>
       <% if (org.description) { %><p class="page-lead"><%= org.description %></p><% } %>
     </div>
 

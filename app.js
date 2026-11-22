@@ -49,6 +49,7 @@ const sasoVenueRoutes = require('./routes/sasoVenues');
 const formRoutes = require('./routes/forms');
 const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
+const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
@@ -275,6 +276,7 @@ app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
 app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
 app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
+app.use('/manage/org-profile', requireOrgRole('president'), manageOrgProfileRoutes);   // before multer (C13)
 app.use('/manage/dues', requireOrgRole('treasurer', 'president'), manageDuesRoutes);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);

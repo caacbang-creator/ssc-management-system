@@ -1,0 +1,71 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= org.acronym %></p>
+      <h1>Organization profile</h1>
+      <p class="page-lead">What students see on <a href="/orgs/<%= org.id %>">your organization page</a>. The name, acronym and status are set by SASO.</p>
+    </div>
+  </div>
+
+  <%- include('../partials/form-errors') %>
+
+  <div class="split">
+    <section class="card" aria-labelledby="profile-title">
+      <h2 id="profile-title">About the organization</h2>
+      <form method="post" action="/manage/org-profile" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-field">
+          <label for="description">Short description</label>
+          <textarea id="description" name="description" rows="4" maxlength="1000" aria-describedby="description-hint"><%= old.description %></textarea>
+          <p class="hint" id="description-hint">One or two sentences, up to 1,000 characters</p>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="adviserName">Adviser's name <span class="optional">(optional)</span></label>
+            <input type="text" id="adviserName" name="adviserName" value="<%= old.adviserName %>" maxlength="120">
+          </div>
+          <div class="form-field">
+            <label for="adviserEmail">Adviser's e-mail <span class="optional">(optional)</span></label>
+            <input type="email" id="adviserEmail" name="adviserEmail" value="<%= old.adviserEmail %>" maxlength="120">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save profile</button>
+      </form>
+    </section>
+
+    <aside class="split-aside" aria-labelledby="logo-title">
+      <div class="card">
+        <h2 id="logo-title">Logo</h2>
+        <div class="org-logo-preview">
+          <% if (org.logo_path) { %>
+            <img class="org-logo" src="<%= org.logo_path %>" alt="Current logo of <%= org.acronym %>" width="96" height="96">
+          <% } else { %>
+            <span class="org-acronym" aria-hidden="true"><%= org.acronym %></span>
+            <p class="muted">No logo yet: your acronym is shown.</p>
+          <% } %>
+        </div>
+        <%# multipart: the CSRF field comes first, before the file %>
+        <form method="post" action="/manage/org-profile/logo" enctype="multipart/form-data" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="photo">New logo</label>
+            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="logo-hint" required>
+            <p class="hint" id="logo-hint">JPG, PNG or WebP, up to 5 MB. A square image looks best.</p>
+          </div>
+          <button type="submit" class="btn btn-secondary">Upload logo</button>
+        </form>
+        <% if (org.logo_path) { %>
+          <form method="post" action="/manage/org-profile/logo/remove" class="section-gap-sm">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="link-button">Remove the logo</button>
+          </form>
+        <% } %>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>

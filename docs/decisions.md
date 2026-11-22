@@ -659,3 +659,15 @@ confirm with SASO.** No new package.
 | Dues (FR-DUE-01) | The Treasurer or President records an amount and the date paid for each **active** member this school year (one row each, `UNIQUE`); no online payment (Won't). The insert only works for an active member of the officer's own organization. Members see their own status on My profile. Default: no fixed amount; each payment's amount is typed. |
 | Archive (FR-ARC-01) | The SASO head closes a school year **that has already ended** (never the current one). Its financial reports and accreditations then become read-only: every change query on them has `AND school_year NOT IN (closed years)` in the SQL, and a new report for a closed year is refused. SASO staff read the archive by year. Default: events, memberships and dues are not locked (they belong to the year by date and are already past). |
 | PDF certificate (FR-PDF-01) | `pdf.js` writes the PDF by hand: one A4 landscape page using two of the standard PDF fonts (Helvetica, Helvetica-Bold), so nothing is embedded and no package is needed. Text is converted to the font's encoding (accented letters such as ñ are kept; unknown characters become "?"), and `\ ( )` are escaped. Same rule as the certificate page: an attendee of a completed event, otherwise 404. |
+
+## C45 — Organization profile and logo
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator; closes the last gap of CLAUDE.md §4a
+("Org officers: edit own org profile") and FR-DIR-01 (logos). No new package.
+
+An organization's President edits, at `/manage/org-profile`, only the **description and the adviser's name and
+e-mail**; the name, acronym, category and status stay SASO's (other form fields are ignored, and the id comes from
+`req.org`, never the form). The logo follows the photo rules (C13): role checked at the mount before multer,
+JPG / PNG / WebP by type **and** first bytes, 5 MB, server-chosen name, CSRF checked after multer; the old file is
+deleted when it is replaced or removed. Without a logo the acronym badge is shown. Logos appear on the home page,
+the directory and the organization page (`alt=""` there, because the name is printed beside them).

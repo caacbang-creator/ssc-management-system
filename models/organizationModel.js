@@ -98,6 +98,23 @@ async function create(org) {
   return result.insertId;
 }
 
+// ---------- The organization's own profile (its President, CLAUDE.md §4a) ----------
+// Only the description and the adviser: the name, acronym, category and status are SASO's.
+async function updateProfile(orgId, profile) {
+  const [result] = await pool.query(
+    'UPDATE organizations SET description = ?, adviser_name = ?, adviser_email = ? WHERE id = ?',
+    [profile.description, profile.adviserName, profile.adviserEmail, orgId]
+  );
+  return result.affectedRows;
+}
+
+// The directory logo (FR-DIR-01). Returns the previous path, so the route can delete that file.
+async function setLogo(orgId, logoPath) {
+  const [rows] = await pool.query('SELECT logo_path FROM organizations WHERE id = ?', [orgId]);
+  await pool.query('UPDATE organizations SET logo_path = ? WHERE id = ?', [logoPath, orgId]);
+  return rows[0] ? rows[0].logo_path : null;
+}
+
 // The SSC runs the campus services for everyone (C29), so it can never be made inactive here
 async function setStatus(id, status) {
   const [result] = await pool.query(
@@ -112,6 +129,8 @@ module.exports = {
   nameOrAcronymTaken,
   create,
   setStatus,
+  updateProfile,
+  setLogo,
   SSC_ORG_ID,
   CATEGORIES,
   STATUSES,

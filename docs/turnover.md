@@ -45,7 +45,7 @@ it; `docs/decisions.md` explains **why** it is built this way — read C28–C39
 | Uploaded files on free hosts | Many hosts erase files on redeploy; photos would disappear |
 | Login limiter in memory | Fine for one server; several servers would need a shared store (C39) |
 | CLAUDE.md §8a vs the stylesheet | §8a describes the light "Palette A"; `style.css` uses a dark navy theme. The team must decide which is the official design and update the other |
-| Features F1–F3 (C33) | Built (C40–C44) with **defaults to confirm with SASO**. Not built: the installable phone app (#23, team decision) and organization logos on the directory (needs an upload for Presidents) |
+| Features F1–F3 (C33) | Built (C40–C44) with **defaults to confirm with SASO**. Not built: the installable phone app (#23, team decision) |
 | Nodemon warnings | `npm audit` (dev only) shows 2 moderate findings in nodemon; it is never deployed |
 
 ## 6. Where to look when something breaks

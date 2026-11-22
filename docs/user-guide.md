@@ -110,3 +110,4 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 | SASO staff / head | An organization's page | *SASO notes*: private notes only SASO sees |
 | SASO staff / head | *Archive* | Closed school years, read-only |
 | SASO head | *Forms*; *Archive* → *Close a school year* | Publish PDF forms; close a finished year (its reports and accreditations become read-only) |
+| President | *Menu* → *Organization profile* | Edit the description and adviser; upload or remove the logo |

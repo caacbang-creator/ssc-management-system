@@ -37,7 +37,7 @@
       <% organizations.forEach((o) => { %>
         <li>
           <a class="card feature-card org-card" href="/orgs/<%= o.id %>">
-            <span class="org-acronym" aria-hidden="true"><%= o.acronym %></span>
+            <%- include('../partials/org-badge', { o }) %>
             <h2><%= o.name %></h2>
             <p class="meta">
               <%= orgCategoryLabels[o.category] || o.category %>

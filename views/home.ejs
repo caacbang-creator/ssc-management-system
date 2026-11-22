@@ -72,7 +72,7 @@
           <% organizations.forEach((o) => { %>
             <li>
               <a class="card feature-card org-card" href="/orgs/<%= o.id %>">
-                <span class="org-acronym" aria-hidden="true"><%= o.acronym %></span>
+                <%- include('partials/org-badge', { o }) %>
                 <h3><%= o.name %></h3>
                 <% if (o.status === 'probation') { %><p class="meta"><%= orgStatusLabels.probation %></p><% } %>
                 <span class="card-link">View <span class="arrow" aria-hidden="true">&rarr;</span></span>

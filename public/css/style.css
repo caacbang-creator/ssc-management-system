@@ -6000,3 +6000,24 @@ img.team-avatar {
 /* Membership dues: the amount and date side by side in a table cell */
 .dues-form input[name="amount"] { width: 7rem; }
 .dues-form input[type="date"] { width: auto; }
+
+/* Organization logos (FR-DIR-01): square, on a white tile so dark logos stay visible */
+.org-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--white);
+  padding: 4px;
+}
+
+.org-logo-preview { margin-bottom: 1rem; }
+.org-logo-preview .org-logo { width: 96px; height: 96px; }
+
+.org-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.org-title h1 { margin: 0; }
