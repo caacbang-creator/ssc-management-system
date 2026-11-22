@@ -1,8 +1,10 @@
-// Public: published announcements (no login needed)
+// Public: one organization's published announcements (no login needed). ?org= picks the
+// organization (middleware/publicOrg.js); without it the visitor chooses one first (C46).
 const express = require('express');
 const announcementModel = require('../models/announcementModel');
 const announcementPhotoModel = require('../models/announcementPhotoModel');
 const announcementVideoModel = require('../models/announcementVideoModel');
+const { publicOrg, useOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
@@ -15,12 +17,12 @@ function readListQuery(query) {
 }
 
 
-router.get('/', async (req, res, next) => {
+router.get('/', publicOrg, async (req, res, next) => {
   try {
     const { q, page, limit, offset } = readListQuery(req.query);
-    const rows = await announcementModel.listPublished(null, { q, limit, offset });
+    const rows = await announcementModel.listPublished(req.publicOrg.id, { q, limit, offset });
     res.render('announcements/index', {
-      title: 'Announcements', announcements: rows.slice(0, PAGE_SIZE), q, page, hasNext: rows.length > PAGE_SIZE
+      title: `${req.publicOrg.acronym} news`, announcements: rows.slice(0, PAGE_SIZE), q, page, hasNext: rows.length > PAGE_SIZE
     });
   } catch (err) {
     next(err);
@@ -35,6 +37,7 @@ router.get('/:id', async (req, res, next) => {
     if (!announcement) {
       return res.status(404).render('errors/404', { title: 'Page not found' });
     }
+    await useOrg(res, announcement.org_id);
     const photos = await announcementPhotoModel.listForAnnouncement(id);
     const videos = await announcementVideoModel.listForAnnouncement(id);
     res.render('announcements/show', { title: announcement.title, announcement, photos, videos });

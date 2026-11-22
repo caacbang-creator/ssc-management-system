@@ -4,13 +4,13 @@
 <main id="main" class="container">
   <div class="page-heading">
     <div>
-      <p class="eyebrow">Events</p>
+      <p class="eyebrow"><%= publicOrg.acronym %> events</p>
       <h1>What's coming up</h1>
       <p class="page-lead">Pick an event and save your spot before it fills up.</p>
     </div>
     <div class="action-row">
-      <a class="btn btn-secondary" href="/calendar">Calendar view</a>
-      <% if (['pro', 'vp_internal', 'president'].includes(orgPosition)) { %>
+      <a class="btn btn-secondary" href="/calendar?org=<%= publicOrg.id %>">Calendar view</a>
+      <% if (activeOrg && activeOrg.id === publicOrg.id && ['pro', 'vp_internal', 'president'].includes(orgPosition)) { %>
         <a class="btn btn-secondary" href="/manage/events">Manage events</a>
       <% } %>
       <% if (currentUser) { %>
@@ -19,7 +19,7 @@
     </div>
   </div>
 
-  <%- include('../partials/list-search', { base: '/events', q, label: 'Search upcoming events' }) %>
+  <%- include('../partials/list-search', { base: '/events', q, label: 'Search upcoming events', orgId: publicOrg.id }) %>
 
   <% if (upcoming.length === 0) { %>
     <div class="card empty-state section-gap">
@@ -32,7 +32,7 @@
       <% }) %>
     </div>
   <% } %>
-  <%- include('../partials/pager', { base: '/events', q, page, hasNext }) %>
+  <%- include('../partials/pager', { base: `/events?org=${publicOrg.id}`, q, page, hasNext }) %>
 
   <% if (page === 1 && !q) { %>
   <section class="section-gap" aria-labelledby="past-title">

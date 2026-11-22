@@ -3,20 +3,19 @@
   const user = locals.currentUser || null;
   const path = locals.currentPath || '';
 
-  // Kept short on purpose. "SSC" is the SSC About page; other organizations are reached from Organizations.
+  // SASO's menu (C46): only what belongs to every organization. One organization's News, Events,
+  // Documents (and the SSC's Concerns and Services) are in that organization's own bar (org-nav.ejs).
+  const org = locals.publicOrg || null;
   const links = [
     { href: '/', label: 'Home' },
-    { href: '/orgs', label: 'Organizations' },
-    { href: '/about', label: 'SSC' },
-    { href: '/announcements', label: 'News' },
-    { href: '/events', label: 'Events', also: ['/calendar'] },   // the calendar is another view of events
-    { href: '/concerns', label: 'Concerns' },
-    { href: '/transactions', label: 'Services', also: ['/items'] },  // the borrowing catalog is a service too
-    { href: '/documents', label: 'Documents' }
+    { href: '/orgs', label: 'Organizations', inOrg: true },
+    { href: '/calendar', label: 'Calendar' },
+    { href: '/forms', label: 'SASO forms' }
   ];
   // A section stays underlined on its inner pages too (e.g. /events/3 keeps "Events" active)
   const isActive = (href) => href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
-  const linkActive = (link) => isActive(link.href) || (link.also || []).some(isActive);
+  // Inside an organization's pages, "Organizations" stays underlined
+  const linkActive = (link) => isActive(link.href) || (link.inOrg && org !== null);
 %>
 <header class="site-header">
   <div class="container header-inner">
@@ -102,6 +101,7 @@
     </details>
   </div>
 </header>
+<% if (org) { %><%- include('org-nav', { org, path }) %><% } %>
 <%# Officer pages: sidebar on the left, the page on the right. foot.ejs closes these two divs. %>
 <% if (locals.showSidebar) { %>
 <div class="app-shell<%= locals.sidebarOpen ? ' app-shell-open' : '' %>">

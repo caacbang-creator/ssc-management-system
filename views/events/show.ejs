@@ -12,7 +12,7 @@
 %>
 
 <main id="main" class="container">
-  <a class="back-link" href="/events"><span aria-hidden="true">&larr;</span> All events</a>
+  <a class="back-link" href="/events?org=<%= event.org_id %>"><span aria-hidden="true">&larr;</span> All <%= event.org_acronym %> events</a>
 
   <%# Z on a detail page: title (left) -> "Save your spot" box (right) -> description below %>
   <div class="page-heading">

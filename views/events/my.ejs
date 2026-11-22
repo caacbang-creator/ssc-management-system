@@ -8,13 +8,13 @@
       <h1>My events</h1>
       <p class="page-lead">Everything you've signed up for.</p>
     </div>
-    <a class="btn btn-primary" href="/events">Find more events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <a class="btn btn-primary" href="/calendar">Find more events <span class="arrow" aria-hidden="true">&rarr;</span></a>
   </div>
 
   <% if (registrations.length === 0) { %>
     <div class="card empty-state">
       <p>You haven't joined any events yet.</p>
-      <a class="btn btn-secondary" href="/events">Browse events</a>
+      <a class="btn btn-secondary" href="/calendar">Browse events</a>
     </div>
   <% } else { %>
     <div class="card table-wrap">

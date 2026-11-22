@@ -1,13 +1,15 @@
 <%#
   Previous / next page links for a searched list (FR-SRC-01).
-  Usage: include('partials/pager', { base: '/announcements', q, page, hasNext })
+  Usage: include('partials/pager', { base: '/announcements?org=2', q, page, hasNext })
+  base may already have ?org=, so the page number is added with & in that case.
   The search text is kept in the links (encoded, so any character is safe in the address).
 %>
 <% const keep = q ? `&q=${encodeURIComponent(q)}` : ''; %>
+<% const sep = base.includes('?') ? '&' : '?'; %>
 <% if (page > 1 || hasNext) { %>
   <nav class="action-row section-gap pager" aria-label="Pages">
-    <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page - 1 %><%= keep %>"><span aria-hidden="true">&larr;</span> Previous page</a><% } %>
+    <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= base %><%= sep %>page=<%= page - 1 %><%= keep %>"><span aria-hidden="true">&larr;</span> Previous page</a><% } %>
     <span class="meta">Page <%= page %></span>
-    <% if (hasNext) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page + 1 %><%= keep %>">Next page <span aria-hidden="true">&rarr;</span></a><% } %>
+    <% if (hasNext) { %><a class="btn btn-secondary btn-sm" href="<%= base %><%= sep %>page=<%= page + 1 %><%= keep %>">Next page <span aria-hidden="true">&rarr;</span></a><% } %>
   </nav>
 <% } %>

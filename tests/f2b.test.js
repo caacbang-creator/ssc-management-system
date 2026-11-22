@@ -73,24 +73,25 @@ describe('semester report (FR-RPT-01/02)', () => {
 });
 
 describe('search and pages (FR-SRC-01)', () => {
-  it('news search finds by word and by organization acronym', async () => {
-    const all = await request(app).get('/announcements');
+  it('news search finds by word inside one organization', async () => {
+    const all = await request(app).get('/announcements?org=1&q=Enrollment');
     expect(all.status).toBe(200);
-    const none = await request(app).get('/announcements?q=zzzznothing');
+    expect(all.text).toContain('Enrollment advisory for the second semester');
+    const none = await request(app).get('/announcements?org=1&q=zzzznothing');
     expect(none.text).toContain('No news matches');
   });
   it('the search text is shown escaped, never as HTML', async () => {
-    const res = await request(app).get('/events?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+    const res = await request(app).get('/events?org=1&q=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
     expect(res.status).toBe(200);
     expect(res.text).not.toContain('<script>alert(1)</script>');
     expect(res.text).toContain('&lt;script&gt;');
   });
   it('a bad page number falls back to page 1', async () => {
-    expect((await request(app).get('/events?page=abc')).status).toBe(200);
-    expect((await request(app).get("/announcements?page=-1' OR 1=1")).status).toBe(200);
+    expect((await request(app).get('/events?org=1&page=abc')).status).toBe(200);
+    expect((await request(app).get("/announcements?org=1&page=-1' OR 1=1")).status).toBe(200);
   });
-  it('event search finds an event by its organization acronym', async () => {
-    const res = await request(app).get('/events?q=SSC');
+  it('event search finds an event by a word of its title', async () => {
+    const res = await request(app).get('/events?org=1&q=Leadership');
     expect(res.text).toContain('Leadership Training Seminar');
   });
 });

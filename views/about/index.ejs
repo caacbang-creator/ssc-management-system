@@ -115,7 +115,7 @@
       <section class="section-gap" aria-labelledby="life-title">
         <div class="section-heading">
           <h2 id="life-title">Life at <%= publicOrg.acronym %></h2>
-          <a class="text-link" href="/events">All events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          <a class="text-link" href="/events?org=<%= publicOrg.id %>">All events <span class="arrow" aria-hidden="true">&rarr;</span></a>
         </div>
         <div class="photo-strip">
           <% stripPhotos.forEach((p) => { %>

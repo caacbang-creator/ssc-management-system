@@ -10,7 +10,7 @@
       <h1>Calendar</h1>
       <p class="page-lead">Every published event of CSPC's student organizations. Choose an event to see the details.</p>
     </div>
-    <a class="btn btn-secondary" href="/events">List of upcoming events</a>
+    <% if (orgId) { %><a class="btn btn-secondary" href="/events?org=<%= orgId %>">List of this organization's events</a><% } %>
   </div>
 
   <%# A plain GET form, so a filtered month can be bookmarked or shared %>

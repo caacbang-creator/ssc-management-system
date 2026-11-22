@@ -103,7 +103,7 @@
     <section class="card dash-panel" aria-labelledby="next-title">
       <div class="dash-panel-head">
         <h2 id="next-title" class="dash-panel-title">Next event</h2>
-        <a class="text-link" href="/events">All events</a>
+        <a class="text-link" href="/calendar">Calendar</a>
       </div>
       <% if (!nextEvent) { %>
         <p class="muted">No events scheduled yet.</p>
@@ -125,8 +125,8 @@
 
     <section class="card dash-panel" aria-labelledby="news-title">
       <div class="dash-panel-head">
-        <h2 id="news-title" class="dash-panel-title">Latest news</h2>
-        <a class="text-link" href="/announcements">All news</a>
+        <h2 id="news-title" class="dash-panel-title">News from your organizations</h2>
+        <a class="text-link" href="/orgs">Organizations</a>
       </div>
       <% if (announcements.length === 0) { %>
         <p class="muted">Nothing new right now.</p>

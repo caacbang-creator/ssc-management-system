@@ -6021,3 +6021,59 @@ img.team-avatar {
 }
 
 .org-title h1 { margin: 0; }
+
+/* ---------- One organization's menu bar (C46) ----------
+   Under the SASO header on every page of one organization. Scrolls sideways on a phone
+   instead of wrapping into many lines. No transitions, so nothing to switch off for reduced motion. */
+.org-bar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.org-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.org-bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  color: var(--silver);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.org-bar .org-logo { width: 32px; height: 32px; padding: 2px; }
+.org-bar .org-acronym { align-self: center; padding: 0.1rem 0.4rem; font-size: var(--text-sm); }
+.org-bar-name .org-acronym { display: none; }   /* the acronym is already printed beside it */
+
+.org-bar nav { min-width: 0; }
+
+.org-bar-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.org-bar-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--white);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.org-bar-links a:hover { border-bottom-color: var(--gold-soft); }
+.org-bar-links a[aria-current="page"] { border-bottom-color: var(--gold); color: var(--gold); }

@@ -39,6 +39,7 @@ router.get('/:id', async (req, res, next) => {
     // Pending (not yet accredited) and inactive organizations are hidden: 404
     const org = id ? await organizationModel.findPublicById(id) : null;
     if (!org) return res.status(404).render('errors/404', { title: 'Page not found' });
+    res.locals.publicOrg = org;   // shows this organization's menu bar (nav.ejs)
 
     const officers = await officerModel.listAll(org.id);
     const announcements = (await announcementModel.listPublished(org.id)).slice(0, 3);

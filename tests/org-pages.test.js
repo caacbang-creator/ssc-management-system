@@ -1,0 +1,74 @@
+// Every organization's content stays inside that organization (C46).
+const { pool, request, app, login, one, resetDatabase } = require('./helpers');
+
+beforeAll(async () => {
+  await resetDatabase();
+  // A fake published CCS-SC announcement, to check it never shows on the SSC's pages
+  const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  const author = await one("SELECT user_id FROM org_members WHERE org_id = ? AND position = 'president' LIMIT 1", [ccs.id]);
+  await pool.query(
+    `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by, published_at)
+     VALUES (?, 'CCS sample hackathon news', 'general', 'Fake test text.', CURDATE(), 'published', ?, NOW())`,
+    [ccs.id, author.user_id]
+  );
+});
+afterAll(() => pool.end());
+
+describe('one organization at a time', () => {
+  it.each(['/announcements', '/events', '/about', '/officers', '/documents'])(
+    '%s without ?org= sends the visitor to choose an organization', async (url) => {
+      const res = await request(app).get(url);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe('/orgs');
+    }
+  );
+  it('the SSC news page shows only SSC news', async () => {
+    const res = await request(app).get('/announcements?org=1');
+    expect(res.text).toContain('Enrollment advisory for the second semester');
+    expect(res.text).not.toContain('CCS sample hackathon news');
+  });
+  it('the CCS-SC news page shows only CCS-SC news', async () => {
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const res = await request(app).get(`/announcements?org=${ccs.id}`);
+    expect(res.text).toContain('CCS sample hackathon news');
+    expect(res.text).not.toContain('Enrollment advisory for the second semester');
+  });
+  it('a search stays inside the organization (hidden org field, pager keeps it)', async () => {
+    const res = await request(app).get('/announcements?org=1');
+    expect(res.text).toContain('<input type="hidden" name="org" value="1">');
+    expect((await request(app).get('/announcements?org=1&q=hackathon')).text).not.toContain('CCS sample hackathon news');
+  });
+  it('an unknown or hidden organization is a 404', async () => {
+    expect((await request(app).get('/announcements?org=99999')).status).toBe(404);
+    expect((await request(app).get('/events?org=abc')).status).toBe(404);
+  });
+});
+
+describe('menus', () => {
+  it('the SASO menu no longer has one organization\'s News, Events or Documents', async () => {
+    const res = await request(app).get('/');
+    expect(res.text).not.toMatch(/href="\/(announcements|events|documents|concerns|transactions)"/);
+    expect(res.text).toContain('href="/calendar"');
+    expect(res.text).not.toContain('Enrollment advisory for the second semester');   // no mixed news feed
+  });
+  it('an organization page shows its own bar; only the SSC bar has Concerns and Services', async () => {
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccsPage = (await request(app).get(`/orgs/${ccs.id}`)).text;
+    expect(ccsPage).toContain(`href="/announcements?org=${ccs.id}"`);
+    expect(ccsPage).not.toContain('href="/concerns"');
+    const sscPage = (await request(app).get('/orgs/1')).text;
+    expect(sscPage).toContain('href="/concerns"');
+    expect(sscPage).toContain('href="/transactions"');
+  });
+  it('one announcement shows the bar of its own organization, whatever the address says', async () => {
+    const a = await one("SELECT id, org_id FROM announcements WHERE title = 'CCS sample hackathon news'");
+    const res = await request(app).get(`/announcements/${a.id}?org=1`);
+    expect(res.text).toContain(`href="/announcements?org=${a.org_id}"`);
+    expect(res.text).not.toContain('href="/concerns"');
+  });
+  it('the SSC services pages show the SSC bar', async () => {
+    const res = await (await login('student')).get('/transactions');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('href="/announcements?org=1"');
+  });
+});

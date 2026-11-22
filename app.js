@@ -30,6 +30,7 @@ const concernRoutes = require('./routes/concerns');
 const manageConcernRoutes = require('./routes/manageConcerns');
 const transactionRoutes = require('./routes/transactions');
 const itemRoutes = require('./routes/items');
+const { sscOrg } = require('./middleware/publicOrg');
 const manageTransactionRoutes = require('./routes/manageTransactions');
 const manageItemRoutes = require('./routes/manageItems');
 const manageDutyRoutes = require('./routes/manageDuty');
@@ -50,7 +51,6 @@ const formRoutes = require('./routes/forms');
 const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
-const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
 const organizationModel = require('./models/organizationModel');
@@ -236,10 +236,9 @@ app.use((req, res, next) => {
 // from all of them, so the most useful information is on the first page
 app.get('/', async (req, res, next) => {
   try {
+    // SASO's front page: the organizations only. Their news and events are inside each one (C46).
     const organizations = await organizationModel.listPublic();
-    const announcements = (await announcementModel.listPublished()).slice(0, 2);
-    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published').slice(0, 3);
-    res.render('home', { title: 'Home', organizations, announcements, events });
+    res.render('home', { title: 'Home', organizations });
   } catch (err) {
     next(err);
   }
@@ -257,13 +256,13 @@ app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
 app.use('/forms', formRoutes.publicForms);   // SASO's blank forms (FR-FRM-01)
 app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
-app.use('/concerns', concernRoutes); // submit and "my concerns" need login; tracking is public
+app.use('/concerns', sscOrg, concernRoutes); // submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
 app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
 
 // Logged-in pages
-app.use('/transactions', requireLogin, transactionRoutes);
-app.use('/items', requireLogin, itemRoutes);
+app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
+app.use('/items', requireLogin, sscOrg, itemRoutes);
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
 app.use(['/dashboard', '/profile', '/preferences'], requireLogin);

@@ -14,7 +14,7 @@ describe('not logged in', () => {
       expect(res.headers.location).toBe('/login');
     }
   );
-  it.each(['/', '/orgs', '/orgs/1', '/about', '/about?org=2', '/events', '/announcements', '/documents', '/privacy'])(
+  it.each(['/', '/orgs', '/orgs/1', '/about?org=1', '/about?org=2', '/events?org=1', '/announcements?org=1', '/documents?org=1', '/officers?org=1', '/calendar', '/forms', '/privacy'])(
     'public page %s is open (200)',
     async (url) => {
       expect((await (await visitor()).get(url)).status).toBe(200);

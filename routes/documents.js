@@ -8,7 +8,7 @@ const financialSaleModel = require('../models/financialSaleModel');
 const annualBudgetModel = require('../models/annualBudgetModel');
 const resolutionModel = require('../models/resolutionModel');
 const documentModel = require('../models/documentModel');
-const { publicOrg } = require('../middleware/publicOrg');
+const { publicOrg, useOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
@@ -54,6 +54,7 @@ router.get('/financial-reports/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const report = id ? await financialReportModel.findPublishedById(id) : null;
     if (!report) return notFound(res);
+    await useOrg(res, report.org_id);
     const expenses = await financialExpenseModel.listForReport(id);
     const sales = await financialSaleModel.listForReport(id);
     res.render('documents/financial-report', { title: report.title, report, expenses, sales });
@@ -67,6 +68,7 @@ router.get('/resolutions/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const resolution = id ? await resolutionModel.findPublishedById(id) : null;
     if (!resolution) return notFound(res);
+    await useOrg(res, resolution.org_id);
     res.render('documents/resolution', { title: resolution.title, resolution });
   } catch (err) {
     next(err);
@@ -78,6 +80,7 @@ router.get('/other/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const doc = id ? await documentModel.findPublishedById(id) : null;
     if (!doc) return notFound(res);
+    await useOrg(res, doc.org_id);
     res.render('documents/document', { title: doc.title, doc });
   } catch (err) {
     next(err);

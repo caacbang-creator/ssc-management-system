@@ -2,7 +2,7 @@
 <%- include('../partials/nav') %>
 
 <main id="main" class="container">
-  <a class="back-link" href="/announcements"><span aria-hidden="true">&larr;</span> All news</a>
+  <a class="back-link" href="/announcements?org=<%= announcement.org_id %>"><span aria-hidden="true">&larr;</span> All <%= announcement.org_acronym %> news</a>
 
   <article class="card<%= photos.length > 0 ? ' news-post' : '' %>">
     <%# Poster on the left (first slide big, the other slides as thumbnails), text on the right %>

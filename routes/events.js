@@ -7,6 +7,7 @@ const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
 const { certificatePdf } = require('../pdf');
 const { requireLogin } = require('../middleware/auth');
+const { publicOrg, useOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
@@ -28,14 +29,15 @@ function notFound(res) {
   res.status(404).render('errors/404', { title: 'Page not found' });
 }
 
-router.get('/', async (req, res, next) => {
+// One organization's events (?org=, C46); every organization together is the calendar
+router.get('/', publicOrg, async (req, res, next) => {
   try {
     const { q, page, limit, offset } = readListQuery(req.query);
-    const rows = await eventModel.listUpcoming(null, { q, limit, offset });
+    const rows = await eventModel.listUpcoming(req.publicOrg.id, { q, limit, offset });
     // Past events are shown on the first page of the plain list only
-    const completed = page === 1 && !q ? await eventModel.listCompleted() : [];
+    const completed = page === 1 && !q ? await eventModel.listCompleted(req.publicOrg.id) : [];
     res.render('events/index', {
-      title: 'Events', upcoming: rows.slice(0, PAGE_SIZE), completed, q, page, hasNext: rows.length > PAGE_SIZE
+      title: `${req.publicOrg.acronym} events`, upcoming: rows.slice(0, PAGE_SIZE), completed, q, page, hasNext: rows.length > PAGE_SIZE
     });
   } catch (err) {
     next(err);
@@ -57,6 +59,7 @@ router.get('/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const event = id ? await eventModel.findPublicById(id) : null;
     if (!event) return notFound(res);
+    await useOrg(res, event.org_id);
     const registered = req.user ? await eventModel.isRegistered(id, req.user.id) : false;
     const attended = req.user ? await attendanceModel.hasAttended(id, req.user.id) : false;
     const evaluated = attended ? await evaluationModel.hasEvaluated(id, req.user.id) : false;

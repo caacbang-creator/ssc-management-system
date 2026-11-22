@@ -111,3 +111,4 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 | SASO staff / head | *Archive* | Closed school years, read-only |
 | SASO head | *Forms*; *Archive* → *Close a school year* | Publish PDF forms; close a finished year (its reports and accreditations become read-only) |
 | President | *Menu* → *Organization profile* | Edit the description and adviser; upload or remove the logo |
+| Everyone | *Organizations* → choose one | Its own menu bar shows its News, Events, Officers and Documents (the SSC also has Concerns and Services) |

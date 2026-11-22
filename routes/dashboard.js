@@ -10,6 +10,7 @@ const { destroyUserSessions } = require('../sessionStore');
 const duesModel = require('../models/duesModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
+const organizationModel = require('../models/organizationModel');
 
 const router = express.Router();
 
@@ -105,8 +106,11 @@ router.get('/dashboard', async (req, res, next) => {
     if (['saso_moderator', 'saso_admin'].includes(req.user.role)) return res.redirect(303, '/saso');
     if (req.user.role === 'superadmin') return res.redirect(303, '/admin/accounts');
     const summary = await dashboardModel.getStudentSummary(req.user.id);
-    const announcements = (await announcementModel.listPublished()).slice(0, 3);
-    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published');
+    // Only the student's own organizations (C46): the SSC (every student's council) and the ones they are an active member of
+    const myOrgIds = new Set([organizationModel.SSC_ORG_ID,
+      ...(res.locals.memberships || []).filter((m) => m.status === 'active').map((m) => m.org_id)]);
+    const announcements = (await announcementModel.listPublished()).filter((a) => myOrgIds.has(a.org_id)).slice(0, 3);
+    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published' && myOrgIds.has(e.org_id));
 
     // The soonest event gets a spotlight card; is this user already registered?
     const nextEvent = events[0] || null;

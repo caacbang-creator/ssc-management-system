@@ -671,3 +671,21 @@ e-mail**; the name, acronym, category and status stay SASO's (other form fields 
 JPG / PNG / WebP by type **and** first bytes, 5 MB, server-chosen name, CSRF checked after multer; the old file is
 deleted when it is replaced or removed. Without a logo the acronym badge is shown. Logos appear on the home page,
 the directory and the organization page (`alt=""` there, because the name is printed beside them).
+
+## C46 — Each organization's content stays inside that organization
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("the news about the SSC and others are still
+accessible even if it is not opened in the SSC"). No new package.
+
+- **SASO's top menu** has only what every organization shares: Home, Organizations, Calendar, SASO forms.
+  The home page lists the organizations; it no longer mixes every organization's news and events.
+- **Each organization has its own menu bar** under the header (`views/partials/org-nav.ejs`): Overview, About,
+  News, Events, Officers, Documents. The SSC's bar also has Concerns and Services (C29).
+- `/announcements`, `/events`, `/about`, `/officers` and `/documents` always show **one** organization (`?org=`).
+  Without `?org=` the visitor is sent to `/orgs` to choose one (before: the SSC, or everyone's news mixed together).
+  A bad or hidden organization is still a 404.
+- One record's page (an announcement, an event, a document) shows the bar of the record's **own** organization,
+  read from the record, never from the address.
+- The searches and page links keep `?org=`, so a search never leaves the organization.
+- The **calendar stays campus-wide** (SASO's view, filterable by organization). The student dashboard shows news
+  and events of the SSC (every student's council) and of the organizations the student is an active member of.
