@@ -26,6 +26,7 @@ const ACCOUNTS = {
   ctdePresident: 'joshua.tan@my.cspc.edu.ph',
   member: 'paolo.reyes@my.cspc.edu.ph',
   student: 'aisha.mamalinta@my.cspc.edu.ph',
+  liza: 'liza.ramos@my.cspc.edu.ph',
   sasoModerator: 'saso.staff.demo@cspc.edu.ph',
   sasoAdmin: 'saso.head.demo@cspc.edu.ph',
   superadmin: 'superadmin.demo@cspc.edu.ph'

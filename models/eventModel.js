@@ -87,7 +87,8 @@ async function listCompleted(orgId = null) {
 async function findPublicById(id) {
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
-            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT}
+            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT},
+            e.attendance_code IS NOT NULL AS attendance_open
      FROM events e
      JOIN organizations o ON o.id = e.org_id
      WHERE e.id = ? AND e.status IN ('published', 'completed', 'cancelled') AND o.status IN (?)`,
@@ -323,7 +324,8 @@ const REPORT_DUE_DAYS = 7;
 async function complete(orgId, id, documentation, attendance) {
   const [result] = await pool.query(
     `UPDATE events
-     SET status = 'completed', documentation = ?, actual_attendance = ?, report_submitted_at = NOW()
+     SET status = 'completed', documentation = ?, actual_attendance = ?, report_submitted_at = NOW(),
+         attendance_code = NULL
      WHERE id = ? AND org_id = ? AND status = 'published' AND event_date <= CURDATE()`,
     [documentation, attendance, id, orgId]
   );
@@ -343,7 +345,8 @@ async function saveDocumentation(orgId, id, documentation) {
 // event id returns no rows, even if a route forgot to check the event first.
 async function listRegistrants(orgId, eventId) {
   const [rows] = await pool.query(
-    `SELECT u.student_no, u.first_name, u.last_name, u.email, r.registered_at
+    `SELECT u.student_no, u.first_name, u.last_name, u.email, r.registered_at,
+            EXISTS (SELECT 1 FROM event_attendance a WHERE a.event_id = r.event_id AND a.user_id = r.user_id) AS attended
      FROM event_registrations r
      JOIN users u ON u.id = r.user_id
      JOIN events e ON e.id = r.event_id

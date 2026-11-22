@@ -6,6 +6,7 @@ const organizationModel = require('../models/organizationModel');
 const orgMemberModel = require('../models/orgMemberModel');
 const accreditationModel = require('../models/accreditationModel');
 const userModel = require('../models/userModel');
+const eventModel = require('../models/eventModel');
 const auditModel = require('../models/auditModel');
 const { requireRole } = require('../middleware/auth');
 
@@ -99,8 +100,9 @@ router.get('/:id', async (req, res, next) => {
     const rosterYear = years.includes(req.query.year) ? req.query.year : schoolYear;
     const members = (await orgMemberModel.listForOrg(id, rosterYear)).filter((m) => m.status === 'active');
     const accreditations = await accreditationModel.listForOrg(id);
+    const completedEvents = (await eventModel.listCompleted(id)).slice(0, 10);
     res.render('saso/organizations/show', {
-      title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years,
+      title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents,
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
     });
   } catch (err) {

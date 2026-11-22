@@ -12,6 +12,9 @@ USE ssc_db;
 -- Drop children before parents so foreign keys do not block the drop
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS event_evaluations;
+DROP TABLE IF EXISTS event_attendance;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS accreditation_items;
 DROP TABLE IF EXISTS accreditations;
@@ -258,6 +261,7 @@ CREATE TABLE events (
   documentation TEXT NULL,               -- the post-activity report's narrative (FR-ACT-03)
   actual_attendance INT UNSIGNED NULL,   -- how many attended, from the post-activity report
   report_submitted_at DATETIME NULL,     -- when the report was filed (the event became completed)
+  attendance_code CHAR(6) NULL,          -- set while attendance is open on the event day (FR-ATT-01); NULL = closed
   -- saso_review (C30b): approved by the organization, waiting for SASO's activity approval
   status ENUM('draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,
@@ -717,4 +721,57 @@ CREATE TABLE notifications (
   INDEX idx_notifications_user (user_id, is_read, created_at),
   CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- password_resets (FR-ACC-02, F2): one row per "forgot password" e-mail. Only the SHA-256 HASH of
+-- the link's random code is stored, so the table cannot be used to reset anyone's password.
+-- A code works once (used_at) and only until expires_at (30 minutes).
+CREATE TABLE password_resets (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_password_resets_token (token_hash),
+  INDEX idx_password_resets_user (user_id),
+  CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- event_attendance (FR-ATT-01, F2): who was at an event. A registered student records it once
+-- with the code the officers show at the venue. UNIQUE refuses a second record.
+CREATE TABLE event_attendance (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_attendance (event_id, user_id),
+  INDEX idx_attendance_user (user_id),
+  CONSTRAINT fk_attendance_event FOREIGN KEY (event_id)
+    REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_attendance_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- event_evaluations (FR-EVL-01/02, F2): one evaluation per attendee per completed event.
+-- user_id is kept ONLY so each person evaluates once (UNIQUE); results never show who wrote what.
+CREATE TABLE event_evaluations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  rating_content TINYINT UNSIGNED NOT NULL,       -- "The activity was useful"
+  rating_organization TINYINT UNSIGNED NOT NULL,  -- "It was well organized"
+  rating_venue TINYINT UNSIGNED NOT NULL,         -- "The venue and time were suitable"
+  comment VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_evaluation (event_id, user_id),
+  CONSTRAINT fk_evaluation_event FOREIGN KEY (event_id)
+    REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_evaluation_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT chk_evaluation_ratings CHECK (
+    rating_content BETWEEN 1 AND 5 AND rating_organization BETWEEN 1 AND 5 AND rating_venue BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

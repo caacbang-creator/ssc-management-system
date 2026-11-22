@@ -701,6 +701,35 @@ async function main() {
       );
     }
 
+    // ---------- F2 demo (C42): attendance, evaluations, an event today ----------
+    // Three students attended the Freshmen Welcome Assembly; two evaluated it (fake answers)
+    const [[assembly]] = await conn.query("SELECT id FROM events WHERE title = 'Freshmen Welcome Assembly'");
+    for (const key of ['paolo', 'aisha', 'liza']) {
+      await conn.query('INSERT IGNORE INTO event_registrations (event_id, user_id) VALUES (?, ?)', [assembly.id, ids[key]]);
+      await conn.query('INSERT INTO event_attendance (event_id, user_id, recorded_at) VALUES (?, ?, ?)',
+        [assembly.id, ids[key], `${dayFromToday(-30)} 13:20:00`]);
+    }
+    for (const [key, r1, r2, r3, comment] of [
+      ['paolo', 5, 4, 4, 'The campus tour was the best part.'],
+      ['aisha', 4, 3, 5, null]
+    ]) {
+      await conn.query(
+        `INSERT INTO event_evaluations (event_id, user_id, rating_content, rating_organization, rating_venue, comment)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [assembly.id, ids[key], r1, r2, r3, comment]
+      );
+    }
+    // An SSC event TODAY that Paolo registered for: open attendance and type the code (FR-ATT-01)
+    const [[court]] = await conn.query("SELECT id, name FROM venues WHERE name = 'Covered Court'");
+    const [todayEvent] = await conn.query(
+      `INSERT INTO events (org_id, title, description, venue, venue_id, event_date, start_time, end_time, capacity,
+         status, created_by, reviewed_by, saso_endorsed_by, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, NOW())`,
+      [SSC, 'SSC General Assembly', 'Updates from the council and an open forum for every student.',
+        court.name, court.id, dayFromToday(0), '15:00', '17:00', 200, pro, vpInternal, ids.sasoModerator]
+    );
+    await conn.query('INSERT INTO event_registrations (event_id, user_id) VALUES (?, ?)', [todayEvent.insertId, paolo]);
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

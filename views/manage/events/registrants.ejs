@@ -26,6 +26,7 @@
             <th scope="col">Student number</th>
             <th scope="col">E-mail</th>
             <th scope="col">Signed up</th>
+            <th scope="col">Attended</th>
           </tr>
         </thead>
         <tbody>
@@ -36,6 +37,7 @@
               <td><%= r.student_no %></td>
               <td><%= r.email %></td>
               <td><%= formatDate(r.registered_at) %></td>
+              <td><%= r.attended ? 'Yes' : 'No' %></td>
             </tr>
           <% }) %>
         </tbody>

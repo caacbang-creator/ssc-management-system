@@ -3,6 +3,8 @@ const express = require('express');
 const eventModel = require('../models/eventModel');
 const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
+const attendanceModel = require('../models/attendanceModel');
+const evaluationModel = require('../models/evaluationModel');
 const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -42,10 +44,12 @@ router.get('/:id', async (req, res, next) => {
     const event = id ? await eventModel.findPublicById(id) : null;
     if (!event) return notFound(res);
     const registered = req.user ? await eventModel.isRegistered(id, req.user.id) : false;
+    const attended = req.user ? await attendanceModel.hasAttended(id, req.user.id) : false;
+    const evaluated = attended ? await evaluationModel.hasEvaluated(id, req.user.id) : false;
     // The gallery is part of the documentation, so only completed events show photos
     const photos = event.status === 'completed' ? await eventPhotoModel.listForEvent(id) : [];
     const videos = event.status === 'completed' ? await eventVideoModel.listForEvent(id) : [];
-    res.render('events/show', { title: event.title, event, registered, photos, videos });
+    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos });
   } catch (err) {
     next(err);
   }
@@ -71,6 +75,97 @@ router.post('/:id/register', requireLogin, async (req, res, next) => {
       duplicate: { type: 'error', message: 'You are already registered for this event.' }
     };
     req.session.flash = messages[result];
+    res.redirect(303, `/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Attendance (FR-ATT-01) ----------
+// The code the officers show at the venue. Every rule is checked in the model's single INSERT.
+router.post('/:id/attend', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findPublicById(id) : null;
+    if (!event) return notFound(res);
+    const code = String(req.body.code ?? '').trim().toUpperCase();
+    const result = /^[A-Z0-9]{6}$/.test(code) ? await attendanceModel.record(id, req.user.id, code) : 'wrong';
+    req.session.flash = {
+      ok: { type: 'success', message: 'Attendance recorded. Thank you for coming!' },
+      wrong: { type: 'error', message: 'That code is not right, attendance is closed, or you did not register for this event.' },
+      duplicate: { type: 'error', message: 'Your attendance is already recorded.' }
+    }[result];
+    res.redirect(303, `/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Certificate of participation (FR-ATT-02) ----------
+// Only for someone who attended a completed event; anyone else gets 404 (not "forbidden": the
+// page simply does not exist for them). Printed with the browser's Print / Save as PDF.
+router.get('/:id/certificate', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const certificate = id ? await attendanceModel.findCertificate(id, req.user.id) : null;
+    if (!certificate) return notFound(res);
+    res.render('events/certificate', { title: `Certificate: ${certificate.title}`, c: certificate });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Evaluation (FR-EVL-01) ----------
+function renderEvaluation(res, status, event, old, errors) {
+  return res.status(status).render('events/evaluate', {
+    title: `Evaluate: ${event.title}`, event, old, errors, questions: evaluationModel.QUESTIONS
+  });
+}
+
+// Loads the event and checks this user may evaluate it; null = a response was already sent
+async function evaluableEvent(req, res, id) {
+  const event = id ? await eventModel.findPublicById(id) : null;
+  if (!event || event.status !== 'completed' || !(await attendanceModel.hasAttended(id, req.user.id))) {
+    notFound(res);
+    return null;
+  }
+  if (await evaluationModel.hasEvaluated(id, req.user.id)) {
+    req.session.flash = { type: 'error', message: 'You already evaluated this event. Thank you!' };
+    res.redirect(303, `/events/${id}`);
+    return null;
+  }
+  return event;
+}
+
+router.get('/:id/evaluate', requireLogin, async (req, res, next) => {
+  try {
+    const event = await evaluableEvent(req, res, parseId(req.params.id));
+    if (event) await renderEvaluation(res, 200, event, {}, []);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/evaluate', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = await evaluableEvent(req, res, id);
+    if (!event) return;
+    const old = { comment: String(req.body.comment ?? '').trim() };
+    const errors = [];
+    const ratings = {};
+    for (const [column] of evaluationModel.QUESTIONS) {
+      old[column] = String(req.body[column] ?? '');
+      if (!/^[1-5]$/.test(old[column])) errors.push('Choose a rating from 1 to 5 for every question.');
+      ratings[column] = Number(old[column]);
+    }
+    if (old.comment.length > 500) errors.push('The comment must be 500 characters or fewer.');
+    if (errors.length > 0) return renderEvaluation(res, 422, event, old, [...new Set(errors)]);
+    const result = await evaluationModel.create(id, req.user.id, ratings, old.comment || null);
+    if (result === 'not_allowed') return notFound(res);
+    req.session.flash = result === 'ok'
+      ? { type: 'success', message: 'Thank you! Your evaluation was sent without your name.' }
+      : { type: 'error', message: 'You already evaluated this event. Thank you!' };
     res.redirect(303, `/events/${id}`);
   } catch (err) {
     next(err);

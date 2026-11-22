@@ -621,3 +621,15 @@ Each default is one constant or one line, so changing it later is small.
 
 **Consequence to know:** on 1 June every position ends (positions belong to a school year), so officers lose their
 officer pages until the SASO head assigns the new Presidents and they carry over their members.
+
+## C42 — F2 features: password reset, attendance, certificate, evaluations
+
+**Date:** 2026-11-22 · **Status:** built with defaults on request of caacbang-creator (no SASO interview);
+**the rows marked "default" are to confirm with SASO.** No new package.
+
+| Feature | How |
+|---|---|
+| Password reset (FR-ACC-02) | `/forgot-password` always answers "If that e-mail has an account, a link was sent" (no account enumeration) and shares the login limiter. The link carries 32 random bytes; only their **SHA-256 hash** is stored. Valid **30 minutes**, works **once**, and a newer link cancels older ones. The new password is set and the code used up in one transaction (`FOR UPDATE`), then every session of the account is deleted. The code is hidden in the request log and the error log. Without SMTP (on the team's computers only, never in production) the server log prints the link so the feature can be tried. |
+| Attendance (FR-ATT-01) | Default: the organization's PRO or President opens attendance **on the event day** and gets a 6-character code (letters and digits that cannot be confused), shown only on the officers' page. A **registered**, logged-in student types it on the event page; all rules are in one `INSERT … SELECT`, and `UNIQUE (event_id, user_id)` blocks a second record. Completing the event closes attendance. The QR image is still made outside the app (C25). |
+| Certificate (FR-ATT-02) | `/events/:id/certificate` for an attendee of a **completed** event; anyone else gets 404. A print style hides the site, so the browser's "Save as PDF" makes the file (no PDF package, C33 #22 fallback). |
+| Evaluations (FR-EVL-01/02) | Default: three fixed questions rated 1–5 plus an optional comment (500 characters), once per attendee of a completed event (`UNIQUE`, CHECK 1–5). The user id is stored **only** to allow one evaluation each; the results page (organization officers and SASO) shows averages as bars and the comments, never names. |

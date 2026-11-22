@@ -41,4 +41,4 @@ function notify(to, subject, lines, link) {
   send(to, subject, lines, link);
 }
 
-module.exports = { send, notify };
+module.exports = { send, notify, configured };

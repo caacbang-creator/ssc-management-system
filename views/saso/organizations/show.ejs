@@ -44,6 +44,21 @@
         <% } %>
       </section>
 
+      <%# Recent completed events: post-activity report and evaluations (FR-ACT-03, FR-EVL-02) %>
+      <section class="card section-gap" aria-labelledby="done-title">
+        <h2 id="done-title">Completed events</h2>
+        <% const done = locals.completedEvents || []; %>
+        <% if (done.length === 0) { %>
+          <p class="muted">No completed events yet.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% done.forEach((e) => { %>
+              <li><a href="/events/<%= e.id %>"><%= e.title %></a> <span class="meta">&middot; <%= formatDate(e.event_date) %> &middot; <a href="/saso/events/<%= e.id %>/evaluations">Evaluations</a></span></li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
       <section class="card section-gap" aria-labelledby="accr-title">
         <h2 id="accr-title">Accreditation</h2>
         <% if (accreditations.length === 0) { %>

@@ -4,7 +4,10 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
+const passwordResetModel = require('../models/passwordResetModel');
+const mailer = require('../mailer');
 const { loginLimiter } = require('../middleware/security');
+const { destroyUserSessions } = require('../sessionStore');
 
 const router = express.Router();
 
@@ -200,6 +203,91 @@ router.post('/logout', async (req, res, next) => {
     req.session.flash = { type: 'success', message: 'You have been logged out.' };
     res.redirect(303, '/');
   });
+});
+
+// ---------- Forgot password (FR-ACC-02) ----------
+// The page ALWAYS says the same thing, whether or not the e-mail has an account (no account
+// enumeration). The link carries a random code; only its SHA-256 hash is stored.
+const RESET_SENT = 'If that e-mail has an account, a link to choose a new password was sent to it. The link works for 30 minutes.';
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+router.get('/forgot-password', redirectIfLoggedIn, (req, res) => {
+  res.render('auth/forgot', { title: 'Forgot password', errors: [], old: {}, sent: false });
+});
+
+router.post('/forgot-password', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const old = { email: String(req.body.email ?? '').trim().toLowerCase() };
+    if (old.email === '' || old.email.length > 120) {
+      return res.status(422).render('auth/forgot', { title: 'Forgot password', errors: ['Enter your e-mail.'], old, sent: false });
+    }
+    // Shares the login limit, so the page cannot be used to flood someone's mailbox
+    const key = `reset:${old.email}`;
+    if (loginLimiter.blockedMinutes(req, key) > 0) {
+      return res.status(429).render('auth/forgot', { title: 'Forgot password', errors: ['Too many requests. Please wait a few minutes.'], old, sent: false });
+    }
+    loginLimiter.fail(req, key);
+
+    const user = await userModel.findByEmailForLogin(old.email);
+    if (user && user.is_active) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await passwordResetModel.create(user.id, sha256(token));
+      await auditModel.record(req, 'auth.reset_requested', { targetType: 'user', targetId: user.id });
+      const link = `/reset-password/${token}`;
+      mailer.notify(old.email, 'Choose a new password', [
+        'Someone (hopefully you) asked to reset the password of this account.',
+        `Open the link below within ${passwordResetModel.VALID_MINUTES} minutes. If it was not you, ignore this e-mail.`
+      ], link);
+      // On your own computer without a mail server, the link is shown in the server log so the
+      // feature can be tried. Never in production: there it only travels by e-mail.
+      if (!mailer.configured && process.env.NODE_ENV !== 'production') {
+        console.log(`[dev] password reset link for ${old.email}: ${link}`);
+      }
+    }
+    res.render('auth/forgot', { title: 'Forgot password', errors: [], old: {}, sent: true, message: RESET_SENT });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The code must be 64 hex characters; anything else is the same "expired" page (no detail given)
+async function findReset(token) {
+  return /^[0-9a-f]{64}$/.test(token) ? passwordResetModel.findValid(sha256(token)) : null;
+}
+
+function renderReset(res, status, token, errors) {
+  return res.status(status).render('auth/reset', { title: 'Choose a new password', token, errors });
+}
+
+router.get('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    if (!(await findReset(req.params.token))) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    renderReset(res, 200, req.params.token, []);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const { token } = req.params;
+    if (!(await findReset(token))) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    const password = String(req.body.password ?? '');
+    const errors = [];
+    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    if (password !== String(req.body.confirmPassword ?? '')) errors.push('The two passwords do not match.');
+    if (errors.length > 0) return renderReset(res, 422, token, errors);
+
+    const userId = await passwordResetModel.resetPassword(sha256(token), await bcrypt.hash(password, 12));
+    if (!userId) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    // Whoever may have been logged in with the old password is logged out everywhere
+    await destroyUserSessions(userId);
+    await auditModel.record({ user: { id: userId }, ip: req.ip }, 'auth.reset_done', { targetType: 'user', targetId: userId });
+    req.session.flash = { type: 'success', message: 'Password changed. Log in with your new password.' };
+    res.redirect(303, '/login');
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

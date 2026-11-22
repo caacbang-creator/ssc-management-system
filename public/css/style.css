@@ -5902,3 +5902,97 @@ img.team-avatar {
     display: block;
   }
 }
+
+/* ---------- Attendance, evaluations, certificate (F2) ---------- */
+.attendance-code {
+  margin: 0.5rem 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+  text-align: center;
+}
+
+.attend-form .form-field input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+/* One evaluation question: its wording, a bar, the average */
+.eval-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+@media (max-width: 599px) {
+  .eval-row { grid-template-columns: 1fr 2.5rem; }
+  .eval-row > span:first-child { grid-column: 1 / -1; }
+}
+
+.rating {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.rating legend {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.rating-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Each choice is a 44px box (WCAG target size); the radio stays visible and focusable */
+.rating-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.rating-choice input {
+  width: auto;
+  margin: 0;
+}
+
+.certificate {
+  max-width: 760px;
+  margin: 1.5rem auto;
+  padding: 3rem 2rem;
+  border: 3px double var(--gold);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: #1A1A1A;
+  text-align: center;
+}
+
+.certificate-org { margin: 0; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.certificate-school { margin: 0 0 1.5rem; font-size: var(--text-sm); }
+.certificate-title { margin: 0 0 1.5rem; font-family: var(--font-serif); font-size: var(--text-xl); color: #0B2E59; }
+.certificate-line { margin: 0.25rem 0; }
+.certificate-name { margin: 0.75rem 0; font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 700; }
+.certificate-event { margin: 0.5rem 0; font-size: var(--text-lg); font-weight: 700; }
+.certificate-meta { margin-top: 2rem; font-size: var(--text-sm); color: #4A5568; }
+
+/* Printing a certificate or a report: only the content, on white paper */
+@media print {
+  .site-header, .site-footer, .app-sidebar, .no-print, .flash, .skip-link {
+    display: none !important;
+  }
+
+  body { background: #FFFFFF; color: #1A1A1A; }
+  .certificate { margin: 0 auto; border-color: #B8860B; }
+}

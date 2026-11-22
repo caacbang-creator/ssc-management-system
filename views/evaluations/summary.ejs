@@ -1,0 +1,47 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# FR-EVL-02: shared by the organization's officers and SASO. No name is ever shown. %>
+<main id="main" class="container">
+  <a class="back-link" href="<%= backHref %>"><span aria-hidden="true">&larr;</span> <%= backLabel %></a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Evaluations</p>
+      <h1><%= event.title %></h1>
+      <p class="page-lead"><%= summary.responses %> of <%= summary.attendees %> attendee<%= summary.attendees === 1 ? '' : 's' %> answered. Answers are anonymous.</p>
+    </div>
+  </div>
+
+  <% if (summary.responses === 0) { %>
+    <div class="card empty-state"><p>No evaluations yet.</p></div>
+  <% } else { %>
+    <section class="card" aria-labelledby="averages-title">
+      <h2 id="averages-title">Average rating (1 to 5)</h2>
+      <ul class="bar-list">
+        <% questions.forEach(([column, wording]) => { %>
+          <% const avg = Number(summary[column]); %>
+          <li class="eval-row">
+            <span><%= wording %></span>
+            <span class="bar-track" aria-hidden="true"><span class="bar-fill <%= pctClass(avg / 5 * 100) %>"></span></span>
+            <strong><%= avg.toFixed(1) %></strong><span class="visually-hidden"> out of 5</span>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section class="section-gap" aria-labelledby="comments-title">
+      <div class="section-heading"><h2 id="comments-title">Comments</h2></div>
+      <% if (summary.comments.length === 0) { %>
+        <div class="card empty-state"><p>No comments.</p></div>
+      <% } else { %>
+        <ul class="card plain-list">
+          <% summary.comments.forEach((c) => { %>
+            <li><p class="keep-lines"><%= c.comment %></p><span class="meta"><%= formatDate(c.created_at) %></span></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

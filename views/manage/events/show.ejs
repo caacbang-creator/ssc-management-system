@@ -63,6 +63,36 @@
     </div>
 
     <aside class="split-aside" aria-labelledby="next-title">
+      <%# Attendance (FR-ATT-01): only on the event day, only while published %>
+      <% if (e.status === 'published' && e.event_date === today) { %>
+        <div class="card">
+          <h2>Attendance</h2>
+          <% if (attendanceCode) { %>
+            <p>Show this code at the venue:</p>
+            <p class="attendance-code" aria-label="Attendance code <%= attendanceCode.split('').join(' ') %>"><%= attendanceCode %></p>
+            <p class="hint">Registered students type it on the event page: /events/<%= e.id %></p>
+            <% if (canWrite) { %>
+              <form method="post" action="/manage/events/<%= e.id %>/attendance/close">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-secondary btn-sm">Close attendance</button>
+              </form>
+            <% } %>
+          <% } else if (canWrite) { %>
+            <form method="post" action="/manage/events/<%= e.id %>/attendance/open">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-secondary">Open attendance</button>
+            </form>
+          <% } else { %>
+            <p class="muted">Attendance is not open.</p>
+          <% } %>
+        </div>
+      <% } %>
+      <% if (e.status === 'completed') { %>
+        <div class="card">
+          <h2>Evaluations</h2>
+          <a class="text-link" href="/manage/events/<%= e.id %>/evaluations">See the results <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </div>
+      <% } %>
       <div class="card">
         <h2 id="next-title">Next step</h2>
         <%- include('../../partials/steps', { steps, current, stopped }) %>

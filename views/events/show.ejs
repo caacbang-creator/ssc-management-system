@@ -66,6 +66,31 @@
           <p class="alert alert-error">Sorry, this event was cancelled.</p>
         <% } else if (event.status === 'completed') { %>
           <p class="muted">This event already happened.</p>
+          <% if (attended) { %>
+            <%# FR-ATT-02 / FR-EVL-01: only for people who attended %>
+            <div class="action-row">
+              <a class="btn btn-primary" href="/events/<%= event.id %>/certificate">My certificate</a>
+              <% if (!evaluated) { %>
+                <a class="btn btn-secondary" href="/events/<%= event.id %>/evaluate">Evaluate the event</a>
+              <% } else { %>
+                <span class="muted">Thank you for your evaluation.</span>
+              <% } %>
+            </div>
+          <% } %>
+        <% } else if (attended) { %>
+          <p class="alert alert-success"><strong>Attendance recorded.</strong> Thank you for coming!</p>
+        <% } else if (registered && event.attendance_open) { %>
+          <%# FR-ATT-01: the officers show the code at the venue %>
+          <form method="post" action="/events/<%= event.id %>/attend" class="attend-form" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="code">Attendance code</label>
+              <input type="text" id="code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters"
+                aria-describedby="code-hint" required>
+              <p class="hint" id="code-hint">The 6 characters shown at the event</p>
+            </div>
+            <button type="submit" class="btn btn-primary">I'm here</button>
+          </form>
         <% } else if (registered) { %>
           <p class="alert alert-success"><strong>You're in!</strong> See you there.</p>
         <% } else if (!isOpen) { %>

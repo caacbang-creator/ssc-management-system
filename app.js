@@ -156,12 +156,17 @@ app.locals.formatTime = (value) => {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${suffix}`;
 };
 
+// The address as it may be written to the log: a password-reset code is a secret, so it is hidden
+function loggableUrl(req) {
+  return req.originalUrl.replace(/(\/reset-password\/)[^/?]+/, '$1[hidden]');
+}
+
 // Request logger: prints method, URL, status code and time taken once the response is sent
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
     const ms = Date.now() - start;
-    console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
+    console.log(`${new Date().toISOString()} ${req.method} ${loggableUrl(req)} ${res.statusCode} ${ms}ms`);
   });
   next();
 });
@@ -296,7 +301,7 @@ app.use((req, res) => {
 // only the id, so a user can report it and we can find the log line, without seeing any internals.
 app.use((err, req, res, next) => {
   const ref = crypto.randomBytes(4).toString('hex').toUpperCase();
-  console.error(`[error ${ref}] ${req.method} ${req.originalUrl}\n${err.stack}`);
+  console.error(`[error ${ref}] ${req.method} ${loggableUrl(req)}\n${err.stack}`);
   if (res.headersSent) {
     return next(err);
   }

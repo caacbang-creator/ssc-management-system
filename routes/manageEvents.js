@@ -7,6 +7,9 @@ const express = require('express');
 const { notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
 const venueModel = require('../models/venueModel');
+const attendanceModel = require('../models/attendanceModel');
+const evaluationModel = require('../models/evaluationModel');
+const crypto = require('crypto');
 const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
 const { requireOrgRole } = require('../middleware/auth');
@@ -210,7 +213,9 @@ router.get('/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
-    res.render('manage/events/show', { title: event.title, event, errors: [], oldRemarks: '', today: today() });
+    // The attendance code is shown only here, to the organization's own officers
+    const attendanceCode = await attendanceModel.findCode(req.org.id, id);
+    res.render('manage/events/show', { title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode });
   } catch (err) {
     next(err);
   }
@@ -404,6 +409,55 @@ router.post('/:id/complete', writersOnly, async (req, res, next) => {
     }
     req.session.flash = { type: 'success', message: 'Post-activity report filed. The event is completed; you can add photos now.' };
     res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Attendance (FR-ATT-01): open on the event day, show the code at the venue ----------
+// Letters and digits that cannot be mixed up when read from a screen (no 0/O, 1/I/L)
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newAttendanceCode() {
+  return Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+}
+
+router.post('/:id/attendance/open', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const changed = await attendanceModel.open(req.org.id, id, newAttendanceCode());
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Attendance can be opened only on the day of a published event.');
+    req.session.flash = { type: 'success', message: 'Attendance is open. Show the code at the venue; registered students type it on the event page.' };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/attendance/close', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const changed = await attendanceModel.close(req.org.id, id);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Attendance is not open.');
+    req.session.flash = { type: 'success', message: 'Attendance closed.' };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Evaluation results (FR-EVL-02): averages and comments, never names ----------
+router.get('/:id/evaluations', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event) return notFound(res);
+    const summary = await evaluationModel.summary(id);
+    res.render('evaluations/summary', {
+      title: `Evaluations: ${event.title}`, event, summary, questions: evaluationModel.QUESTIONS,
+      backHref: `/manage/events/${id}`, backLabel: 'Back to the event'
+    });
   } catch (err) {
     next(err);
   }
