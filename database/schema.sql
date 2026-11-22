@@ -14,6 +14,8 @@ DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS password_resets;
 DROP TABLE IF EXISTS event_evaluations;
+DROP TABLE IF EXISTS memo_recipients;
+DROP TABLE IF EXISTS memos;
 DROP TABLE IF EXISTS event_attendance;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS accreditation_items;
@@ -774,4 +776,34 @@ CREATE TABLE event_evaluations (
     REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT chk_evaluation_ratings CHECK (
     rating_content BETWEEN 1 AND 5 AND rating_organization BETWEEN 1 AND 5 AND rating_venue BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- memos (FR-MEM-01/02, F2): SASO's notices to organizations. memo_recipients has one row per
+-- addressed organization; its President acknowledges it once (acknowledged_at).
+CREATE TABLE memos (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(150) NOT NULL,
+  body TEXT NOT NULL,
+  created_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_memos_created (created_at),
+  CONSTRAINT fk_memos_author FOREIGN KEY (created_by)
+    REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE memo_recipients (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  memo_id INT UNSIGNED NOT NULL,
+  org_id INT UNSIGNED NOT NULL,
+  acknowledged_by INT UNSIGNED NULL,
+  acknowledged_at DATETIME NULL,
+  UNIQUE KEY uq_memo_recipient (memo_id, org_id),
+  INDEX idx_memo_recipients_org (org_id, acknowledged_at),
+  CONSTRAINT fk_memo_recipients_memo FOREIGN KEY (memo_id)
+    REFERENCES memos (id) ON DELETE CASCADE,
+  CONSTRAINT fk_memo_recipients_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_memo_recipients_ack FOREIGN KEY (acknowledged_by)
+    REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

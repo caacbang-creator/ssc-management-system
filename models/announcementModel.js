@@ -9,12 +9,24 @@ const { PUBLIC_STATUSES } = require('./organizationModel');
 // ---------- Public (published only, from organizations the public may see) ----------
 // cover_path = the first poster (NULL when there is none); photo_count > 1 means a carousel.
 // orgId is optional: one organization's news, or every organization's (newest first).
-async function listPublished(orgId = null) {
+// Optional search (FR-SRC-01): q looks in the title, the text and the organization's acronym;
+// limit / offset give one page. Without options it returns everything, as before.
+async function listPublished(orgId = null, { q = '', limit = null, offset = 0 } = {}) {
   const params = [PUBLIC_STATUSES];
   let where = "WHERE a.status = 'published' AND o.status IN (?)";
   if (orgId) {
     where += ' AND a.org_id = ?';
     params.push(orgId);
+  }
+  if (q) {
+    // The search text is a placeholder value, never part of the SQL
+    where += ' AND (a.title LIKE ? OR a.body LIKE ? OR o.acronym LIKE ?)';
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  let page = '';
+  if (limit) {
+    page = 'LIMIT ? OFFSET ?';
+    params.push(limit, offset);
   }
   const [rows] = await pool.query(
     `SELECT a.id, a.title, a.category, a.body, a.news_date, a.published_at,
@@ -26,7 +38,8 @@ async function listPublished(orgId = null) {
      FROM announcements a
      JOIN organizations o ON o.id = a.org_id
      ${where}
-     ORDER BY a.news_date DESC, a.published_at DESC`,
+     ORDER BY a.news_date DESC, a.published_at DESC
+     ${page}`,
     params
   );
   return rows;

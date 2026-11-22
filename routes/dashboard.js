@@ -38,6 +38,7 @@ const ORG_TASKS = {
   ],
   president: [
     ['Membership requests', 'members_pending', '/manage/members'],
+    ['Memos from SASO to acknowledge', 'memos_unacknowledged', '/manage/memos'],
     ['Financial reports to send to SASO', 'financial_pending', '/manage/financial-reports?status=pending'],
     ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
     ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],

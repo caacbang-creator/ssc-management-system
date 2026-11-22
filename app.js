@@ -42,6 +42,10 @@ const dashboardRoutes = require('./routes/dashboard');
 const notificationRoutes = require('./routes/notifications');
 const calendarRoutes = require('./routes/calendar');
 const complianceRoutes = require('./routes/compliance');
+const sasoMemoRoutes = require('./routes/sasoMemos');
+const manageMemoRoutes = require('./routes/manageMemos');
+const sasoReportRoutes = require('./routes/sasoReport');
+const sasoVenueRoutes = require('./routes/sasoVenues');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
@@ -265,6 +269,7 @@ app.use('/', dashboardRoutes);
 app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
 app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
+app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
@@ -286,6 +291,9 @@ app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
 app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
+app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
+app.use('/saso/report', requireRole('saso_admin'), sasoReportRoutes);   // the SASO head only
+app.use('/saso/venues', requireRole('saso_admin'), sasoVenueRoutes);
 app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records

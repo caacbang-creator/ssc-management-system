@@ -1,0 +1,82 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const q = `from=${period.from}&to=${period.to}`; %>
+
+<main id="main" class="container">
+  <p class="no-print"><a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a></p>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO &middot; Counts only, no personal data</p>
+      <h1>Semester report</h1>
+      <p class="page-lead"><%= period.label %> (<%= formatDate(period.from) %> to <%= formatDate(period.to) %>)</p>
+    </div>
+    <div class="action-row no-print">
+      <a class="btn btn-secondary" href="/saso/report/csv?<%= q %>" download>Download CSV</a>
+    </div>
+  </div>
+
+  <form method="get" action="/saso/report" class="card org-search no-print" aria-label="Choose the period">
+    <%- include('../partials/form-errors') %>
+    <div class="form-field">
+      <label for="from">From</label>
+      <input type="date" id="from" name="from" value="<%= period.from %>" required>
+    </div>
+    <div class="form-field">
+      <label for="to">To</label>
+      <input type="date" id="to" name="to" value="<%= period.to %>" required>
+    </div>
+    <button type="submit" class="btn btn-primary">Show</button>
+  </form>
+
+  <div class="card-grid-2 section-gap">
+    <section class="card" aria-labelledby="orgs-title">
+      <h2 id="orgs-title">Organizations (today)</h2>
+      <dl class="details">
+        <dt>Active</dt><dd><%= data.orgs.active %></dd>
+        <dt>On probation</dt><dd><%= data.orgs.probation %></dd>
+        <dt>Pending accreditation</dt><dd><%= data.orgs.pending %></dd>
+        <dt>Inactive</dt><dd><%= data.orgs.inactive %></dd>
+      </dl>
+    </section>
+    <section class="card" aria-labelledby="act-title">
+      <h2 id="act-title">Activities</h2>
+      <dl class="details">
+        <dt>Proposed</dt><dd><%= data.events.proposed %></dd>
+        <dt>Approved by SASO</dt><dd><%= data.events.approved %></dd>
+        <dt>Returned by SASO</dt><dd><%= data.events.returned %></dd>
+        <dt>Completed (report filed)</dt><dd><%= data.events.completed %></dd>
+        <dt>Cancelled</dt><dd><%= data.events.cancelled %></dd>
+        <dt>Post-activity reports overdue now</dt><dd><%= data.events.reports_overdue %></dd>
+      </dl>
+    </section>
+    <section class="card" aria-labelledby="fin-title">
+      <h2 id="fin-title">Financial reports</h2>
+      <dl class="details">
+        <dt>Acknowledged</dt><dd><%= data.reports.acknowledged %></dd>
+        <dt>Returned</dt><dd><%= data.reports.returned %></dd>
+        <dt>Waiting for SASO now</dt><dd><%= data.reports.waiting %></dd>
+      </dl>
+    </section>
+  </div>
+
+  <section class="section-gap" aria-labelledby="per-title">
+    <div class="section-heading"><h2 id="per-title">Per organization</h2></div>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Organization</th><th scope="col" class="num">Activities approved</th><th scope="col" class="num">Activities completed</th><th scope="col" class="num">Financial reports acknowledged</th></tr>
+        </thead>
+        <tbody>
+          <% data.perOrg.forEach((o) => { %>
+            <tr><td><%= o.acronym %> &middot; <%= o.name %></td><td class="num"><%= o.events_approved %></td><td class="num"><%= o.events_completed %></td><td class="num"><%= o.reports_acknowledged %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="hint no-print">To print: use your browser's Print. The header, menu and footer are left out.</p>
+</main>
+
+<%- include('../partials/foot') %>

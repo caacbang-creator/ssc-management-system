@@ -15,12 +15,22 @@ const ORG_COLUMNS = 'e.org_id, o.acronym AS org_acronym, o.name AS org_name';
 
 // ---------- Public (organizations the public may see) ----------
 // Published or cancelled events that have not happened yet. orgId optional: one organization's.
-async function listUpcoming(orgId = null) {
+// Optional search and paging (FR-SRC-01): q looks in the title, venue and organization acronym
+async function listUpcoming(orgId = null, { q = '', limit = null, offset = 0 } = {}) {
   const params = [PUBLIC_STATUSES];
   let where = '';
   if (orgId) {
     where = 'AND e.org_id = ?';
     params.push(orgId);
+  }
+  if (q) {
+    where += ' AND (e.title LIKE ? OR e.venue LIKE ? OR o.acronym LIKE ?)';
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  let page = '';
+  if (limit) {
+    page = 'LIMIT ? OFFSET ?';
+    params.push(limit, offset);
   }
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.end_time, e.capacity, e.status,
@@ -29,7 +39,8 @@ async function listUpcoming(orgId = null) {
      JOIN organizations o ON o.id = e.org_id
      WHERE e.status IN ('published', 'cancelled') AND e.event_date >= CURDATE() AND o.status IN (?)
      ${where}
-     ORDER BY e.event_date ASC, e.start_time ASC`,
+     ORDER BY e.event_date ASC, e.start_time ASC
+     ${page}`,
     params
   );
   return rows;

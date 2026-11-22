@@ -633,3 +633,15 @@ officer pages until the SASO head assigns the new Presidents and they carry over
 | Attendance (FR-ATT-01) | Default: the organization's PRO or President opens attendance **on the event day** and gets a 6-character code (letters and digits that cannot be confused), shown only on the officers' page. A **registered**, logged-in student types it on the event page; all rules are in one `INSERT … SELECT`, and `UNIQUE (event_id, user_id)` blocks a second record. Completing the event closes attendance. The QR image is still made outside the app (C25). |
 | Certificate (FR-ATT-02) | `/events/:id/certificate` for an attendee of a **completed** event; anyone else gets 404. A print style hides the site, so the browser's "Save as PDF" makes the file (no PDF package, C33 #22 fallback). |
 | Evaluations (FR-EVL-01/02) | Default: three fixed questions rated 1–5 plus an optional comment (500 characters), once per attendee of a completed event (`UNIQUE`, CHECK 1–5). The user id is stored **only** to allow one evaluation each; the results page (organization officers and SASO) shows averages as bars and the comments, never names. |
+
+## C43 — F2 features: memos, semester report, search and pages, venue list
+
+**Date:** 2026-11-22 · **Status:** built with defaults on request of caacbang-creator; **"default" rows are to
+confirm with SASO.** No new package.
+
+| Feature | How |
+|---|---|
+| Memos (FR-MEM-01/02) | SASO staff and the head post a memo to **all** public organizations or to chosen ones (ids are allow-listed against the public list; others are ignored). Each addressed organization's current President gets a notification and acknowledges **once** (`acknowledged_at IS NULL` in the UPDATE). SASO sees "Acknowledged: n of m" and who acknowledged. A memo addressed to another organization is a 404 for a President. |
+| Semester report (FR-RPT-01/02) | SASO head only, at `/saso/report`; counts only, **no personal data**. Default semesters: **June–October, November–March, April–May (midyear)**; any period can be chosen. Activities proposed / approved / returned / completed / cancelled, overdue reports, financial reports acknowledged / returned / waiting, and one line per organization. Printable (print style) and downloadable at `/saso/report/csv`; CSV cells are quoted and a leading `= + - @` is neutralised (CSV injection). |
+| Search and pages (FR-SRC-01) | News and upcoming events: `?q=` searches the title, text or venue and the organization acronym (placeholders, never SQL text), **20 per page** with Previous / Next links; a bad page number means page 1. The organization directory already had its search (R2). |
+| Venue list (FR-ACT-02) | The SASO head adds venues (`UNIQUE` name) and retires or brings them back; a retired venue stays on old events but cannot be chosen for a new one. |

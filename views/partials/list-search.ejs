@@ -1,0 +1,13 @@
+<%#
+  The keyword search above a public list (FR-SRC-01). A GET form, so a search can be bookmarked.
+  Usage: include('partials/list-search', { base: '/events', q, label: 'Search events' })
+%>
+<form method="get" action="<%= base %>" class="card org-search" role="search">
+  <div class="form-field">
+    <label for="q"><%= label %></label>
+    <input type="search" id="q" name="q" maxlength="80" value="<%= q %>" aria-describedby="q-hint">
+    <p class="hint" id="q-hint">A word from the title, the place, or an organization's acronym</p>
+  </div>
+  <button type="submit" class="btn btn-secondary">Search</button>
+  <% if (q) { %><a class="text-link" href="<%= base %>">Clear the search</a><% } %>
+</form>

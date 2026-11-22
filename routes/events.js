@@ -9,6 +9,15 @@ const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 
+// Search and pages (FR-SRC-01): ?q= (up to 80 characters) and ?page= (a whole number)
+const PAGE_SIZE = 20;
+function readListQuery(query) {
+  const q = String(query.q ?? '').trim().slice(0, 80);
+  const page = /^[1-9]\d{0,3}$/.test(String(query.page ?? '')) ? Number(query.page) : 1;
+  return { q, page, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE };
+}
+
+
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
@@ -20,9 +29,13 @@ function notFound(res) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const upcoming = await eventModel.listUpcoming();
-    const completed = await eventModel.listCompleted();
-    res.render('events/index', { title: 'Events', upcoming, completed });
+    const { q, page, limit, offset } = readListQuery(req.query);
+    const rows = await eventModel.listUpcoming(null, { q, limit, offset });
+    // Past events are shown on the first page of the plain list only
+    const completed = page === 1 && !q ? await eventModel.listCompleted() : [];
+    res.render('events/index', {
+      title: 'Events', upcoming: rows.slice(0, PAGE_SIZE), completed, q, page, hasNext: rows.length > PAGE_SIZE
+    });
   } catch (err) {
     next(err);
   }

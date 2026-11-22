@@ -98,6 +98,17 @@ async function remove(orgId, memberId) {
   return result.affectedRows;
 }
 
+// The current President of each given organization (to tell them a memo arrived, FR-MEM-01)
+async function listPresidents(orgIds, schoolYear) {
+  if (orgIds.length === 0) return [];
+  const [rows] = await pool.query(
+    `SELECT org_id, user_id FROM org_members
+     WHERE org_id IN (?) AND school_year = ? AND position = 'president' AND status = 'active'`,
+    [orgIds, schoolYear]
+  );
+  return rows;
+}
+
 // ---------- Officer terms (FR-TRM-01) ----------
 // The school year before, e.g. '2026-2027' -> '2025-2026'
 function previousSchoolYear(schoolYear) {
@@ -200,6 +211,7 @@ module.exports = {
   previousSchoolYear,
   listYears,
   carryOver,
+  listPresidents,
   listSscOfficers,
   findSscOfficer
 };

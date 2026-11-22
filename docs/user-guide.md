@@ -81,3 +81,24 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 | "Too many tries. Please wait …" | Wait the minutes shown, then log in again. Forgot your password? Ask the SASO office |
 | "This page isn't for your account" | Your position does not include this page. Officers of two organizations: check *Working in* |
 | "Something went wrong" with a reference | Try again later. If it keeps happening, give the reference to the SASO office |
+
+---
+
+## New in this version
+
+| Who | Where | What |
+|---|---|---|
+| Everyone | *Events* → *Calendar view* | Every organization's events by month |
+| Everyone | *News*, *Events* | A search box; 20 per page |
+| Everyone | Bell icon (top right) | Your notifications; *Mark all as read* |
+| Everyone | *My profile* | *Change password*, *Download my data* |
+| Everyone | Log in → *Forgot your password?* | A link by e-mail, valid 30 minutes, works once |
+| Students | An event page, on the day | Type the code the officers show → *I'm here* |
+| Students | A past event you attended | *My certificate* (print or save as PDF) and *Evaluate the event* (anonymous) |
+| PRO / President | Your event, on the day | *Open attendance* shows the code; *Close attendance* |
+| PRO / President | A past event | *File the report and mark completed* (what happened + attendance) — due in 7 days |
+| PRO / President | Event form | Choose a campus venue; a time already booked is refused |
+| President | *Menu* → *SASO* | *Memos* (acknowledge), *Compliance* (what SASO still needs) |
+| President | *Members* | Choose a school year; *Carry over* last year's members |
+| SASO staff / head | *SASO office* | *Compliance*, *Memos* (send to all or chosen organizations, see who acknowledged) |
+| SASO head | *SASO office* | *Semester report* (print or CSV), *Venues* |

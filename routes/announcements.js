@@ -6,10 +6,22 @@ const announcementVideoModel = require('../models/announcementVideoModel');
 
 const router = express.Router();
 
+// Search and pages (FR-SRC-01): ?q= (up to 80 characters) and ?page= (a whole number)
+const PAGE_SIZE = 20;
+function readListQuery(query) {
+  const q = String(query.q ?? '').trim().slice(0, 80);
+  const page = /^[1-9]\d{0,3}$/.test(String(query.page ?? '')) ? Number(query.page) : 1;
+  return { q, page, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE };
+}
+
+
 router.get('/', async (req, res, next) => {
   try {
-    const announcements = await announcementModel.listPublished();
-    res.render('announcements/index', { title: 'Announcements', announcements });
+    const { q, page, limit, offset } = readListQuery(req.query);
+    const rows = await announcementModel.listPublished(null, { q, limit, offset });
+    res.render('announcements/index', {
+      title: 'Announcements', announcements: rows.slice(0, PAGE_SIZE), q, page, hasNext: rows.length > PAGE_SIZE
+    });
   } catch (err) {
     next(err);
   }

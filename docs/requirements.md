@@ -148,15 +148,15 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 |---|---|---|---|---|---|
 | FR-CAL-01 | 1 | Anyone can view a month calendar of every organization's **published** events, filterable by organization and category; each day lists event title, organization and time. | Public | Must | **Built (F1)** |
 | FR-ACT-01 | 2 | When an event is saved or sent for approval, the server checks for another organization's pending or published event at the **same venue** with an **overlapping** time and refuses with 422, naming the date and venue (not the other event's details if it is not yet published). | Org officers | Must | **Built (F1, defaults C41)** |
-| FR-ACT-02 | 2 | Venues come from a list managed by the SASO admin; "Other / off-campus" skips the conflict check. | SASO admin | Should | Interview |
+| FR-ACT-02 | 2 | Venues come from a list managed by the SASO admin; "Other / off-campus" skips the conflict check. | SASO admin | Should | **Built (F2, C43)** |
 | FR-ACT-03 | 3 | After an event's date, the organization submits a post-activity report (narrative, actual attendance count, photos); only then can the event be marked Completed. | Org PRO / President | Must | **Built (F1, defaults C41)** |
 | FR-ACT-04 | 3 | SASO sees events whose post-activity report is overdue (more than N days after the event; N from the interview, default 7). | SASO moderator, admin | Must | **Built (F1, defaults C41)** |
 | FR-ATT-01 | 4 | An organization officer opens attendance for an event and gets a short code and link; a registered student who is logged in records attendance with the code once (UNIQUE event + student). The QR image is made outside the app (C25). | Org officers, students | Should | **Built (F2, C42)** |
 | FR-ATT-02 | 4 | A student who attended a completed event can open a printable certificate of participation; a student who did not attend gets 404. | Student | Should | **Built (F2, C42)** |
 | FR-EVL-01 | 5 | After a completed event, a student who attended can submit one evaluation (1–5 on three fixed questions, optional comment up to 500 characters). | Student | Should | **Built (F2, C42)** |
 | FR-EVL-02 | 5 | The organization's officers and SASO see the averages as bar charts and the comments without the student's name. | Org officers, SASO | Should | **Built (F2, C42)** |
-| FR-MEM-01 | 6 | SASO posts a memo addressed to all organizations or to chosen organizations. | SASO admin, moderator | Should | Interview |
-| FR-MEM-02 | 6 | Each addressed organization's President acknowledges the memo once; SASO sees which organizations have and have not acknowledged it. | Org President, SASO | Should | Interview |
+| FR-MEM-01 | 6 | SASO posts a memo addressed to all organizations or to chosen organizations. | SASO admin, moderator | Should | **Built (F2, C43)** |
+| FR-MEM-02 | 6 | Each addressed organization's President acknowledges the memo once; SASO sees which organizations have and have not acknowledged it. | Org President, SASO | Should | **Built (F2, C43)** |
 | FR-NOT-01 | 7 | The system creates an in-app notification when a user's submission is approved, returned (with the remarks), or rejected, when a join request is decided, and when a memo arrives. | System | Must | **Built (F1)** |
 | FR-NOT-02 | 7 | The navigation shows the number of unread notifications; opening the inbox lists them newest first; "Mark all read" is a POST. A user sees only their own notifications (404 otherwise). | All users | Must | **Built (F1)** |
 | FR-CMP-01 | 8 | SASO sees a compliance list: each active organization with counts of overdue post-activity reports, overdue liquidation reports and whether this school year's accreditation is approved. | SASO moderator, admin | Must | **Built (F1, defaults C41)** |
@@ -166,9 +166,9 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-PRV-02 | 10 | A logged-in user can open "My data" and download, as JSON, their own profile, memberships, registrations, attendance, evaluations, concerns and transactions. | All users | Must | **Built (F1)** |
 | FR-ACC-01 | 11 | A user can change their password after entering the current one. | All users | Must | **Built (F1)** |
 | FR-ACC-02 | 11 | "Forgot password" e-mails a reset link. The token is random, stored only as a hash, expires after 30 minutes and works once. The page always says "If the e-mail exists, a link was sent" (no account enumeration). | All users | Should | **Built (F2, C42)** |
-| FR-RPT-01 | 12 | SASO admin opens a printable semester report: organizations by status, events proposed / approved / returned / completed, reports submitted and overdue. | SASO admin | Should | Interview |
-| FR-RPT-02 | 12 | The same counts download as a CSV file containing no personal data. | SASO admin | Could | Interview |
-| FR-SRC-01 | 13 | Lists of organizations, events, news and the SASO queue have a keyword search and show 20 items per page with page links. | All users | Should | Proposed |
+| FR-RPT-01 | 12 | SASO admin opens a printable semester report: organizations by status, events proposed / approved / returned / completed, reports submitted and overdue. | SASO admin | Should | **Built (F2, C43)** |
+| FR-RPT-02 | 12 | The same counts download as a CSV file containing no personal data. | SASO admin | Could | **Built (F2, C43)** |
+| FR-SRC-01 | 13 | Lists of organizations, events, news and the SASO queue have a keyword search and show 20 items per page with page links. | All users | Should | **Built (F2, C43)** |
 | FR-DIR-01 | 14 | The public organization directory can be filtered by category and searched by name; each organization shows its logo, adviser, current officers and a "Request to join" button for logged-in students (extends FR-OR-03). | Public, students | Should | Proposed |
 | FR-NTE-01 | 15 | SASO can add dated internal notes to an organization (e.g. warnings). Notes are visible only to SASO roles; anyone else gets 403 (role) or never sees them. | SASO moderator, admin | Could | Interview |
 | FR-AUD-01 | 16 | See FR-SU-03 (superadmin audit log viewer), plus SASO admin sees the log of SASO decisions only. | Superadmin, SASO admin | Should | Proposed |

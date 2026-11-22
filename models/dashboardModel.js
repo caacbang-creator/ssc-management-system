@@ -24,6 +24,7 @@ async function getOrgCounts(orgId, schoolYear) {
   const [rows] = await pool.query(
     `SELECT
        (SELECT COUNT(*) FROM org_members WHERE org_id = ? AND school_year = ? AND status = 'pending') AS members_pending,
+       (SELECT COUNT(*) FROM memo_recipients WHERE org_id = ? AND acknowledged_at IS NULL) AS memos_unacknowledged,
        (SELECT COUNT(*) FROM announcements WHERE org_id = ? AND status = 'draft') AS announcements_draft,
        (SELECT COUNT(*) FROM announcements WHERE org_id = ? AND status = 'pending') AS announcements_pending,
        (SELECT COUNT(*) FROM events WHERE org_id = ? AND status = 'draft') AS events_draft,
@@ -35,7 +36,7 @@ async function getOrgCounts(orgId, schoolYear) {
        (SELECT COUNT(*) FROM resolutions WHERE org_id = ? AND status = 'pending') AS resolutions_pending,
        (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'draft') AS documents_draft,
        (SELECT COUNT(*) FROM documents WHERE org_id = ? AND status = 'pending') AS documents_pending`,
-    [orgId, schoolYear, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId]
+    [orgId, schoolYear, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId]
   );
   return rows[0];
 }

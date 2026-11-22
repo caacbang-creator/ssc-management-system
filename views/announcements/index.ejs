@@ -13,9 +13,11 @@
     <% } %>
   </div>
 
+  <%- include('../partials/list-search', { base: '/announcements', q, label: 'Search the news' }) %>
+
   <% if (announcements.length === 0) { %>
-    <div class="card empty-state">
-      <p>Nothing new right now. Check back soon.</p>
+    <div class="card empty-state section-gap">
+      <p><%= q ? 'No news matches "' + q + '".' : 'Nothing new right now. Check back soon.' %></p>
     </div>
   <% } else { %>
     <%# The newest post is featured (big poster beside the text); the rest go in a poster grid %>
@@ -29,6 +31,8 @@
       </div>
     <% } %>
   <% } %>
+
+  <%- include('../partials/pager', { base: '/announcements', q, page, hasNext }) %>
 
   <div class="page-end">
     <p>Don't miss what's next.</p>

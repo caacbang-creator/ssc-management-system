@@ -1,0 +1,53 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO head only</p>
+      <h1>Campus venues</h1>
+      <p class="page-lead">Organizations choose from this list, and two events cannot book a venue at the same time.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th scope="col">Venue</th><th scope="col">Status</th><th scope="col" class="num">Events</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+          <% venues.forEach((v) => { %>
+            <tr>
+              <td><%= v.name %></td>
+              <td><%= v.is_active ? 'In use' : 'Retired' %></td>
+              <td class="num"><%= v.events %></td>
+              <td>
+                <form method="post" action="/saso/venues/<%= v.id %>/<%= v.is_active ? 'retire' : 'restore' %>" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-secondary btn-sm"><%= v.is_active ? 'Retire' : 'Bring back' %><span class="visually-hidden"> <%= v.name %></span></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <aside class="split-aside" aria-labelledby="add-title">
+      <div class="card">
+        <h2 id="add-title">Add a venue</h2>
+        <%- include('../partials/form-errors') %>
+        <form method="post" action="/saso/venues" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" value="<%= oldName %>" maxlength="150" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Add venue</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>
