@@ -6077,3 +6077,14 @@ img.team-avatar {
 
 .org-bar-links a:hover { border-bottom-color: var(--gold-soft); }
 .org-bar-links a[aria-current="page"] { border-bottom-color: var(--gold); color: var(--gold); }
+
+/* ---------- My organizations (C48) ---------- */
+.my-orgs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 768px) { .my-orgs { grid-template-columns: 1fr 1fr; } }
+.my-org h2 { font-size: var(--text-lg); margin: 0 0 0.25rem; }

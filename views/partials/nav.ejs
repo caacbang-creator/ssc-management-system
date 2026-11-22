@@ -86,6 +86,7 @@
           <% if (user) { %>
             <li class="nav-user">
               <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
+              <a href="/my-organizations"<% if (path === '/my-organizations') { %> aria-current="page"<% } %>>My organizations</a>
               <a href="/notifications"<% if (path === '/notifications') { %> aria-current="page"<% } %>>Notifications<% if (locals.unreadCount > 0) { %> (<%= unreadCount %> unread)<% } %></a>
               <form method="post" action="/logout" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">

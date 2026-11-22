@@ -703,3 +703,12 @@ accessible even if it is not opened in the SSC"). No new package.
 - The student sees their place in line on the event page and their waitlists on *My events*; they can leave it.
 - Known limit: if officers raise an event's capacity, waiting students are not moved up automatically; they can
   register themselves because spots show as open again.
+
+## C48 — My organizations page
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package.
+
+`/my-organizations` (login required) lists every organization the student belongs to or asked to join this
+school year, with the status (pending / active / rejected), the position, and the two newest announcements of
+each active membership. The memberships are the ones `loadUser` already reads with `user_id = ?`; nothing comes
+from the address. Linked from the dashboard and the phone menu.

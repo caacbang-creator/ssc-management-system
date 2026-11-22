@@ -1,0 +1,62 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">School year <%= schoolYearOf().replace('-', '–') %></p>
+      <h1>My organizations</h1>
+      <p class="page-lead">Every organization you belong to or asked to join, with its latest news.</p>
+    </div>
+    <a class="btn btn-primary" href="/orgs">Find an organization <span class="arrow" aria-hidden="true">&rarr;</span></a>
+  </div>
+
+  <% if (organizations.length === 0) { %>
+    <div class="card empty-state">
+      <p>You have not joined an organization this school year. Every student is still part of the Supreme Student Council.</p>
+      <a class="btn btn-secondary" href="/orgs/<%= SSC_ORG_ID %>">Open the SSC</a>
+    </div>
+  <% } else { %>
+    <ul class="my-orgs">
+      <% organizations.forEach(({ org, membership, news }) => { %>
+        <li class="card my-org">
+          <div class="org-title">
+            <%- include('../partials/org-badge', { o: org }) %>
+            <div>
+              <h2><a href="/orgs/<%= org.id %>"><%= org.name %></a></h2>
+              <p class="meta">
+                <%- include('../partials/status-pill', { status: membership.status }) %>
+                <% if (membership.status === 'active') { %>&middot; <%= positionLabels[membership.position] || membership.position %><% } %>
+              </p>
+            </div>
+          </div>
+
+          <% if (membership.status === 'pending') { %>
+            <p class="muted">The organization's President will review your request.</p>
+          <% } else if (membership.status === 'rejected') { %>
+            <p class="muted">Your request was not approved this school year.</p>
+          <% } else if (news.length === 0) { %>
+            <p class="muted">No news yet.</p>
+          <% } else { %>
+            <h3 class="visually-hidden">Latest news of <%= org.acronym %></h3>
+            <ul class="plain-list">
+              <% news.forEach((a) => { %>
+                <li><a href="/announcements/<%= a.id %>"><%= a.title %></a> <span class="meta"><%= formatDate(a.news_date || a.published_at) %></span></li>
+              <% }) %>
+            </ul>
+          <% } %>
+
+          <% if (membership.status === 'active') { %>
+            <p class="action-row">
+              <a class="text-link" href="/announcements?org=<%= org.id %>">All news</a>
+              <a class="text-link" href="/events?org=<%= org.id %>">Events</a>
+              <a class="text-link" href="/documents?org=<%= org.id %>">Documents</a>
+            </p>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

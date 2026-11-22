@@ -265,7 +265,7 @@ app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
 app.use('/items', requireLogin, sscOrg, itemRoutes);
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
-app.use(['/dashboard', '/profile', '/preferences'], requireLogin);
+app.use(['/dashboard', '/profile', '/preferences', '/my-organizations'], requireLogin);
 app.use('/', dashboardRoutes);
 
 // Organization officer pages. The position check is attached here, so every route inside is

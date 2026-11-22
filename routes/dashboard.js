@@ -172,6 +172,23 @@ router.post('/preferences/organization', (req, res) => {
   res.redirect(303, '/dashboard');
 });
 
+// ---------- My organizations (C48): every membership this school year, with each one's latest news ----------
+// Only the student's own memberships (loadUser reads them with user_id = ?); nothing comes from the address.
+router.get('/my-organizations', async (req, res, next) => {
+  try {
+    const organizations = [];
+    for (const m of res.locals.memberships || []) {
+      const org = await organizationModel.findPublicById(m.org_id);
+      if (!org) continue;   // a pending (not yet accredited) organization has no public page
+      const news = m.status === 'active' ? (await announcementModel.listPublished(org.id, { limit: 2 })) : [];
+      organizations.push({ org, membership: m, news });
+    }
+    res.render('dashboard/my-organizations', { title: 'My organizations', organizations });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/profile', async (req, res, next) => {
   try {
     // req.user comes from loadUser and never includes the password hash.
