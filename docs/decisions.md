@@ -723,3 +723,16 @@ once by in-app notification and e-mail (time, venue, and a reminder to cancel so
 "Once" is kept by `event_registrations.reminder_sent_at`: the UPDATE has `AND reminder_sent_at IS NULL`, so two
 overlapping runs cannot both send. A failed run is logged and retried the next hour; it never stops the server.
 A student who registers late (or gets a waitlist spot) the day before is reminded at the next hourly run.
+
+## C50 — Bulk member invite
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+On *Members*, an organization's President pastes up to **100 student numbers** (one per line, or separated by
+spaces, commas or semicolons; same format rule as registration). For this school year only:
+- an active **student** account with no row this year becomes an **active member** (position `member`);
+- a student who had **asked to join** (pending) is approved;
+- an active or rejected row is left as it is and reported as "already listed";
+- a number with no student account is reported as "not found" (SASO accounts have no student number).
+Each student added is notified. An empty list, a bad number or more than 100 is **422** with the text kept.
+The organization is `req.org` (President of the active organization, checked at the mount), never the form.

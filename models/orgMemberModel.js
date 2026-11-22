@@ -140,6 +140,48 @@ async function carryOver(orgId, fromYear, toYear, deciderId) {
   return result.affectedRows;
 }
 
+// Bulk invite (C50): the President adds students by student number as active members of THIS
+// organization for this school year. Only active student accounts are found. A student who asked to
+// join (pending) is approved by this; an active or rejected row of this year is left as it is.
+// Returns { added: [{ studentNo, userId }], already: [student_no], notFound: [student_no] }.
+async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
+  const [found] = await pool.query(
+    "SELECT id, student_no FROM users WHERE student_no IN (?) AND role = 'student' AND is_active = 1",
+    [studentNos]
+  );
+  const byNo = new Map(found.map((u) => [u.student_no.toUpperCase(), u]));
+  const result = { added: [], already: [], notFound: [] };
+  for (const no of studentNos) {
+    const user = byNo.get(no.toUpperCase());
+    if (!user) {
+      result.notFound.push(no);
+      continue;
+    }
+    let added = false;
+    try {
+      // No row this year yet: a new active member. UNIQUE (org, user, year) refuses a second row.
+      await pool.query(
+        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+         VALUES (?, ?, ?, 'member', 'active', ?, NOW())`,
+        [orgId, user.id, schoolYear, deciderId]
+      );
+      added = true;
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      // A row exists: approve it only if it is a pending request (the current status is in the WHERE)
+      const [upd] = await pool.query(
+        `UPDATE org_members SET status = 'active', decided_by = ?, decided_at = NOW()
+         WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'pending'`,
+        [deciderId, orgId, user.id, schoolYear]
+      );
+      added = upd.affectedRows === 1;
+    }
+    if (added) result.added.push({ studentNo: user.student_no, userId: user.id });
+    else result.already.push(user.student_no);
+  }
+  return result;
+}
+
 // SASO admin assigns or replaces an organization's President for a school year (FR-OR-06).
 // In one transaction: the current President becomes a member, then the chosen student becomes
 // the active President (a new row, or their existing row of that year is updated).
@@ -196,6 +238,7 @@ async function findSscOfficer(userId) {
 }
 
 module.exports = {
+  addByStudentNumbers,
   SSC_POSITION_SQL,
   OFFICER_POSITIONS,
   POSITIONS,

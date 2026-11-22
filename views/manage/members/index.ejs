@@ -29,6 +29,27 @@
     <% } %>
   </div>
 
+  <%# Bulk invite (C50): only for the current school year %>
+  <% if (isCurrent) { %>
+    <details class="card section-gap"<% if (bulk.errors.length) { %> open<% } %>>
+      <summary><strong>Add many members at once</strong></summary>
+      <form method="post" action="/manage/members/bulk" class="section-gap-sm" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (bulk.errors.length) { %>
+          <div class="alert alert-error" role="alert">
+            <ul><% bulk.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul>
+          </div>
+        <% } %>
+        <div class="form-field">
+          <label for="studentNos">Student numbers</label>
+          <textarea id="studentNos" name="studentNos" rows="5" maxlength="4000" aria-describedby="studentNos-hint"><%= bulk.studentNos %></textarea>
+          <p class="hint" id="studentNos-hint">One per line (or separated by commas), up to 100. They must already have an account. Each one added is told by notification.</p>
+        </div>
+        <button type="submit" class="btn btn-secondary">Add as members</button>
+      </form>
+    </details>
+  <% } %>
+
   <% if (members.length === 0) { %>
     <div class="card empty-state">
       <p>No members or requests for this school year yet.</p>

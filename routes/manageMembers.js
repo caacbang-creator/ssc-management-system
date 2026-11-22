@@ -27,7 +27,10 @@ function notFound(res) {
 
 // ?year= shows an earlier school year's roster, read-only (FR-TRM-01). Only a year this
 // organization has members in is accepted; anything else shows the current year.
-router.get('/', async (req, res, next) => {
+router.get('/', (req, res, next) => renderMembers(req, res, next));
+
+// The members page; status 422 with errors and the typed text after a bad bulk invite
+async function renderMembers(req, res, next, status = 200, bulk = { errors: [], studentNos: '' }) {
   try {
     const currentYear = req.app.locals.schoolYearOf();
     const years = await orgMemberModel.listYears(req.org.id);
@@ -35,7 +38,8 @@ router.get('/', async (req, res, next) => {
     const schoolYear = years.includes(req.query.year) ? req.query.year : currentYear;
     const members = await orgMemberModel.listForOrg(req.org.id, schoolYear);
     const lastYear = orgMemberModel.previousSchoolYear(currentYear);
-    res.render('manage/members/index', {
+    res.status(status).render('manage/members/index', {
+      bulk,
       title: `${req.org.acronym} members`,
       members,
       schoolYear,
@@ -45,6 +49,40 @@ router.get('/', async (req, res, next) => {
       lastYear,
       positions: assignablePositions(req.org.id)
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// ---------- Bulk invite (C50) ----------
+// Student numbers separated by new lines, spaces, commas or semicolons; up to 100 at once.
+const BULK_MAX = 100;
+const STUDENT_NO_PATTERN = /^[A-Za-z0-9-]{4,20}$/;   // the same rule as registration (routes/auth.js)
+
+router.post('/bulk', async (req, res, next) => {
+  try {
+    const text = String(req.body.studentNos ?? '').trim();
+    const errors = [];
+    const parts = text.split(/[\s,;]+/).filter(Boolean);
+    const unique = [...new Map(parts.map((p) => [p.toUpperCase(), p])).values()];
+    const invalid = unique.filter((p) => !STUDENT_NO_PATTERN.test(p));
+    if (text.length > 4000) errors.push('The list is too long: paste up to 100 student numbers at a time.');
+    else if (unique.length === 0) errors.push('Paste at least one student number.');
+    else if (unique.length > BULK_MAX) errors.push(`Paste up to ${BULK_MAX} student numbers at a time (you pasted ${unique.length}).`);
+    else if (invalid.length > 0) errors.push(`These are not student numbers: ${invalid.slice(0, 10).join(', ')}${invalid.length > 10 ? ' …' : ''}`);
+    if (errors.length > 0) return await renderMembers(req, res, next, 422, { errors, studentNos: text.slice(0, 4000) });
+
+    const schoolYear = req.app.locals.schoolYearOf();
+    const result = await orgMemberModel.addByStudentNumbers(req.org.id, unique, schoolYear, req.user.id);
+    for (const a of result.added) {
+      await notify(a.userId, `You were added to ${req.org.acronym} as a member for ${schoolYear}.`, '/my-organizations');
+    }
+    await auditModel.record(req, 'org.member.bulk_add', { orgId: req.org.id, details: `${result.added.length} added` });
+    const parts2 = [`${result.added.length} member${result.added.length === 1 ? '' : 's'} added.`];
+    if (result.already.length) parts2.push(`Already listed this year: ${result.already.join(', ')}.`);
+    if (result.notFound.length) parts2.push(`No student account found: ${result.notFound.join(', ')}.`);
+    req.session.flash = { type: result.notFound.length ? 'error' : 'success', message: parts2.join(' ') };
+    res.redirect(303, '/manage/members');
   } catch (err) {
     next(err);
   }
