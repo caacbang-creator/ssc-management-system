@@ -151,6 +151,8 @@ async function register(eventId, userId) {
       'INSERT INTO event_registrations (event_id, user_id) VALUES (?, ?)',
       [eventId, userId]
     );
+    // Waiting for this event? Not any more (C47)
+    await conn.query('DELETE FROM event_waitlist WHERE event_id = ? AND user_id = ?', [eventId, userId]);
     await conn.commit();
     return 'ok';
   } catch (err) {

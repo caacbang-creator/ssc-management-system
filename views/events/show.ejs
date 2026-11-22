@@ -93,10 +93,32 @@
           </form>
         <% } else if (registered) { %>
           <p class="alert alert-success"><strong>You're in!</strong> See you there.</p>
+          <%# Cancelling is allowed until the day before (C47); the server checks the date again %>
+          <% if (event.status === 'published' && event.event_date > todayText) { %>
+            <form method="post" action="/events/<%= event.id %>/cancel" class="section-gap-sm">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-secondary btn-sm">Cancel my registration</button>
+            </form>
+            <p class="hint">Can't come? Cancel so the next student on the waitlist gets your spot.</p>
+          <% } %>
         <% } else if (!isOpen) { %>
           <p class="muted">Registration is closed.</p>
+        <% } else if (spotsLeft <= 0 && waitPlace) { %>
+          <p class="alert alert-info"><strong>You're number <%= waitPlace %> on the waitlist.</strong> We'll tell you if a spot opens up.</p>
+          <form method="post" action="/events/<%= event.id %>/waitlist/leave">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-secondary btn-sm">Leave the waitlist</button>
+          </form>
         <% } else if (spotsLeft <= 0) { %>
-          <p class="muted">Sorry, this event is full.</p>
+          <p class="muted">This event is full<%= waitCount > 0 ? `, and ${waitCount} ${waitCount === 1 ? 'student is' : 'students are'} waiting` : '' %>.</p>
+          <% if (currentUser) { %>
+            <form method="post" action="/events/<%= event.id %>/waitlist">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary">Join the waitlist</button>
+            </form>
+          <% } else { %>
+            <a class="btn btn-primary" href="/login">Log in to join the waitlist</a>
+          <% } %>
         <% } else if (!currentUser) { %>
           <a class="btn btn-primary" href="/login">Log in to register <span class="arrow" aria-hidden="true">&rarr;</span></a>
         <% } else { %>

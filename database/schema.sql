@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS event_waitlist;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS password_resets;
@@ -866,4 +867,22 @@ CREATE TABLE closed_school_years (
   closed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_closed_years_user FOREIGN KEY (closed_by) REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT chk_closed_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- event_waitlist (C47): students waiting for a spot at a full event, first come first served.
+-- When a registered student cancels, the first one waiting is registered automatically.
+-- UNIQUE: once per event. CASCADE like event_registrations (the list means nothing without the event).
+-- ---------------------------------------------------------------
+CREATE TABLE event_waitlist (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_waitlist (event_id, user_id),
+  INDEX idx_waitlist_user (user_id),
+  CONSTRAINT fk_waitlist_event FOREIGN KEY (event_id)
+    REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_waitlist_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

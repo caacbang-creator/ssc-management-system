@@ -8,6 +8,8 @@ const evaluationModel = require('../models/evaluationModel');
 const { certificatePdf } = require('../pdf');
 const { requireLogin } = require('../middleware/auth');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
+const waitlistModel = require('../models/waitlistModel');
+const { notify } = require('../notify');
 
 const router = express.Router();
 
@@ -48,7 +50,8 @@ router.get('/', publicOrg, async (req, res, next) => {
 router.get('/my-registrations', requireLogin, async (req, res, next) => {
   try {
     const registrations = await eventModel.listRegistrationsForUser(req.user.id);
-    res.render('events/my', { title: 'My event registrations', registrations });
+    const waiting = await waitlistModel.listForUser(req.user.id);
+    res.render('events/my', { title: 'My event registrations', registrations, waiting });
   } catch (err) {
     next(err);
   }
@@ -63,10 +66,13 @@ router.get('/:id', async (req, res, next) => {
     const registered = req.user ? await eventModel.isRegistered(id, req.user.id) : false;
     const attended = req.user ? await attendanceModel.hasAttended(id, req.user.id) : false;
     const evaluated = attended ? await evaluationModel.hasEvaluated(id, req.user.id) : false;
+    // Waitlist (C47): this student's place in line, and how many are waiting
+    const waitPlace = req.user && !registered ? await waitlistModel.position(id, req.user.id) : null;
+    const waitCount = await waitlistModel.countForEvent(id);
     // The gallery is part of the documentation, so only completed events show photos
     const photos = event.status === 'completed' ? await eventPhotoModel.listForEvent(id) : [];
     const videos = event.status === 'completed' ? await eventVideoModel.listForEvent(id) : [];
-    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos });
+    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos, waitPlace, waitCount });
   } catch (err) {
     next(err);
   }
@@ -92,6 +98,63 @@ router.post('/:id/register', requireLogin, async (req, res, next) => {
       duplicate: { type: 'error', message: 'You are already registered for this event.' }
     };
     req.session.flash = messages[result];
+    res.redirect(303, `/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Cancelling and the waitlist (C47) ----------
+// Cancel my own registration (until the day before). The freed spot goes to the first student
+// waiting, who is told by notification and e-mail.
+router.post('/:id/cancel', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const result = await waitlistModel.cancelRegistration(id, req.user.id);
+    if (!result.cancelled) {
+      req.session.flash = { type: 'error', message: 'There is no registration of yours to cancel, or the event is today or over.' };
+      return res.redirect(303, `/events/${id}`);
+    }
+    if (result.promotedUserId) {
+      await notify(result.promotedUserId, `A spot opened up: you are now registered for ${result.title}.`, `/events/${id}`,
+        ['You were first on the waitlist. If you can no longer come, please cancel so the next student gets the spot.']);
+    }
+    req.session.flash = { type: 'success', message: 'Your registration is cancelled.' };
+    res.redirect(303, `/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/waitlist', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findPublicById(id) : null;
+    if (!event) return notFound(res);
+    const result = await waitlistModel.join(id, req.user.id);
+    const messages = {
+      ok: { type: 'success', message: "You're on the waitlist. We'll tell you if a spot opens up." },
+      closed: { type: 'error', message: 'Registration is closed for this event.' },
+      not_full: { type: 'error', message: 'There are still spots left: register instead.' },
+      registered: { type: 'error', message: 'You are already registered for this event.' },
+      duplicate: { type: 'error', message: 'You are already on the waitlist.' }
+    };
+    req.session.flash = messages[result];
+    res.redirect(303, `/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/waitlist/leave', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const left = await waitlistModel.leave(id, req.user.id);
+    req.session.flash = left
+      ? { type: 'success', message: 'You left the waitlist.' }
+      : { type: 'error', message: 'You were not on the waitlist.' };
     res.redirect(303, `/events/${id}`);
   } catch (err) {
     next(err);

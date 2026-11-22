@@ -689,3 +689,17 @@ accessible even if it is not opened in the SSC"). No new package.
 - The searches and page links keep `?org=`, so a search never leaves the organization.
 - The **calendar stays campus-wide** (SASO's view, filterable by organization). The student dashboard shows news
   and events of the SSC (every student's council) and of the organizations the student is an active member of.
+
+## C47 — Event waitlist and cancelling a registration
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+- A student can **cancel their own registration until the day before** the event (on the day, attendance has
+  started and the spot can no longer be passed on). Ownership is in the SQL (`WHERE event_id = ? AND user_id = ?`).
+- When an event is **full**, a logged-in student can join its **waitlist** (`event_waitlist`, UNIQUE per event and
+  student). It is refused while spots are left, for a student already registered, and when registration is closed.
+- When a registered student cancels, **the first student waiting is registered automatically** in the same
+  transaction (event row locked with `FOR UPDATE`), leaves the waitlist, and is told by notification and e-mail.
+- The student sees their place in line on the event page and their waitlists on *My events*; they can leave it.
+- Known limit: if officers raise an event's capacity, waiting students are not moved up automatically; they can
+  register themselves because spots show as open again.
