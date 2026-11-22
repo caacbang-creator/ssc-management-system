@@ -739,6 +739,28 @@ async function main() {
       [SSC, paolo, schoolYear, dayFromToday(-20), treasurer]
     );
 
+    // ---------- C47 / C52 demo (fake): a full event with a waitlist, and a concern sent to CCS-SC ----------
+    const [fullEvent] = await conn.query(
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
+         status, created_by, reviewed_by, saso_endorsed_by, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 2, 'published', ?, ?, ?, NOW())`,
+      [SSC, 'Campus Clean-up Drive', 'A morning of cleaning the campus grounds together. Only two slots in this sample.',
+        'Main gate', dayFromToday(10), '07:00', '10:00', pro, vpInternal, ids.sasoModerator]
+    );
+    for (const userId of [ids.aisha, liza]) {
+      await conn.query('INSERT INTO event_registrations (event_id, user_id) VALUES (?, ?)', [fullEvent.insertId, userId]);
+    }
+    await conn.query('INSERT INTO event_waitlist (event_id, user_id) VALUES (?, ?)', [fullEvent.insertId, paolo]);
+    const [ccsConcern] = await conn.query(
+      `INSERT INTO concerns (org_id, user_id, category, subject, message, status)
+       VALUES (?, ?, 'facilities', ?, ?, 'submitted')`,
+      [CCS, ids.aisha, 'Computer Lab 2 projector is dim', 'The projector in Computer Lab 2 is hard to read from the back rows.']
+    );
+    await conn.query(
+      "UPDATE concerns SET reference_no = CONCAT('C-', YEAR(created_at), '-', LPAD(id, 4, '0')) WHERE id = ?",
+      [ccsConcern.insertId]
+    );
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

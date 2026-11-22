@@ -111,4 +111,14 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 | SASO staff / head | *Archive* | Closed school years, read-only |
 | SASO head | *Forms*; *Archive* → *Close a school year* | Publish PDF forms; close a finished year (its reports and accreditations become read-only) |
 | President | *Menu* → *Organization profile* | Edit the description and adviser; upload or remove the logo |
-| Everyone | *Organizations* → choose one | Its own menu bar shows its News, Events, Officers and Documents (the SSC also has Concerns and Services) |
+| Everyone | *Organizations* → choose one | Its own menu bar shows its News, Events, Officers, Documents and *Send a concern* (the SSC also has Services) |
+| Student | Event page → *Cancel my registration* | Until the day before; the first student on the waitlist gets the spot |
+| Student | Full event → *Join the waitlist* | See your place in line; *My events* lists your waitlists |
+| Student | *Dashboard* → *My organizations* | Your memberships this school year, with each one's latest news |
+| Student | (automatic) | A reminder notification and e-mail the day before each event you registered for |
+| Student | *Concerns* → *Raise a concern* → *Send it to* | Choose the SSC or your college's council |
+| President | *Members* → *Add many members at once* | Paste up to 100 student numbers |
+| President | *Members* → *Hand over the presidency* | Nominate an active member; the SASO head decides |
+| PRO, VP Internal, President | *Menu* → *Concerns* | The concerns sent to your own council |
+| SASO head | *SASO office* → *Presidency handovers waiting* | Approve or reject (remarks needed) on the organization's page |
+| SASO staff | *SASO office* | Charts: approved events per month and compliance per organization |

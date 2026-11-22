@@ -23,7 +23,7 @@ const MUTATIONS = [
     'login limit: never blocks'],
   ['routes/auth.js', 'if (!user || !passwordOk || !user.is_active) {', 'if (!user || !passwordOk) {',
     'login: a locked account can still log in'],
-  ['models/sasoReviewModel.js', "WHERE id = ? AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL`", "WHERE id = ? AND status = 'saso_review'`",
+  ['models/sasoReviewModel.js', "AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL ${closedGuard(kind)}", "AND status = 'saso_review' ${closedGuard(kind)}",
     'SASO: the head can approve without a moderator\'s endorsement'],
   ['models/accreditationModel.js', 'AND NOT EXISTS (SELECT 1 FROM accreditation_items i WHERE i.accreditation_id = a.id AND i.is_received = 0)`', '`',
     'accreditation: approved with documents missing'],
@@ -60,6 +60,7 @@ for (const [file, find, replace, meaning] of MUTATIONS) {
   const original = fs.readFileSync(full, 'utf8');
   if (original.split(find).length !== 2) {
     results.push([meaning, 'NOT FOUND (update this script)']);
+    console.log(`${'NOT FOUND (update this script)'.padEnd(30)} ${meaning}`);
     continue;
   }
   try {
