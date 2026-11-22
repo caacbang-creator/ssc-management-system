@@ -300,6 +300,7 @@ CREATE TABLE event_registrations (
   event_id INT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
   registered_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reminder_sent_at DATETIME NULL,   -- C49: the day-before reminder was sent (once)
   UNIQUE KEY uq_registration (event_id, user_id),
   INDEX idx_registrations_user (user_id),
   CONSTRAINT fk_registrations_event FOREIGN KEY (event_id)

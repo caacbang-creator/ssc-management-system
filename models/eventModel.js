@@ -370,7 +370,33 @@ async function listRegistrants(orgId, eventId) {
   return rows;
 }
 
+// ---------- Day-before reminders (C49) ----------
+// Registrations for a published event happening TOMORROW whose reminder was not sent yet
+async function listDueReminders() {
+  const [rows] = await pool.query(
+    `SELECT r.id, r.user_id, e.id AS event_id, e.title, e.start_time, e.venue, o.acronym AS org_acronym
+     FROM event_registrations r
+     JOIN events e ON e.id = r.event_id
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.status = 'published' AND e.event_date = CURDATE() + INTERVAL 1 DAY
+       AND r.reminder_sent_at IS NULL`
+  );
+  return rows;
+}
+
+// Claims one reminder. "AND reminder_sent_at IS NULL" makes it work once: if two runs overlap,
+// only one of them changes the row (affectedRows 1), so the student is never told twice.
+async function markReminded(registrationId) {
+  const [result] = await pool.query(
+    'UPDATE event_registrations SET reminder_sent_at = NOW() WHERE id = ? AND reminder_sent_at IS NULL',
+    [registrationId]
+  );
+  return result.affectedRows === 1;
+}
+
 module.exports = {
+  listDueReminders,
+  markReminded,
   listUpcoming,
   listForCalendar,
   findVenueConflict,

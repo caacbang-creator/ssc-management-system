@@ -712,3 +712,14 @@ accessible even if it is not opened in the SSC"). No new package.
 school year, with the status (pending / active / rejected), the position, and the two newest announcements of
 each active membership. The memberships are the ones `loadUser` already reads with `user_id = ?`; nothing comes
 from the address. Linked from the dashboard and the phone menu.
+
+## C49 — Day-before event reminders
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package (uses the e-mail of C37).
+
+`reminders.js` runs when the server starts and then every hour (`server.js`, so the tests never start it). It finds
+registrations for a **published** event happening **tomorrow** that were not reminded yet, and tells each student
+once by in-app notification and e-mail (time, venue, and a reminder to cancel so the waitlist moves, C47).
+"Once" is kept by `event_registrations.reminder_sent_at`: the UPDATE has `AND reminder_sent_at IS NULL`, so two
+overlapping runs cannot both send. A failed run is logged and retried the next hour; it never stops the server.
+A student who registers late (or gets a waitlist spot) the day before is reminded at the next hourly run.
