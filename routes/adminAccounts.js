@@ -5,6 +5,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
+const { destroyUserSessions } = require('../sessionStore');
 
 const router = express.Router();
 const OFFICE_ROLES = ['saso_moderator', 'saso_admin', 'superadmin'];
@@ -116,6 +117,8 @@ async function setActive(req, res, next, active) {
       return res.redirect(303, '/admin/accounts');
     }
     await auditModel.record(req, active ? 'account.unlock' : 'account.lock', { targetType: 'user', targetId: id });
+    // A locked person is logged out on every device at once, not only on their next click
+    if (!active) await destroyUserSessions(id);
     req.session.flash = { type: 'success', message: `${target.first_name} ${target.last_name}'s account is ${active ? 'unlocked' : 'locked'}.` };
     const back = String(req.body.q ?? '').trim().slice(0, 80);
     res.redirect(303, back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts');

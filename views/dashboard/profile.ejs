@@ -36,6 +36,17 @@
     <% } %>
     <p class="hint">Something wrong here? Let the SASO office know and they'll fix it.</p>
   </section>
+
+  <section class="card" aria-labelledby="account-title">
+    <h2 id="account-title">Account and privacy</h2>
+    <div class="action-row">
+      <a class="btn btn-secondary" href="/profile/password">Change password</a>
+      <%# A normal link: the browser downloads the file. Nothing changes, so GET is right %>
+      <a class="btn btn-secondary" href="/profile/data" download>Download my data</a>
+    </div>
+    <p class="hint">"Download my data" saves everything this system stores about you in one file
+      (your right of access under the Data Privacy Act). <a href="/privacy">Privacy notice</a></p>
+  </section>
 </main>
 
 <%- include('../partials/foot') %>

@@ -67,7 +67,7 @@ async function listForManage(orgId, status) {
 
 async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT a.id, a.org_id, a.title, a.category, a.body, a.status, a.review_remarks,
+    `SELECT a.id, a.org_id, a.created_by, a.title, a.category, a.body, a.status, a.review_remarks,
             a.news_date, a.published_at, a.created_at, a.updated_at,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name

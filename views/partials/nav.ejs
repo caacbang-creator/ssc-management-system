@@ -9,7 +9,7 @@
     { href: '/orgs', label: 'Organizations' },
     { href: '/about', label: 'SSC' },
     { href: '/announcements', label: 'News' },
-    { href: '/events', label: 'Events' },
+    { href: '/events', label: 'Events', also: ['/calendar'] },   // the calendar is another view of events
     { href: '/concerns', label: 'Concerns' },
     { href: '/transactions', label: 'Services', also: ['/items'] },  // the borrowing catalog is a service too
     { href: '/documents', label: 'Documents' }
@@ -51,6 +51,7 @@
         <%# Office check-in is in the officer sidebar and on the dashboard, so the top menu stays one line %>
         <% if (user) { %>
           <li class="nav-user">
+            <%- include('notification-link', { path }) %>
             <form method="post" action="/logout" class="inline-form">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="link-button">Log out</button>
@@ -86,6 +87,7 @@
           <% if (user) { %>
             <li class="nav-user">
               <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
+              <a href="/notifications"<% if (path === '/notifications') { %> aria-current="page"<% } %>>Notifications<% if (locals.unreadCount > 0) { %> (<%= unreadCount %> unread)<% } %></a>
               <form method="post" action="/logout" class="inline-form">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="link-button">Log out</button>

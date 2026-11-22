@@ -4,6 +4,7 @@
 //   writers (PRO, President): create, edit, delete drafts, submit
 //   reviewers (VP Internal, President): approve, return with remarks, unpublish
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const announcementModel = require('../models/announcementModel');
 const announcementPhotoModel = require('../models/announcementPhotoModel');
 const announcementVideoModel = require('../models/announcementVideoModel');
@@ -224,6 +225,8 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await announcementModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be approved.');
+    const decided = await announcementModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your announcement "${decided.title}" was approved and published.`, `/manage/announcements/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Announcement approved and published.' };
     res.redirect(303, `/manage/announcements/${id}`);
   } catch (err) {
@@ -249,6 +252,8 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     }
     const changed = await announcementModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be returned.');
+    const decided = await announcementModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your announcement "${decided.title}" was returned to you with remarks.`, `/manage/announcements/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `/manage/announcements/${id}`);
   } catch (err) {

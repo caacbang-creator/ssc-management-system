@@ -61,6 +61,55 @@ async function findPasswordHash(id) {
   return rows[0] ? rows[0].password_hash : null;
 }
 
+// "My data" (FR-PRV-02, RA 10173 right of access): everything stored about ONE user, read only by
+// user_id = ?. Never the password hash. Anonymous concerns have user_id NULL, so they are not
+// linked to anyone and are not included.
+async function exportOwnData(userId) {
+  const q = async (sql) => (await pool.query(sql, [userId]))[0];
+  const [profile] = await q(
+    `SELECT student_no, first_name, last_name, email, role, privacy_consent_at, created_at
+     FROM users WHERE id = ?`
+  );
+  return {
+    exported_at: new Date().toISOString(),
+    profile,
+    memberships: await q(
+      `SELECT o.name AS organization, m.school_year, m.position, m.status, m.created_at, m.decided_at
+       FROM org_members m JOIN organizations o ON o.id = m.org_id
+       WHERE m.user_id = ? ORDER BY m.school_year DESC, o.name`
+    ),
+    event_registrations: await q(
+      `SELECT e.title AS event, e.event_date, r.registered_at
+       FROM event_registrations r JOIN events e ON e.id = r.event_id
+       WHERE r.user_id = ? ORDER BY e.event_date DESC`
+    ),
+    concerns: await q(
+      `SELECT reference_no, category, subject, message, status, response, responded_at, created_at
+       FROM concerns WHERE user_id = ? ORDER BY created_at DESC`
+    ),
+    service_requests: await q(
+      `SELECT reference_no, type, purpose, preferred_date, preferred_time, quantity, return_date,
+              status, remarks, created_at
+       FROM transactions WHERE user_id = ? ORDER BY created_at DESC`
+    ),
+    item_loans: await q(
+      `SELECT i.name AS item, l.quantity, l.released_at, l.due_date, l.returned_at, l.return_condition
+       FROM item_loans l JOIN items i ON i.id = l.item_id
+       WHERE l.borrower_id = ? ORDER BY l.released_at DESC`
+    ),
+    office_duty_logs: await q(
+      `SELECT log_type, log_date, time_in, time_out, is_late
+       FROM office_logs WHERE user_id = ? ORDER BY log_date DESC`
+    )
+  };
+}
+
+// Change password (FR-ACC-01): the route has already checked the current password with bcrypt
+async function setPassword(id, passwordHash) {
+  const [result] = await pool.query('UPDATE users SET password_hash = ? WHERE id = ? AND is_active = 1', [passwordHash, id]);
+  return result.affectedRows;
+}
+
 // Name and e-mail for a notification (C37). Locked accounts get no mail.
 async function findContact(id) {
   const [rows] = await pool.query('SELECT first_name, email FROM users WHERE id = ? AND is_active = 1', [id]);
@@ -150,6 +199,8 @@ module.exports = {
   setActive,
   findById,
   findContact,
+  setPassword,
+  exportOwnData,
   findByStudentNo,
   findPasswordHash,
   findByEmailForLogin,

@@ -4,6 +4,7 @@
 //   publisher (President): publish, return with remarks, unpublish
 //   VP Internal: read-only
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const resolutionModel = require('../models/resolutionModel');
 const { requireOrgRole } = require('../middleware/auth');
 const {
@@ -196,6 +197,8 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await resolutionModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be published.');
+    const decided = await resolutionModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your resolution "${decided.title}" was published.`, `/manage/resolutions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Resolution published on the SSC Documents page.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -218,6 +221,8 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await resolutionModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be returned.');
+    const decided = await resolutionModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your resolution "${decided.title}" was returned to you with remarks.`, `/manage/resolutions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {

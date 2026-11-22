@@ -7,6 +7,7 @@
 // A report's totals are computed from its lines; the year's spending is computed against
 // the annual budget (C18). Nothing is typed in twice.
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
@@ -498,6 +499,8 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await financialReportModel.sendToSaso(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be sent to SASO.');
+    const decided = await financialReportModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your financial report "${decided.title}" was sent to SASO.`, `/manage/financial-reports/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Report sent to SASO. It is published when SASO acknowledges it.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -520,6 +523,8 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await financialReportModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be returned.');
+    const decided = await financialReportModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your financial report "${decided.title}" was returned to you with remarks.`, `/manage/financial-reports/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {

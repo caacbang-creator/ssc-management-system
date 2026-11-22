@@ -7,6 +7,7 @@
 //                  -> requireSscRole (the SSC, which runs the campus services, C29)
 const userModel = require('../models/userModel');
 const orgMemberModel = require('../models/orgMemberModel');
+const notificationModel = require('../models/notificationModel');
 const { SSC_ORG_ID } = require('../models/organizationModel');
 
 function forbidden(res) {
@@ -37,6 +38,7 @@ async function loadUser(req, res, next) {
   res.locals.activeOrg = null;
   res.locals.orgPosition = null;
   res.locals.sscPosition = null;
+  res.locals.unreadCount = 0;
   try {
     if (!req.session.userId) return next();
     const user = await userModel.findById(req.session.userId);
@@ -67,6 +69,8 @@ async function loadUser(req, res, next) {
     res.locals.activeOrg = req.org;
     res.locals.orgPosition = req.org ? req.org.position : null;
     res.locals.sscPosition = req.sscPosition;
+    // The number beside Notifications in the header (FR-NOT-02)
+    res.locals.unreadCount = await notificationModel.countUnread(user.id);
     next();
   } catch (err) {
     next(err);

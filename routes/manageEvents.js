@@ -4,6 +4,7 @@
 //   writers (PRO, President): create, edit, delete drafts, submit, complete, documentation
 //   reviewers (VP Internal, President): approve, return with remarks, cancel
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
 const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
@@ -261,6 +262,8 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await eventModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
+    const decided = await eventModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was approved and sent to SASO.`, `/manage/events/${decided.id}`);
     req.session.flash = {
       type: 'success',
       message: 'Approved and sent to SASO. It is published when the SASO head approves the activity.'
@@ -287,6 +290,8 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     }
     const changed = await eventModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be returned.');
+    const decided = await eventModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was returned to you with remarks.`, `/manage/events/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {

@@ -146,7 +146,7 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 
 | ID | # | Requirement | Who | Priority | Status |
 |---|---|---|---|---|---|
-| FR-CAL-01 | 1 | Anyone can view a month calendar of every organization's **published** events, filterable by organization and category; each day lists event title, organization and time. | Public | Must | Proposed |
+| FR-CAL-01 | 1 | Anyone can view a month calendar of every organization's **published** events, filterable by organization and category; each day lists event title, organization and time. | Public | Must | **Built (F1)** |
 | FR-ACT-01 | 2 | When an event is saved or sent for approval, the server checks for another organization's pending or published event at the **same venue** with an **overlapping** time and refuses with 422, naming the date and venue (not the other event's details if it is not yet published). | Org officers | Must | Interview |
 | FR-ACT-02 | 2 | Venues come from a list managed by the SASO admin; "Other / off-campus" skips the conflict check. | SASO admin | Should | Interview |
 | FR-ACT-03 | 3 | After an event's date, the organization submits a post-activity report (narrative, actual attendance count, photos); only then can the event be marked Completed. | Org PRO / President | Must | Interview |
@@ -157,14 +157,14 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-EVL-02 | 5 | The organization's officers and SASO see the averages as bar charts and the comments without the student's name. | Org officers, SASO | Should | Interview |
 | FR-MEM-01 | 6 | SASO posts a memo addressed to all organizations or to chosen organizations. | SASO admin, moderator | Should | Interview |
 | FR-MEM-02 | 6 | Each addressed organization's President acknowledges the memo once; SASO sees which organizations have and have not acknowledged it. | Org President, SASO | Should | Interview |
-| FR-NOT-01 | 7 | The system creates an in-app notification when a user's submission is approved, returned (with the remarks), or rejected, when a join request is decided, and when a memo arrives. | System | Must | Proposed |
-| FR-NOT-02 | 7 | The navigation shows the number of unread notifications; opening the inbox lists them newest first; "Mark all read" is a POST. A user sees only their own notifications (404 otherwise). | All users | Must | Proposed |
+| FR-NOT-01 | 7 | The system creates an in-app notification when a user's submission is approved, returned (with the remarks), or rejected, when a join request is decided, and when a memo arrives. | System | Must | **Built (F1)** |
+| FR-NOT-02 | 7 | The navigation shows the number of unread notifications; opening the inbox lists them newest first; "Mark all read" is a POST. A user sees only their own notifications (404 otherwise). | All users | Must | **Built (F1)** |
 | FR-CMP-01 | 8 | SASO sees a compliance list: each active organization with counts of overdue post-activity reports, overdue liquidation reports and whether this school year's accreditation is approved. | SASO moderator, admin | Must | Interview |
 | FR-CMP-02 | 8 | Each organization's President sees the same compliance items for their own organization only. | Org President | Should | Interview |
 | FR-TRM-01 | 9 | Every position is held for a school year; a new school year's officers are added without deleting the previous year's, and the public directory shows the current year. | Org President, SASO | Must | Interview |
-| FR-PRV-01 | 10 | Registration shows a privacy notice (what is collected, why, how long it is kept, how to exercise rights) and requires a consent checkbox; the time of consent is stored. | Student | Must | Proposed |
-| FR-PRV-02 | 10 | A logged-in user can open "My data" and download, as JSON, their own profile, memberships, registrations, attendance, evaluations, concerns and transactions. | All users | Must | Proposed |
-| FR-ACC-01 | 11 | A user can change their password after entering the current one. | All users | Must | Proposed |
+| FR-PRV-01 | 10 | Registration shows a privacy notice (what is collected, why, how long it is kept, how to exercise rights) and requires a consent checkbox; the time of consent is stored. | Student | Must | **Built (F1)** |
+| FR-PRV-02 | 10 | A logged-in user can open "My data" and download, as JSON, their own profile, memberships, registrations, attendance, evaluations, concerns and transactions. | All users | Must | **Built (F1)** |
+| FR-ACC-01 | 11 | A user can change their password after entering the current one. | All users | Must | **Built (F1)** |
 | FR-ACC-02 | 11 | "Forgot password" e-mails a reset link. The token is random, stored only as a hash, expires after 30 minutes and works once. The page always says "If the e-mail exists, a link was sent" (no account enumeration). | All users | Should | Proposed |
 | FR-RPT-01 | 12 | SASO admin opens a printable semester report: organizations by status, events proposed / approved / returned / completed, reports submitted and overdue. | SASO admin | Should | Interview |
 | FR-RPT-02 | 12 | The same counts download as a CSV file containing no personal data. | SASO admin | Could | Interview |

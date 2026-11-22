@@ -1,7 +1,12 @@
 // Dashboard and profile for logged-in users.
 // Mounted in app.js with requireLogin.
 const express = require('express');
+const bcrypt = require('bcrypt');
 const dashboardModel = require('../models/dashboardModel');
+const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
+const { loginLimiter } = require('../middleware/security');
+const { destroyUserSessions } = require('../sessionStore');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 
@@ -164,6 +169,66 @@ router.post('/preferences/organization', (req, res) => {
 router.get('/profile', (req, res) => {
   // req.user comes from loadUser and never includes the password hash
   res.render('dashboard/profile', { title: 'My profile' });
+});
+
+// ---------- My data (FR-PRV-02): a copy of everything stored about me, as a file ----------
+// A download for the user to keep, not an API: the browser saves it as my-data.json.
+router.get('/profile/data', async (req, res, next) => {
+  try {
+    const data = await userModel.exportOwnData(req.user.id);
+    await auditModel.record(req, 'privacy.data_export', { targetType: 'user', targetId: req.user.id });
+    res.set('Content-Disposition', 'attachment; filename="my-data.json"');
+    res.set('Cache-Control', 'no-store');   // personal data: the browser must not keep a cached copy
+    res.type('application/json').send(JSON.stringify(data, null, 2));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Change password (FR-ACC-01) ----------
+function renderPassword(res, status, errors) {
+  return res.status(status).render('dashboard/password', { title: 'Change password', errors });
+}
+
+router.get('/profile/password', (req, res) => renderPassword(res, 200, []));
+
+router.post('/profile/password', async (req, res, next) => {
+  try {
+    const current = String(req.body.currentPassword ?? '');
+    const password = String(req.body.password ?? '');
+    const confirm = String(req.body.confirmPassword ?? '');
+
+    // Guessing the current password counts toward the same limit as the login page
+    if (loginLimiter.blockedMinutes(req, req.user.email) > 0) {
+      return renderPassword(res, 429, ['Too many wrong tries. Please wait a few minutes and try again.']);
+    }
+    const errors = [];
+    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    if (password !== confirm) errors.push('The two new passwords do not match.');
+    if (password === current) errors.push('Choose a new password that is different from the current one.');
+    // Checked last, so a wrong current password is never confused with a short new one
+    const hash = await userModel.findPasswordHash(req.user.id);
+    if (!hash || !(await bcrypt.compare(current, hash))) {
+      loginLimiter.fail(req, req.user.email);
+      errors.unshift('Your current password is not correct.');
+    }
+    // The password fields are never sent back to the form
+    if (errors.length > 0) return renderPassword(res, 422, errors);
+
+    await userModel.setPassword(req.user.id, await bcrypt.hash(password, 12));
+    await auditModel.record(req, 'auth.password_change', { targetType: 'user', targetId: req.user.id });
+    // Every OTHER device is logged out; this one gets a new session id (like a login)
+    await destroyUserSessions(req.user.id, req.sessionID);
+    const userId = req.user.id;
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.userId = userId;
+      req.session.flash = { type: 'success', message: 'Password changed. Other devices were logged out.' };
+      res.redirect(303, '/profile');
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

@@ -11,6 +11,7 @@ USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
 DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS accreditation_items;
 DROP TABLE IF EXISTS accreditations;
@@ -698,4 +699,20 @@ CREATE TABLE sessions (
   expires INT UNSIGNED NOT NULL,
   data MEDIUMTEXT NOT NULL,
   INDEX idx_sessions_expires (expires)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- notifications (FR-NOT-01/02, F1): the in-app inbox. One row per message to one user.
+-- Rows are written by notify.js when something happens to the user's own submission or request.
+-- message is short text built by the app (never another user's private data); link is a local path.
+CREATE TABLE notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  message VARCHAR(255) NOT NULL,
+  link VARCHAR(255) NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notifications_user (user_id, is_read, created_at),
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

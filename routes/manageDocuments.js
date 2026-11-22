@@ -3,6 +3,7 @@
 //   writers (Secretary, President): create, edit, delete drafts, submit
 //   publisher (President): publish, return with remarks, unpublish
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const documentModel = require('../models/documentModel');
 const { requireOrgRole } = require('../middleware/auth');
 
@@ -160,6 +161,8 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await documentModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be published.');
+    const decided = await documentModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your document "${decided.title}" was published.`, `/manage/documents/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Document published on the SSC Documents page.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -182,6 +185,8 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await documentModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be returned.');
+    const decided = await documentModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your document "${decided.title}" was returned to you with remarks.`, `/manage/documents/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {

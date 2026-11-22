@@ -90,7 +90,7 @@ async function listForManage(status) {
 
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT c.id, c.reference_no, c.category, c.subject, c.message, c.status, c.response,
+    `SELECT c.id, c.reference_no, c.user_id, c.category, c.subject, c.message, c.status, c.response,
             c.responded_at, c.created_at, c.updated_at,
             c.user_id IS NULL AS is_anonymous,
             CONCAT(u.first_name, ' ', u.last_name) AS submitter_name,

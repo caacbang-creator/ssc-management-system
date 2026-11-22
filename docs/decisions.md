@@ -591,3 +591,15 @@ trusted, so a visitor cannot fake their IP address for the login limit), and the
 
 **Still in memory (known limit):** the login rate limiter. With one server this is fine; with several it would
 need a shared store.
+
+## C40 — F1 features: calendar, notifications, My data, change password (C33)
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator; the team confirms in the PR review.
+No new package.
+
+| Feature | How |
+|---|---|
+| Calendar (FR-CAL-01) | `/calendar?month=YYYY-MM&org=&category=`, public. Published, completed and cancelled events of public organizations only (never drafts or events waiting for SASO). The weeks are built in the route; a real `<table>` on wide screens and a plain list on phones. Filters are allow-listed. |
+| Notifications (FR-NOT-01/02) | `notifications` table; root-level `notify.js` (next to `mailer.js`) saves the in-app message **and** sends the e-mail, and never breaks the action. Sent for membership decisions, SASO decisions, accreditation decisions, organization approvals and returns of announcements, events, financial reports, resolutions and documents, SSC request decisions and answered concerns. Nobody is told about their own action. Links go straight to the page; marking as read is a POST ("Mark all as read"), so no GET changes data. Memo notifications wait for the memo feature (F2). |
+| My data (FR-PRV-02) | `GET /profile/data` downloads `my-data.json` with the user's own profile, memberships, registrations, concerns, requests, loans and duty logs, read only by `user_id = ?`, never the password hash, `Cache-Control: no-store`, audited. It is a file for the person to keep (RA 10173 right of access), **not** a JSON API for other programs (C1 boundary). |
+| Change password (FR-ACC-01) | `/profile/password`: current password checked with bcrypt and counted by the login limiter; new 8–72 characters, typed twice, different from the current one; passwords are never sent back to the form. After a change the session id is renewed, every **other** session of the user is deleted, and the change is audited. Locking an account now also deletes all its sessions at once. |

@@ -86,7 +86,10 @@
     <section class="home-section" aria-labelledby="events-title">
       <div class="section-heading">
         <h2 id="events-title">Coming up</h2>
-        <a class="text-link" href="/events">All events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <span class="action-row">
+          <a class="text-link" href="/calendar">Calendar</a>
+          <a class="text-link" href="/events">All events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </span>
       </div>
       <% if (events.length === 0) { %>
         <div class="card empty-state">

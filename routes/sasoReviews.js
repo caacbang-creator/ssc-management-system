@@ -10,8 +10,7 @@ const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
 const auditModel = require('../models/auditModel');
-const userModel = require('../models/userModel');
-const mailer = require('../mailer');
+const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -78,16 +77,11 @@ router.get('/:kind/:id', async (req, res, next) => {
   }
 });
 
-// Tells the author what SASO decided (C37). Never waits, never fails the action.
+// Tells the author what SASO decided (FR-NOT-01). Never fails the action.
 async function tellAuthor(kind, owner, outcome) {
-  const contact = await userModel.findContact(owner.created_by);
-  if (!contact) return;
   const what = kind === 'events' ? 'activity proposal' : 'financial report';
-  mailer.notify(contact.email, `SASO ${outcome} your ${what}`, [
-    `Hi ${contact.first_name},`,
-    `SASO has ${outcome} "${owner.title}".`,
-    outcome === 'returned' ? 'It is a draft again; open it to read the remarks.' : 'It is now published.'
-  ], `/manage/${kind}/${owner.id}`);
+  await notify(owner.created_by, `SASO ${outcome} your ${what} "${owner.title}".`, `/manage/${kind}/${owner.id}`,
+    [outcome === 'returned' ? 'It is a draft again; open it to read the remarks.' : 'It is now published.']);
 }
 
 // After a status change that changed nothing: unknown id -> 404, otherwise a clear message

@@ -73,3 +73,14 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-F2 | Set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1`, restart, approve a membership | The approval still works; the log says `[mail] failed to send …` | – | |
 | TC-F3 | Do TC-B3, TC-B4 and TC-D3 with the keyboard only | Every step reachable; the gold focus ring always visible | – | |
 | TC-F4 | Zoom to 200%; make the window 320 px wide | No sideways scrolling except inside tables | – | |
+
+## G. F1 features
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-G1 | Logged out, open Events → *Calendar view*; go to next and previous month; filter by CCS-SC | Month grid with event titles and organization; filters kept when changing month; on a phone, a list | features | |
+| TC-G2 | Type `/calendar?month=2026-13` | This month is shown (no error) | features | |
+| TC-G3 | SSC President approves Liza's request; log in as Liza | Bell shows 1; Notifications lists "Your request to join SSC was approved" | features | |
+| TC-G4 | Liza → *Mark all as read* | The number disappears | features | |
+| TC-G5 | Paolo → My profile → *Download my data* | `my-data.json` with his memberships; no password anywhere | features | |
+| TC-G6 | Change password with a wrong current password; then correctly | 422 "not correct"; then success, another browser logged in as the same user is logged out | features | |

@@ -34,6 +34,15 @@ class MySqlSessionStore extends session.Store {
   }
 }
 
+// Logs a user out everywhere else: after a password change (keep = the session that changed it)
+// or when the account is locked (keep = null). The user id is read from the session's JSON.
+async function destroyUserSessions(userId, keepSid = null) {
+  await pool.query(
+    "DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.userId') = ? AND session_id <> ?",
+    [userId, keepSid || '']
+  );
+}
+
 // When the session cookie expires, as a Unix time in seconds (2 hours if the cookie has no date)
 function expiresAt(data) {
   const expires = data && data.cookie && data.cookie.expires ? new Date(data.cookie.expires) : new Date(Date.now() + 2 * 60 * 60 * 1000);
@@ -51,4 +60,4 @@ function startCleanup() {
   timer.unref();
 }
 
-module.exports = { MySqlSessionStore, startCleanup };
+module.exports = { MySqlSessionStore, startCleanup, destroyUserSessions };

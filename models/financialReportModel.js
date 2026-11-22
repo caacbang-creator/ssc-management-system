@@ -27,7 +27,7 @@ async function listPublished(orgId) {
 
 async function findPublishedById(id) {
   const [rows] = await pool.query(
-    `SELECT f.id, f.org_id, f.title, f.school_year, f.period_start, f.period_end, f.notes, f.published_at,
+    `SELECT f.id, f.org_id, f.created_by, f.title, f.school_year, f.period_start, f.period_end, f.notes, f.published_at,
             o.acronym AS org_acronym, o.name AS org_name, ${TOTALS}
      FROM financial_reports f
      JOIN organizations o ON o.id = f.org_id
@@ -72,7 +72,7 @@ async function listForManage(orgId, status) {
 
 async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT f.id, f.org_id, f.title, f.school_year, f.period_start, f.period_end, f.notes, f.status,
+    `SELECT f.id, f.org_id, f.created_by, f.title, f.school_year, f.period_start, f.period_end, f.notes, f.status,
             f.review_remarks, f.published_at, f.updated_at, ${TOTALS},
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name

@@ -47,7 +47,7 @@ async function listForUser(userId) {
 // Ownership is checked INSIDE the query: another student's request is "not found"
 async function findOwn(id, userId) {
   const [rows] = await pool.query(
-    `SELECT t.id, t.reference_no, t.type, t.purpose, t.preferred_date, t.preferred_time,
+    `SELECT t.id, t.reference_no, t.user_id, t.type, t.purpose, t.preferred_date, t.preferred_time,
             t.quantity, t.return_date, t.status, t.remarks, t.created_at, t.updated_at,
             i.name AS item_name, i.photo_path AS item_photo
      FROM transactions t
@@ -96,7 +96,7 @@ async function listForManage(status, type) {
 
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT t.id, t.reference_no, t.type, t.purpose, t.preferred_date, t.preferred_time,
+    `SELECT t.id, t.reference_no, t.user_id, t.type, t.purpose, t.preferred_date, t.preferred_time,
             t.quantity, t.return_date, t.status, t.remarks, t.created_at, t.updated_at,
             i.name AS item_name, i.quantity AS item_stock, i.photo_path AS item_photo,
             CONCAT(u.first_name, ' ', u.last_name) AS requester_name,

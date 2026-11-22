@@ -35,6 +35,31 @@ async function listUpcoming(orgId = null) {
   return rows;
 }
 
+// The calendar (FR-CAL-01): one month of events the public may see, from every public organization.
+// from / to are 'YYYY-MM-DD' built by the route; orgId and category are optional and already allow-listed.
+async function listForCalendar(from, to, orgId = null, category = '') {
+  const params = [from, to, PUBLIC_STATUSES];
+  let where = '';
+  if (orgId) {
+    where += ' AND e.org_id = ?';
+    params.push(orgId);
+  }
+  if (category) {
+    where += ' AND o.category = ?';
+    params.push(category);
+  }
+  const [rows] = await pool.query(
+    `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.status, ${ORG_COLUMNS}
+     FROM events e
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.status IN ('published', 'completed', 'cancelled') AND e.event_date BETWEEN ? AND ?
+       AND o.status IN (?) ${where}
+     ORDER BY e.event_date ASC, e.start_time ASC`,
+    params
+  );
+  return rows;
+}
+
 // cover_path = the first photo (NULL when the event has none)
 async function listCompleted(orgId = null) {
   const params = [PUBLIC_STATUSES];
@@ -160,7 +185,7 @@ async function listForManage(orgId, status) {
 
 async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT e.id, e.org_id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
+    `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
             e.capacity, e.documentation, e.status, e.review_remarks, e.published_at,
             e.created_at, e.updated_at, ${REGISTERED_COUNT},
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
@@ -305,6 +330,7 @@ async function listRegistrants(orgId, eventId) {
 
 module.exports = {
   listUpcoming,
+  listForCalendar,
   listCompleted,
   findPublicById,
   isRegistered,

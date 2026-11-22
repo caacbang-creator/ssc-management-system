@@ -5,8 +5,7 @@
 const express = require('express');
 const accreditationModel = require('../models/accreditationModel');
 const auditModel = require('../models/auditModel');
-const userModel = require('../models/userModel');
-const mailer = require('../mailer');
+const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -100,15 +99,12 @@ router.post('/:id/items', moderatorOnly, async (req, res, next) => {
   }
 });
 
-// Tells the President who sent the application what SASO decided (C37). Never waits, never fails the action.
+// Tells the President who sent the application what SASO decided (FR-NOT-01). Never fails the action.
 async function tellOrganization(application, outcome) {
-  const contact = application.submitted_by ? await userModel.findContact(application.submitted_by) : null;
-  if (!contact) return;
-  mailer.notify(contact.email, `${application.org_acronym} accreditation ${application.school_year}: ${outcome}`, [
-    `Hi ${contact.first_name},`,
-    `SASO has ${outcome} the accreditation of ${application.org_name} for ${application.school_year}.`,
-    outcome === 'approved' ? '' : 'Open the accreditation page to read the remarks.'
-  ], '/manage/accreditation');
+  await notify(application.submitted_by,
+    `SASO ${outcome} the ${application.org_acronym} accreditation for ${application.school_year}.`,
+    '/manage/accreditation',
+    outcome === 'approved' ? [] : ['Open the accreditation page to read the remarks.']);
 }
 
 // Return (moderator or admin) and reject (admin) both need remarks

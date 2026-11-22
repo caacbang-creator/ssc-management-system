@@ -39,6 +39,8 @@ const manageFinancialReportRoutes = require('./routes/manageFinancialReports');
 const manageResolutionRoutes = require('./routes/manageResolutions');
 const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
+const notificationRoutes = require('./routes/notifications');
+const calendarRoutes = require('./routes/calendar');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
@@ -231,6 +233,7 @@ app.use('/about', aboutRoutes);
 app.use('/officers', officerRoutes);
 app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
+app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
 app.use('/concerns', concernRoutes); // submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
 app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
@@ -239,6 +242,7 @@ app.use('/orgs', organizationRoutes);  // directory and organization pages; join
 app.use('/transactions', requireLogin, transactionRoutes);
 app.use('/items', requireLogin, itemRoutes);
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
+app.use('/notifications', requireLogin, notificationRoutes);
 app.use(['/dashboard', '/profile', '/preferences'], requireLogin);
 app.use('/', dashboardRoutes);
 
