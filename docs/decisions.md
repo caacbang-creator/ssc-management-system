@@ -769,3 +769,18 @@ C29 line in CLAUDE.md §3 to match. No new package.
   response only). The dashboard counts and sidebar link moved from "SSC services" to each organization's tools.
 - Menus: *Concerns* is in SASO's top menu (shared by every council), and each organization's bar has
   *Send a concern*, which pre-selects that council.
+
+## C53 — SASO dashboard charts
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package, no chart library, no
+client JavaScript.
+
+The SASO office home shows two charts under the "waiting" tiles (the tiles already are the review numbers):
+- **Approved events per month** of this school year (June to May, every organization; published, completed and
+  cancelled events, all of which passed SASO). Columns scaled to the busiest month.
+- **Compliance this school year**: per organization, how many of the 3 checks (C41) it meets, the ones behind first,
+  each linking to the organization.
+Bars are plain CSS sized by a class (`pctClass`), so the CSP still needs no inline styles. One series per chart, so
+one hue (`--chart-1: #6E8BF5`, checked with the dataviz palette validator against the card colour: lightness band
+and 3:1 contrast pass). Every number is printed as text, and the month chart has a "Show as a table" view, so
+nothing depends on seeing the bars or their colour. Because there is no JavaScript, there are no hover tooltips.

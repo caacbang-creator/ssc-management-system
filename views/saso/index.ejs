@@ -42,6 +42,62 @@
     <% }) %>
   </div>
 
+  <%# Dashboard charts (C53). No chart library and no JavaScript: CSS bars whose size comes from
+      a class (pctClass), so the Content-Security-Policy needs no inline styles. Every number is
+      printed as text and each chart has a table, so nothing depends on seeing the bars. %>
+  <div class="card-grid-2 section-gap saso-charts">
+    <section class="card" aria-labelledby="events-chart-title">
+      <h2 id="events-chart-title">Approved events per month</h2>
+      <p class="meta">School year <%= schoolYear.replace('-', '–') %>, every organization</p>
+      <% if (monthBars.every((b) => b.count === 0)) { %>
+        <p class="muted">No approved events this school year yet.</p>
+      <% } else { %>
+        <ul class="bar-chart-v saso-chart" aria-hidden="true">
+          <% monthBars.forEach((b) => { %>
+            <li class="bar-col">
+              <span class="bar-value"><%= b.count || '' %></span>
+              <span class="bar-col-fill <%= pctClass(b.height) %>"></span>
+            </li>
+          <% }) %>
+        </ul>
+        <ul class="bar-labels saso-chart-labels" aria-hidden="true">
+          <% monthBars.forEach((b) => { %><li><%= b.short %></li><% }) %>
+        </ul>
+      <% } %>
+      <details class="section-gap-sm">
+        <summary>Show as a table</summary>
+        <div class="table-wrap">
+          <table>
+            <caption class="visually-hidden">Approved events per month</caption>
+            <thead><tr><th scope="col">Month</th><th scope="col">Events</th></tr></thead>
+            <tbody>
+              <% monthBars.forEach((b) => { %><tr><td><%= b.label %></td><td><%= b.count %></td></tr><% }) %>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card" aria-labelledby="compliance-chart-title">
+      <h2 id="compliance-chart-title">Compliance this school year</h2>
+      <p class="meta">Checks met out of 3: accreditation, a financial report sent, no overdue post-activity report</p>
+      <% if (complianceBars.length === 0) { %>
+        <p class="muted">No organizations yet.</p>
+      <% } else { %>
+        <ul class="bar-list saso-chart">
+          <% complianceBars.forEach((o) => { %>
+            <li class="bar-row saso-bar-row">
+              <a class="bar-row-name" href="/saso/organizations/<%= o.id %>"><%= o.acronym %><span class="visually-hidden">, <%= o.name %></span></a>
+              <span class="bar-track" aria-hidden="true"><span class="bar-fill <%= pctClass(o.pct) %>"></span></span>
+              <span class="bar-row-value"><%= o.met %> of 3</span>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="section-gap-sm"><a class="text-link" href="/saso/compliance">What is missing <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+      <% } %>
+    </section>
+  </div>
+
   <%# Presidency handovers (C51): the SASO head decides; the moderator only sees them %>
   <section class="section-gap" aria-labelledby="handovers-title">
     <div class="section-heading"><h2 id="handovers-title">Presidency handovers waiting</h2></div>

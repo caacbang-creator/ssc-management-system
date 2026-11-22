@@ -43,4 +43,19 @@ async function summary(from, to) {
   return { orgs: num(orgs), events: num(events), reports: num(reports), perOrg };
 }
 
-module.exports = { summary };
+// SASO dashboard chart (C53): approved events per month between two dates ('YYYY-MM-DD').
+// Published, completed and cancelled events count (they all passed SASO); drafts and reviews do not.
+async function eventsPerMonth(from, to) {
+  const [rows] = await pool.query(
+    `SELECT DATE_FORMAT(e.event_date, '%Y-%m') AS month, COUNT(*) AS total
+     FROM events e
+     JOIN organizations o ON o.id = e.org_id
+     WHERE e.status IN ('published', 'completed', 'cancelled') AND e.event_date BETWEEN ? AND ?
+       AND o.status IN (?)
+     GROUP BY month`,
+    [from, to, PUBLIC_STATUSES]
+  );
+  return rows;
+}
+
+module.exports = { summary, eventsPerMonth };
