@@ -84,3 +84,8 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-G4 | Liza → *Mark all as read* | The number disappears | features | |
 | TC-G5 | Paolo → My profile → *Download my data* | `my-data.json` with his memberships; no password anywhere | features | |
 | TC-G6 | Change password with a wrong current password; then correctly | 422 "not correct"; then success, another browser logged in as the same user is logged out | features | |
+| TC-G7 | CCS-SC President: new event at the Gymnasium on the Leadership Training Seminar's date, 10:00–13:00 | 422 "Gymnasium is already booked … Leadership Training Seminar (SSC)" | compliance | |
+| TC-G8 | The same, 13:00–15:00; then an off-campus venue at 09:00 | Both saved | compliance | |
+| TC-G9 | CCS-SC President opens "Freshmen Coding Orientation" (10 days ago) → file the report with attendance "many" | 422, typed text kept; with a number: completed | compliance | |
+| TC-G10 | SASO staff → Compliance; CCS-SC President → Menu → Compliance | SASO: every council, CCS-SC first with "1 overdue"; President: own organization only | compliance | |
+| TC-G11 | CCS-SC President → Members → year 2025-2026; back to this year → Carry over 2025-2026 members | Past year read-only; carry over adds the missing members once | compliance | |

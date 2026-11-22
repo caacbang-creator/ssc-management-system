@@ -113,6 +113,15 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
     const { kind } = req.params;
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    // An activity at a campus venue: another event may have booked it while this one waited (FR-ACT-01)
+    if (kind === 'events') {
+      const owner = await sasoReviewModel.findOwner(kind, id);
+      const event = owner ? await eventModel.findById(owner.org_id, id) : null;
+      if (event && event.venue_id && await eventModel.findVenueConflict(event.venue_id, event.event_date, event.start_time, event.end_time, id)) {
+        req.session.flash = { type: 'error', message: `${event.venue} is now booked by another event at that time. Return it with remarks so the organization can change the time or venue.` };
+        return res.redirect(303, `/saso/reviews/${kind}/${id}`);
+      }
+    }
     const changed = await sasoReviewModel.approve(kind, id);
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record endorsed by a SASO moderator can be approved.');
     const owner = await sasoReviewModel.findOwner(kind, id);

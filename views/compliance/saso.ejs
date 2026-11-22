@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">School year <%= schoolYear %></p>
+      <h1>Compliance</h1>
+      <p class="page-lead">What each organization still owes SASO. Organizations with problems are listed first.</p>
+    </div>
+  </div>
+
+  <% if (rows.length === 0) { %>
+    <div class="card empty-state"><p>No active organizations.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col">Overdue post-activity reports</th>
+            <th scope="col">Accreditation <%= schoolYear %></th>
+            <th scope="col">Financial reports sent</th>
+            <th scope="col">Overall</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+            <tr>
+              <td><a href="/saso/organizations/<%= r.id %>"><%= r.name %> (<%= r.acronym %>)</a></td>
+              <td><%= r.overdue_reports > 0 ? r.overdue_reports + ' overdue' : 'None' %></td>
+              <td><%- include('../partials/status-pill', { status: r.accreditation_status || 'none' }) %></td>
+              <td><%= r.reports_sent > 0 ? r.reports_sent : 'None yet' %></td>
+              <td><strong><%= r.problems === 0 ? 'Compliant' : r.problems + ' to fix' %></strong></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <%- include('../partials/overdue-events', { overdue, dueDays, showOrg: true }) %>
+
+  <p class="hint">Rules used (to be confirmed with SASO): a post-activity report is overdue <%= dueDays %> days after the
+    event; this school year's accreditation must be approved; at least one financial report must be sent each school year.</p>
+</main>
+
+<%- include('../partials/foot') %>

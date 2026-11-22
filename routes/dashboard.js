@@ -20,7 +20,7 @@ const ORG_TASKS = {
   pro: [
     ['Announcement drafts', 'announcements_draft', '/manage/announcements?status=draft'],
     ['Event drafts', 'events_draft', '/manage/events?status=draft'],
-    ['Past events to mark completed', 'events_to_complete', '/manage/events?status=published']
+    ['Post-activity reports to file', 'events_to_complete', '/manage/events?status=published']
   ],
   vp_internal: [
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],

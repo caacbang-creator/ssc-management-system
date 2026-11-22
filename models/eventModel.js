@@ -185,8 +185,9 @@ async function listForManage(orgId, status) {
 
 async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
-            e.capacity, e.documentation, e.status, e.review_remarks, e.published_at,
+    `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.venue, e.venue_id, e.event_date, e.start_time, e.end_time,
+            e.capacity, e.documentation, e.actual_attendance, e.report_submitted_at,
+            e.status, e.review_remarks, e.published_at,
             e.created_at, e.updated_at, ${REGISTERED_COUNT},
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(rv.first_name, ' ', rv.last_name) AS reviewer_name
@@ -201,10 +202,10 @@ async function findById(orgId, id) {
 
 async function create(orgId, event, userId) {
   const [result] = await pool.query(
-    `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
+    `INSERT INTO events (org_id, title, description, venue, venue_id, event_date, start_time, end_time, capacity,
        status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-    [orgId, event.title, event.description, event.venue, event.eventDate, event.startTime,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    [orgId, event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, userId]
   );
   return result.insertId;
@@ -213,9 +214,9 @@ async function create(orgId, event, userId) {
 async function updateDraft(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
-     SET title = ?, description = ?, venue = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?
+     SET title = ?, description = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?
      WHERE id = ? AND org_id = ? AND status = 'draft'`,
-    [event.title, event.description, event.venue, event.eventDate, event.startTime,
+    [event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
@@ -226,13 +227,32 @@ async function updateDraft(orgId, id, event) {
 async function updatePublished(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
-     SET title = ?, description = ?, venue = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?,
+     SET title = ?, description = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?,
          status = 'pending', review_remarks = NULL
      WHERE id = ? AND org_id = ? AND status = 'published'`,
-    [event.title, event.description, event.venue, event.eventDate, event.startTime,
+    [event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
+}
+
+// Venue double-booking (FR-ACT-01): another event at the same campus venue on the same day whose
+// time overlaps, of ANY organization, that is waiting for approval, with SASO or published.
+// An event without an end time counts as two hours long (default, to be confirmed with SASO, C41).
+// Two times overlap when each one starts before the other one ends.
+async function findVenueConflict(venueId, date, startTime, endTime, excludeId) {
+  const [rows] = await pool.query(
+    `SELECT e.id, e.title, e.status, e.start_time,
+            COALESCE(e.end_time, ADDTIME(e.start_time, '02:00:00')) AS end_time, o.acronym AS org_acronym
+     FROM events e JOIN organizations o ON o.id = e.org_id
+     WHERE e.venue_id = ? AND e.event_date = ? AND e.id <> ?
+       AND e.status IN ('pending', 'saso_review', 'published')
+       AND e.start_time < COALESCE(?, ADDTIME(?, '02:00:00'))
+       AND ? < COALESCE(e.end_time, ADDTIME(e.start_time, '02:00:00'))
+     ORDER BY e.start_time LIMIT 1`,
+    [venueId, date, excludeId || 0, endTime, startTime, startTime]
+  );
+  return rows[0] || null;
 }
 
 async function deleteDraft(orgId, id) {
@@ -294,12 +314,18 @@ async function cancel(orgId, id, reviewerId) {
   return result.affectedRows;
 }
 
-// published -> completed (only on or after the event date)
-async function complete(orgId, id) {
+// Days an organization has to file the post-activity report after the event
+// (default, to be confirmed with SASO, C41)
+const REPORT_DUE_DAYS = 7;
+
+// published -> completed, only on or after the event date and only WITH the post-activity report
+// (FR-ACT-03): the narrative and the actual attendance are saved in the same query.
+async function complete(orgId, id, documentation, attendance) {
   const [result] = await pool.query(
-    `UPDATE events SET status = 'completed'
+    `UPDATE events
+     SET status = 'completed', documentation = ?, actual_attendance = ?, report_submitted_at = NOW()
      WHERE id = ? AND org_id = ? AND status = 'published' AND event_date <= CURDATE()`,
-    [id, orgId]
+    [documentation, attendance, id, orgId]
   );
   return result.affectedRows;
 }
@@ -331,6 +357,8 @@ async function listRegistrants(orgId, eventId) {
 module.exports = {
   listUpcoming,
   listForCalendar,
+  findVenueConflict,
+  REPORT_DUE_DAYS,
   listCompleted,
   findPublicById,
   isRegistered,

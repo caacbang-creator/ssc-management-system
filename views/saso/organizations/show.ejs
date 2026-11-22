@@ -18,7 +18,16 @@
   <div class="split">
     <div>
       <section class="card" aria-labelledby="roster-title">
-        <h2 id="roster-title">Roster <%= schoolYear %> (<%= members.length %> active)</h2>
+        <h2 id="roster-title">Roster <%= rosterYear %> (<%= members.length %> active)</h2>
+        <% if (years.length > 1) { %>
+          <form method="get" action="/saso/organizations/<%= org.id %>" class="inline-form section-gap-sm">
+            <label for="year">School year</label>
+            <select id="year" name="year">
+              <% years.forEach((y) => { %><option value="<%= y %>"<% if (y === rosterYear) { %> selected<% } %>><%= y %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm">Show</button>
+          </form>
+        <% } %>
         <% if (members.length === 0) { %>
           <p class="muted">No active members this school year.</p>
         <% } else { %>

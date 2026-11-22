@@ -572,7 +572,7 @@ weeks old). Neither is deployed: they are `devDependencies`.
 - Mutation check: `tests/mutation-check.js` breaks one key line at a time (for example removes \`AND org_id = ?\`),
   runs the tests and restores the file. A mutation the tests do not notice ("survived") shows a missing test.
 
-**C38 result (2026-11-21):** `npm test` — 4 files, 70 tests, all pass. `npm run test:mutation` — first run 11 of 13
+**C38 result (2026-11-21; updated 2026-11-22: 105 tests, 15 of 15 mutations killed):** `npm test` — 4 files, 70 tests, all pass. `npm run test:mutation` — first run 11 of 13
 mutations killed; the 2 survivors (members treated as officers, "president" given through `setPosition`) got new
 tests; second run **13 of 13 killed**. The demo database `ssc_db` was checked unchanged after a full test run.
 
@@ -603,3 +603,21 @@ No new package.
 | Notifications (FR-NOT-01/02) | `notifications` table; root-level `notify.js` (next to `mailer.js`) saves the in-app message **and** sends the e-mail, and never breaks the action. Sent for membership decisions, SASO decisions, accreditation decisions, organization approvals and returns of announcements, events, financial reports, resolutions and documents, SSC request decisions and answered concerns. Nobody is told about their own action. Links go straight to the page; marking as read is a POST ("Mark all as read"), so no GET changes data. Memo notifications wait for the memo feature (F2). |
 | My data (FR-PRV-02) | `GET /profile/data` downloads `my-data.json` with the user's own profile, memberships, registrations, concerns, requests, loans and duty logs, read only by `user_id = ?`, never the password hash, `Cache-Control: no-store`, audited. It is a file for the person to keep (RA 10173 right of access), **not** a JSON API for other programs (C1 boundary). |
 | Change password (FR-ACC-01) | `/profile/password`: current password checked with bcrypt and counted by the login limiter; new 8–72 characters, typed twice, different from the current one; passwords are never sent back to the form. After a change the session id is renewed, every **other** session of the user is deleted, and the change is audited. Locking an account now also deletes all its sessions at once. |
+
+## C41 — F1 features built with SASO defaults (no interview yet)
+
+**Date:** 2026-11-22 · **Status:** the SASO interview could not be held; caacbang-creator asked to build with
+defaults. **Every row below is a default to confirm with SASO later** (`docs/saso-interview.md`, section G).
+Each default is one constant or one line, so changing it later is small.
+
+| Feature | Default built | Where to change it |
+|---|---|---|
+| Venue conflicts (FR-ACT-01) | Two events clash when they are at the same **campus venue** (from the `venues` list) on the same day and their times overlap. Checked against events of **any** organization that are waiting for approval, with SASO or published — on save, on submit, on the organization's approval and on SASO's approval. An event with no end time counts as **2 hours**. A clash with a public event names it; a clash with an unpublished one only says the time is taken. Off-campus / undecided venues are typed as text and never checked. | `eventModel.findVenueConflict` |
+| Venue list (FR-ACT-02) | The five seeded venues; no management page yet (the SASO admin edits the table) | Known issue |
+| Post-activity report (FR-ACT-03) | Filing the report (what happened + how many attended) **is** what marks a past event completed, so a completed event always has its report. Photos can be added after. | `routes/manageEvents.js` complete route |
+| Overdue reports (FR-ACT-04) | Overdue **7 days** after the event date while still unreported | `eventModel.REPORT_DUE_DAYS` |
+| Compliance (FR-CMP-01/02) | Three checks per organization this school year: no overdue post-activity report; accreditation **approved**; **at least one** financial report sent to SASO. SASO sees every public organization (problems first) and the list of overdue events; each organization's President sees only their own. | `models/complianceModel.js` |
+| Officer terms (FR-TRM-01) | Every membership belongs to one school year (June–May). Earlier rosters stay and can be viewed read-only by the organization's President and by SASO. "Carry over" copies last year's **active** members into this year as **plain members** (the President gives positions again); people already in this year, and locked accounts, are skipped. Each year's President is still assigned by the SASO head. | `orgMemberModel.carryOver` |
+
+**Consequence to know:** on 1 June every position ends (positions belong to a school year), so officers lose their
+officer pages until the SASO head assigns the new Presidents and they carry over their members.

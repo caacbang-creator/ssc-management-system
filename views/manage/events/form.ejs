@@ -47,10 +47,21 @@
         </div>
       </div>
       <div class="form-row">
+        <%# A campus venue is checked for double-booking (FR-ACT-01); off-campus places are typed below %>
         <div class="form-field">
-          <label for="venue">Venue <span class="optional">(optional)</span></label>
-          <input type="text" id="venue" name="venue" value="<%= old.venue || '' %>" maxlength="150" aria-describedby="venue-hint">
-          <p class="hint" id="venue-hint">Leave empty if not decided yet. It shows as "To be announced".</p>
+          <label for="venue_id">Campus venue</label>
+          <select id="venue_id" name="venue_id" aria-describedby="venue-id-hint">
+            <option value="">Off-campus or not decided yet</option>
+            <% venues.forEach((v) => { %>
+              <option value="<%= v.id %>"<% if (String(v.id) === String(old.venue_id || '')) { %> selected<% } %>><%= v.name %></option>
+            <% }) %>
+          </select>
+          <p class="hint" id="venue-id-hint">A campus venue cannot be booked by two events at the same time.</p>
+        </div>
+        <div class="form-field">
+          <label for="venue">Other venue <span class="optional">(optional)</span></label>
+          <input type="text" id="venue" name="venue" value="<%= old.venue_id ? '' : (old.venue || '') %>" maxlength="150" aria-describedby="venue-hint">
+          <p class="hint" id="venue-hint">Only when the campus venue is "Off-campus or not decided". Empty shows as "To be announced".</p>
         </div>
         <div class="form-field">
           <label for="capacity">Capacity <span class="optional">(optional)</span></label>

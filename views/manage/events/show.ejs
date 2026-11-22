@@ -45,6 +45,9 @@
       <% if (e.status === 'completed') { %>
         <section class="card">
           <h2>How it went</h2>
+          <% if (e.actual_attendance !== null) { %>
+            <p class="meta">Attended: <strong><%= e.actual_attendance %></strong> &middot; report filed <%= formatDate(e.report_submitted_at) %></p>
+          <% } %>
           <% if (e.documentation) { %>
             <p class="keep-lines prose"><%= e.documentation %></p>
           <% } else { %>
@@ -110,10 +113,24 @@
           <p><a class="text-link" href="/events/<%= e.id %>">See the public page <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
           <% if (canWrite) { %>
             <% if (e.event_date <= today) { %>
-              <form method="post" action="/manage/events/<%= e.id %>/complete">
+              <%# Post-activity report (FR-ACT-03): filing it is what marks the event completed %>
+              <% const report = locals.oldReport || {}; %>
+              <h3>Post-activity report</h3>
+              <%- include('../../partials/form-errors') %>
+              <form method="post" action="/manage/events/<%= e.id %>/complete" novalidate>
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <button type="submit" class="btn btn-primary">Mark as completed</button>
+                <div class="form-field">
+                  <label for="documentation">What happened</label>
+                  <textarea id="documentation" name="documentation" rows="5" maxlength="5000" aria-describedby="doc-hint" required><%= report.documentation || '' %></textarea>
+                  <p class="hint" id="doc-hint">Activities done, results, problems. SASO reads this.</p>
+                </div>
+                <div class="form-field">
+                  <label for="attendance">Number of people who attended</label>
+                  <input type="number" id="attendance" name="attendance" min="0" max="99999" inputmode="numeric" value="<%= report.attendance || '' %>" required>
+                </div>
+                <button type="submit" class="btn btn-primary">File the report and mark completed</button>
               </form>
+              <p class="hint">Due <%= formatDate(reportDueDate(e.event_date)) %> (7 days after the event).</p>
             <% } else { %>
               <p class="hint">You can mark it completed on or after <%= formatDate(e.event_date) %>.</p>
             <% } %>

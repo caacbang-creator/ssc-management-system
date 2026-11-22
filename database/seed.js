@@ -659,6 +659,48 @@ async function main() {
       await conn.query('INSERT INTO accreditation_items (accreditation_id, item_key) VALUES (?, ?)', [ctdeAccr.insertId, key]);
     }
 
+    // ---------- F1 demo (C41): venues, an overdue report, last year's roster ----------
+    // Events at a campus venue are linked to it, so the double-booking check (FR-ACT-01) applies
+    for (const [title, venueName] of [
+      ['Leadership Training Seminar', 'Gymnasium'],
+      ['Web Development Workshop', 'Audio-Visual Room'],
+      ['Tech Talk: Careers in IT', 'Library Function Hall']
+    ]) {
+      await conn.query(
+        `UPDATE events e JOIN venues v ON v.name = ? SET e.venue_id = v.id, e.venue = v.name WHERE e.title = ?`,
+        [venueName, title]
+      );
+    }
+    // A CCS-SC event 10 days ago that was never reported: overdue on the compliance page (FR-ACT-04)
+    await conn.query(
+      `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity,
+         status, created_by, reviewed_by, saso_endorsed_by, published_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)`,
+      [CCS, 'Freshmen Coding Orientation', 'An introduction to the computer labs and the coding club.',
+        'Computer Laboratory 1', dayFromToday(-10), '13:00', 60, ids.mika, ids.mika, ids.sasoModerator, dayFromToday(-20)]
+    );
+    // The SSC is accredited this school year (it shows as compliant)
+    const [sscAccr] = await conn.query(
+      `INSERT INTO accreditations (org_id, school_year, status, submitted_by, submitted_at, reviewed_by, decided_by, decided_at)
+       VALUES (?, ?, 'approved', ?, ?, ?, ?, ?)`,
+      [SSC, schoolYear, president, dayFromToday(-60), ids.sasoModerator, ids.sasoAdmin, dayFromToday(-55)]
+    );
+    for (const key of ITEM_KEYS) {
+      await conn.query(
+        `INSERT INTO accreditation_items (accreditation_id, item_key, is_received, received_by, received_at)
+         VALUES (?, ?, 1, ?, ?)`,
+        [sscAccr.insertId, key, ids.sasoModerator, dayFromToday(-57)]
+      );
+    }
+    // CCS-SC's roster last school year (FR-TRM-01): Aisha was a member then, so "carry over" adds her
+    for (const [userKey, position] of [['mika', 'secretary'], ['rafael', 'member'], ['aisha', 'member']]) {
+      await conn.query(
+        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+         VALUES (?, ?, '2025-2026', ?, 'active', ?, ?)`,
+        [CCS, ids[userKey], position, ids.sasoAdmin, dayFromToday(-400)]
+      );
+    }
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

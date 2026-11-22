@@ -10,6 +10,25 @@
     </div>
   </div>
 
+  <%# Officer terms (FR-TRM-01): every school year has its own roster; earlier years stay, read-only %>
+  <div class="action-row section-gap">
+    <form method="get" action="/manage/members" class="inline-form">
+      <label for="year">School year</label>
+      <select id="year" name="year">
+        <% years.forEach((y) => { %>
+          <option value="<%= y %>"<% if (y === schoolYear) { %> selected<% } %>><%= y %></option>
+        <% }) %>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Show</button>
+    </form>
+    <% if (canCarryOver) { %>
+      <form method="post" action="/manage/members/carry-over" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary btn-sm">Carry over <%= lastYear %> members</button>
+      </form>
+    <% } %>
+  </div>
+
   <% if (members.length === 0) { %>
     <div class="card empty-state">
       <p>No members or requests for this school year yet.</p>
@@ -33,7 +52,7 @@
               <td><%= m.student_no || '—' %></td>
               <td><%- include('../../partials/status-pill', { status: m.status }) %></td>
               <td>
-                <% if (m.status === 'active' && m.position !== 'president') { %>
+                <% if (isCurrent && m.status === 'active' && m.position !== 'president') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/position" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <label for="position-<%= m.id %>" class="visually-hidden">Position of <%= m.first_name %> <%= m.last_name %></label>
@@ -49,7 +68,9 @@
                 <% } %>
               </td>
               <td class="actions">
-                <% if (m.status === 'pending') { %>
+                <% if (!isCurrent) { %>
+                  <span class="muted">Past year (read-only)</span>
+                <% } else if (m.status === 'pending') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <button type="submit" class="btn btn-secondary btn-sm">Approve</button>

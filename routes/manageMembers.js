@@ -25,16 +25,45 @@ function notFound(res) {
   return res.status(404).render('errors/404', { title: 'Page not found' });
 }
 
+// ?year= shows an earlier school year's roster, read-only (FR-TRM-01). Only a year this
+// organization has members in is accepted; anything else shows the current year.
 router.get('/', async (req, res, next) => {
   try {
-    const schoolYear = req.app.locals.schoolYearOf();
+    const currentYear = req.app.locals.schoolYearOf();
+    const years = await orgMemberModel.listYears(req.org.id);
+    if (!years.includes(currentYear)) years.unshift(currentYear);
+    const schoolYear = years.includes(req.query.year) ? req.query.year : currentYear;
     const members = await orgMemberModel.listForOrg(req.org.id, schoolYear);
+    const lastYear = orgMemberModel.previousSchoolYear(currentYear);
     res.render('manage/members/index', {
       title: `${req.org.acronym} members`,
       members,
       schoolYear,
+      years,
+      isCurrent: schoolYear === currentYear,
+      canCarryOver: schoolYear === currentYear && years.includes(lastYear),
+      lastYear,
       positions: assignablePositions(req.org.id)
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// A new school year: bring last year's active members in as members (FR-TRM-01)
+router.post('/carry-over', async (req, res, next) => {
+  try {
+    const currentYear = req.app.locals.schoolYearOf();
+    const lastYear = orgMemberModel.previousSchoolYear(currentYear);
+    const added = await orgMemberModel.carryOver(req.org.id, lastYear, currentYear, req.user.id);
+    await auditModel.record(req, 'org.member.carry_over', { orgId: req.org.id, details: `${added} from ${lastYear}` });
+    req.session.flash = {
+      type: 'success',
+      message: added > 0
+        ? `${added} member${added === 1 ? '' : 's'} from ${lastYear} added to ${currentYear}. Give officers their positions again.`
+        : `Everyone active in ${lastYear} is already in ${currentYear}.`
+    };
+    res.redirect(303, '/manage/members');
   } catch (err) {
     next(err);
   }

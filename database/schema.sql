@@ -255,7 +255,9 @@ CREATE TABLE events (
   start_time TIME NOT NULL,
   end_time TIME NULL,
   capacity INT UNSIGNED NULL,            -- optional; NULL = no limit on registrations (C22)
-  documentation TEXT NULL,
+  documentation TEXT NULL,               -- the post-activity report's narrative (FR-ACT-03)
+  actual_attendance INT UNSIGNED NULL,   -- how many attended, from the post-activity report
+  report_submitted_at DATETIME NULL,     -- when the report was filed (the event became completed)
   -- saso_review (C30b): approved by the organization, waiting for SASO's activity approval
   status ENUM('draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,

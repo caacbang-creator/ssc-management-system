@@ -6,6 +6,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
+const venueModel = require('../models/venueModel');
 const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
 const { requireOrgRole } = require('../middleware/auth');
@@ -53,6 +54,7 @@ function validate(body) {
     title: String(body.title ?? '').trim(),
     description: String(body.description ?? '').trim(),
     venue: String(body.venue ?? '').trim(),
+    venue_id: String(body.venue_id ?? '').trim(),   // '' = off-campus or not decided (free text below)
     event_date: String(body.event_date ?? '').trim(),
     start_time: String(body.start_time ?? '').trim(),
     end_time: String(body.end_time ?? '').trim(),
@@ -68,6 +70,9 @@ function validate(body) {
   // Venue and capacity are optional (C22): no venue = "to be announced", no capacity = no limit
   if (old.venue.length > 150) {
     errors.push('Venue must be 150 characters or fewer.');
+  }
+  if (old.venue_id !== '' && !/^[1-9]\d*$/.test(old.venue_id)) {
+    errors.push('Choose a venue from the list.');
   }
   // Past dates are allowed (C20): the PRO can post an event that already happened, to document it.
   // It still needs approval, and students cannot register (registration needs a date of today or later).
@@ -95,6 +100,7 @@ function toRecord(old) {
     title: old.title,
     description: old.description,
     venue: old.venue || null,
+    venueId: old.venue_id === '' ? null : Number(old.venue_id),
     eventDate: old.event_date,
     startTime: old.start_time,
     endTime: old.end_time || null,
@@ -108,9 +114,41 @@ function toFormValues(event) {
     ...event,
     start_time: event.start_time ? event.start_time.slice(0, 5) : '',
     end_time: event.end_time ? event.end_time.slice(0, 5) : '',
-    venue: event.venue || '',
+    venue: event.venue_id ? '' : (event.venue || ''),
+    venue_id: event.venue_id ? String(event.venue_id) : '',
     capacity: event.capacity === null ? '' : String(event.capacity)
   };
+}
+
+// Campus venue from the list (FR-ACT-02) and the double-booking check (FR-ACT-01).
+// Returns an error message, or null when the venue is free. A campus venue's name is copied
+// into old.venue, so every page that prints the venue keeps working.
+async function checkVenue(req, old, excludeId) {
+  if (old.venue_id === '') return null;
+  const venue = await venueModel.findActive(Number(old.venue_id));
+  if (!venue) return 'Choose a venue from the list.';
+  old.venue = venue.name;
+  if (!isValidDate(old.event_date) || !isValidTime(old.start_time)) return null;
+  const clash = await eventModel.findVenueConflict(venue.id, old.event_date, old.start_time,
+    isValidTime(old.end_time) ? old.end_time : null, excludeId);
+  return clash ? conflictMessage(req, venue.name, old.event_date, clash) : null;
+}
+
+// Names the other event only when it is already public; otherwise just says the time is taken
+function conflictMessage(req, venueName, date, clash) {
+  const { formatDate, formatTime } = req.app.locals;
+  const when = `${formatDate(date)}, ${formatTime(clash.start_time)} to ${formatTime(clash.end_time)}`;
+  return clash.status === 'published'
+    ? `${venueName} is already booked on ${when} for "${clash.title}" (${clash.org_acronym}). Choose another time or venue.`
+    : `${venueName} is already reserved on ${when} by an event waiting for approval. Choose another time or venue.`;
+}
+
+// Before submit or approval: someone may have booked the venue since this event was saved
+async function venueTakenNow(req, event) {
+  if (!event || !event.venue_id) return null;
+  const clash = await eventModel.findVenueConflict(event.venue_id, event.event_date,
+    event.start_time, event.end_time, event.id);
+  return clash ? conflictMessage(req, event.venue, event.event_date, clash) : null;
 }
 
 // A status change matched 0 rows: 404 if the event does not exist,
@@ -123,8 +161,9 @@ async function refuseOrNotFound(req, res, id, message) {
 }
 
 // live = editing a published event (the form warns that saving sends it back for approval)
-function renderForm(res, status, title, action, errors, old, remarks, live = false) {
-  res.status(status).render('manage/events/form', { title, action, errors, old, remarks, live });
+async function renderForm(res, status, title, action, errors, old, remarks, live = false) {
+  const venues = await venueModel.listActive();
+  res.status(status).render('manage/events/form', { title, action, errors, old, remarks, live, venues });
 }
 
 // ---------- List ----------
@@ -139,15 +178,23 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---------- Create ----------
-router.get('/new', writersOnly, (req, res) => {
-  renderForm(res, 200, 'New event', '/manage/events', [], {}, null);
+router.get('/new', writersOnly, async (req, res, next) => {
+  try {
+    await renderForm(res, 200, 'New event', '/manage/events', [], {}, null);
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/', writersOnly, async (req, res, next) => {
   try {
     const { old, errors } = validate(req.body);
+    if (errors.length === 0) {
+      const venueError = await checkVenue(req, old, null);
+      if (venueError) errors.push(venueError);
+    }
     if (errors.length > 0) {
-      return renderForm(res, 422, 'New event', '/manage/events', errors, old, null);
+      return await renderForm(res, 422, 'New event', '/manage/events', errors, old, null);
     }
     const id = await eventModel.create(req.org.id, toRecord(old), req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it for approval when it is ready.' };
@@ -182,7 +229,7 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
       req.session.flash = { type: 'error', message: NOT_EDITABLE };
       return res.redirect(303, `/manage/events/${id}`);
     }
-    renderForm(res, 200, 'Edit event', `/manage/events/${id}`, [], toFormValues(event), event.review_remarks,
+    await renderForm(res, 200, 'Edit event', `/manage/events/${id}`, [], toFormValues(event), event.review_remarks,
       event.status === 'published');
   } catch (err) {
     next(err);
@@ -202,8 +249,12 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     if (errors.length === 0 && old.capacity !== '' && Number(old.capacity) < existing.registered_count) {
       errors.push(`Capacity cannot be lower than the ${existing.registered_count} students already registered.`);
     }
+    if (errors.length === 0) {
+      const venueError = await checkVenue(req, old, id);
+      if (venueError) errors.push(venueError);
+    }
     if (errors.length > 0) {
-      return renderForm(res, 422, 'Edit event', `/manage/events/${id}`, errors, old, existing.review_remarks, live);
+      return await renderForm(res, 422, 'Edit event', `/manage/events/${id}`, errors, old, existing.review_remarks, live);
     }
 
     // The status is checked again inside the SQL, in case it changed since we read it
@@ -246,6 +297,11 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
+    if (taken) {
+      req.session.flash = { type: 'error', message: taken };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
     const changed = await eventModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted for approval.');
     req.session.flash = { type: 'success', message: 'Submitted for approval.' };
@@ -260,6 +316,11 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
+    if (taken) {
+      req.session.flash = { type: 'error', message: taken };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
     const changed = await eventModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
     const decided = await eventModel.findById(req.org.id, id);
@@ -313,16 +374,35 @@ router.post('/:id/cancel', reviewersOnly, async (req, res, next) => {
   }
 });
 
-// ---------- Complete: published -> completed ----------
+// ---------- Complete: published -> completed, with the post-activity report ----------
 router.post('/:id/complete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.complete(req.org.id, id);
+    // The post-activity report (FR-ACT-03): what happened and how many attended
+    const oldReport = {
+      documentation: String(req.body.documentation ?? '').trim(),
+      attendance: String(req.body.attendance ?? '').trim()
+    };
+    const errors = [];
+    if (oldReport.documentation === '' || oldReport.documentation.length > 5000) {
+      errors.push('Write what happened at the event (up to 5,000 characters).');
+    }
+    if (!/^\d{1,5}$/.test(oldReport.attendance)) {
+      errors.push('Enter how many people attended, as a whole number (0 to 99999).');
+    }
+    if (errors.length > 0) {
+      const event = await eventModel.findById(req.org.id, id);
+      if (!event) return notFound(res);
+      return res.status(422).render('manage/events/show', {
+        title: event.title, event, errors, oldRemarks: '', oldReport, today: today()
+      });
+    }
+    const changed = await eventModel.complete(req.org.id, id, oldReport.documentation, Number(oldReport.attendance));
     if (changed === 0) {
       return refuseOrNotFound(req, res, id, 'Only published events can be completed, on or after the event date.');
     }
-    req.session.flash = { type: 'success', message: 'Event marked as completed. You can now add documentation.' };
+    req.session.flash = { type: 'success', message: 'Post-activity report filed. The event is completed; you can add photos now.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
     next(err);

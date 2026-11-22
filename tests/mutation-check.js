@@ -34,7 +34,11 @@ const MUTATIONS = [
   ['models/userModel.js', 'AS c) > 1)`', 'AS c) > 0)`',
     'accounts: the last superadmin can be locked'],
   ['models/organizationModel.js', "const PUBLIC_STATUSES = ['active', 'probation'];", "const PUBLIC_STATUSES = ['active', 'probation', 'pending'];",
-    'public pages: organizations not yet accredited become visible']
+    'public pages: organizations not yet accredited become visible'],
+  ['models/eventModel.js', "COALESCE(?, ADDTIME(?, '02:00:00'))", "COALESCE(?, ADDTIME(?, '00:00:00'))",
+    'venues: an event without an end time takes no time, so it never clashes'],
+  ['routes/manageEvents.js', 'if (!/^\\d{1,5}$/.test(oldReport.attendance)) {', 'if (false) {',
+    'post-activity report: an event can be completed without the attendance count']
 ];
 
 function runTests() {

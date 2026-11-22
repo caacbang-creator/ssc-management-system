@@ -41,6 +41,7 @@ const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
 const notificationRoutes = require('./routes/notifications');
 const calendarRoutes = require('./routes/calendar');
+const complianceRoutes = require('./routes/compliance');
 const announcementModel = require('./models/announcementModel');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
@@ -121,6 +122,13 @@ app.locals.orgStatusLabels = {
 // Bar widths and heights (office duty charts) as a CSS class, e.g. 47 -> 'pct-45'.
 // The Content-Security-Policy forbids inline style="" attributes, so style.css has a class per 5%.
 app.locals.pctClass = (value) => `pct-${Math.round(Math.min(100, Math.max(0, Number(value) || 0)) / 5) * 5}`;
+
+// The post-activity report's due date: the event date + REPORT_DUE_DAYS ('YYYY-MM-DD')
+app.locals.reportDueDate = (eventDate) => {
+  const [y, m, d] = String(eventDate).slice(0, 10).split('-').map(Number);
+  const due = new Date(y, m - 1, d + eventModel.REPORT_DUE_DAYS);
+  return `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+};
 
 app.locals.formatMoney = (value) => {
   const amount = Number(value);
@@ -251,6 +259,7 @@ app.use('/', dashboardRoutes);
 // Every query inside uses req.org.id, so another organization's record is not found (404).
 app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
 app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
+app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
@@ -271,6 +280,7 @@ const sasoStaff = requireRole('saso_moderator', 'saso_admin');
 app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
 app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
+app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records

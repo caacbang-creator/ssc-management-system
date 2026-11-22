@@ -93,10 +93,14 @@ router.get('/:id', async (req, res, next) => {
     const org = id ? await organizationModel.findById(id) : null;
     if (!org) return notFound(res);
     const schoolYear = req.app.locals.schoolYearOf();
-    const members = (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active');
+    // ?year= shows an earlier roster (FR-TRM-01); only a year this organization has members in
+    const years = await orgMemberModel.listYears(id);
+    if (!years.includes(schoolYear)) years.unshift(schoolYear);
+    const rosterYear = years.includes(req.query.year) ? req.query.year : schoolYear;
+    const members = (await orgMemberModel.listForOrg(id, rosterYear)).filter((m) => m.status === 'active');
     const accreditations = await accreditationModel.listForOrg(id);
     res.render('saso/organizations/show', {
-      title: org.acronym, org, members, accreditations, schoolYear,
+      title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years,
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
     });
   } catch (err) {
@@ -138,7 +142,7 @@ router.post('/:id/president', adminOnly, async (req, res, next) => {
     if (!student) {
       const schoolYear = req.app.locals.schoolYearOf();
       return res.status(422).render('saso/organizations/show', {
-        title: org.acronym, org, schoolYear, statuses: organizationModel.STATUSES,
+        title: org.acronym, org, schoolYear, rosterYear: schoolYear, years: [schoolYear], statuses: organizationModel.STATUSES,
         members: (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active'),
         accreditations: await accreditationModel.listForOrg(id),
         oldStudentNo: studentNo,

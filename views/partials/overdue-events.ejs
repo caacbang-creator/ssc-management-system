@@ -1,0 +1,34 @@
+<%#
+  Events whose post-activity report is overdue (FR-ACT-04).
+  Usage: include('partials/overdue-events', { overdue, dueDays, showOrg })
+  showOrg: true on the SASO page (every organization), false on an organization's own page.
+%>
+<section class="section-gap" aria-labelledby="overdue-title">
+  <div class="section-heading"><h2 id="overdue-title">Overdue post-activity reports</h2></div>
+  <% if (overdue.length === 0) { %>
+    <div class="card empty-state"><p>None. Every past event has its report.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <% if (showOrg) { %><th scope="col">Organization</th><% } %>
+            <th scope="col">Event</th>
+            <th scope="col">Event date</th>
+            <th scope="col">Days since</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% overdue.forEach((e) => { %>
+            <tr>
+              <% if (showOrg) { %><td><%= e.org_acronym %></td><% } %>
+              <td><% if (showOrg) { %><%= e.title %><% } else { %><a href="/manage/events/<%= e.id %>"><%= e.title %></a><% } %></td>
+              <td><%= formatDate(e.event_date) %></td>
+              <td><%= e.days_since %> (due after <%= dueDays %>)</td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>

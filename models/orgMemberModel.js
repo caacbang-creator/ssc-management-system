@@ -98,6 +98,37 @@ async function remove(orgId, memberId) {
   return result.affectedRows;
 }
 
+// ---------- Officer terms (FR-TRM-01) ----------
+// The school year before, e.g. '2026-2027' -> '2025-2026'
+function previousSchoolYear(schoolYear) {
+  const start = Number(schoolYear.slice(0, 4)) - 1;
+  return `${start}-${start + 1}`;
+}
+
+// The school years this organization has members in (newest first), for the year selector
+async function listYears(orgId) {
+  const [rows] = await pool.query(
+    'SELECT DISTINCT school_year FROM org_members WHERE org_id = ? ORDER BY school_year DESC',
+    [orgId]
+  );
+  return rows.map((r) => r.school_year);
+}
+
+// A new school year: last year's ACTIVE members join this year as plain members, so the President
+// gives positions again (an officer may have graduated). Earlier years are never changed.
+// INSERT IGNORE + UNIQUE (org_id, user_id, school_year): someone already in this year is skipped,
+// and a second click adds nobody. Locked accounts are not carried over.
+async function carryOver(orgId, fromYear, toYear, deciderId) {
+  const [result] = await pool.query(
+    `INSERT IGNORE INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+     SELECT m.org_id, m.user_id, ?, 'member', 'active', ?, NOW()
+     FROM org_members m JOIN users u ON u.id = m.user_id
+     WHERE m.org_id = ? AND m.school_year = ? AND m.status = 'active' AND u.is_active = 1`,
+    [toYear, deciderId, orgId, fromYear]
+  );
+  return result.affectedRows;
+}
+
 // SASO admin assigns or replaces an organization's President for a school year (FR-OR-06).
 // In one transaction: the current President becomes a member, then the chosen student becomes
 // the active President (a new row, or their existing row of that year is updated).
@@ -166,6 +197,9 @@ module.exports = {
   setPosition,
   remove,
   assignPresident,
+  previousSchoolYear,
+  listYears,
+  carryOver,
   listSscOfficers,
   findSscOfficer
 };

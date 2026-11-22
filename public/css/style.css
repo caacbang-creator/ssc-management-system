@@ -1573,7 +1573,8 @@ a.stat-card:active {
   white-space: nowrap;
 }
 
-.pill-draft { background: #E2E8F0; color: #334155; }
+.pill-draft,
+.pill-none { background: #E2E8F0; color: #334155; }
 .pill-pending,
 .pill-submitted { background: #FEF3C7; color: #92400E; }
 .pill-under-review,
