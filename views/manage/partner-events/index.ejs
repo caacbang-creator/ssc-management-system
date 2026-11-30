@@ -5,6 +5,8 @@
   // Buttons are a convenience only: the server checks the position again (C59)
   const canAnswer = ['vp_internal', 'president'].includes(orgPosition);
   const statusText = { invited: 'Waiting for your answer', accepted: 'Accepted', declined: 'Declined' };
+  // After you accept, SASO verifies the partnership (C61); only then you see the event's registrations
+  const sasoText = { pending: 'SASO will verify', verified: 'Verified by SASO', rejected: 'Rejected by SASO' };
 %>
 
 <main id="main" class="container">
@@ -36,7 +38,7 @@
           <% invitations.forEach((i) => { %>
             <tr>
               <td>
-                <% if (i.status === 'accepted') { %>
+                <% if (i.status === 'accepted' && i.saso_status === 'verified') { %>
                   <a href="/manage/partner-events/events/<%= i.event_id %>"><%= i.title %></a>
                 <% } else { %>
                   <%= i.title %>
@@ -59,6 +61,8 @@
                   </div>
                 <% } else { %>
                   <span class="tag"><%= statusText[i.status] %></span>
+                  <% if (i.status === 'accepted') { %><span class="tag"><%= sasoText[i.saso_status] %></span><% } %>
+                  <% if (i.saso_status === 'rejected' && i.saso_remarks) { %><span class="hint keep-lines"><%= i.saso_remarks %></span><% } %>
                   <% if (i.status === 'invited') { %><span class="hint">The VP for Internal Affairs or the President answers.</span><% } %>
                 <% } %>
               </td>

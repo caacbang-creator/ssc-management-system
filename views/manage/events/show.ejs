@@ -205,6 +205,10 @@
                 <strong><%= p.org_acronym || p.partner_name %></strong>
                 <span class="meta"><%= p.partner_type %><%= p.org_id ? '' : ' · outside group' %></span>
                 <span class="tag"><%= p.status === 'invited' ? 'Waiting for an answer' : (p.status === 'accepted' ? 'Accepted' : 'Declined') %></span>
+                <% if (p.status === 'accepted') { %>
+                  <span class="tag"><%= p.saso_status === 'verified' ? 'Verified by SASO' : (p.saso_status === 'rejected' ? 'Rejected by SASO' : 'SASO will verify') %></span>
+                  <% if (p.saso_status === 'rejected' && p.saso_remarks) { %><span class="meta keep-lines"><%= p.saso_remarks %></span><% } %>
+                <% } %>
                 <% if (locals.partnersOpen && canWrite) { %>
                   <form method="post" action="/manage/events/<%= e.id %>/partners/<%= p.id %>/delete" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">

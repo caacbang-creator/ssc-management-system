@@ -12,13 +12,19 @@
     <h1 id="permit-title" class="certificate-title">Activity Permit</h1>
     <p class="certificate-event">Permit no. <%= p.permit_no %></p>
     <p class="certificate-line">This permits</p>
-    <p class="certificate-name"><%= p.partner_label ? `${p.org_acronym} x ${p.partner_label}` : p.org_name %></p>
+    <p class="certificate-name"><%= p.org_name %></p>
+    <% if (p.partner_label) { %><p class="certificate-line">with <%= p.partner_label %> (verified by SASO)</p><% } %>
     <p class="certificate-line">to hold the activity</p>
     <p class="certificate-event"><%= p.title %></p>
     <p class="certificate-line">on <%= formatDate(p.event_date) %>, <%= formatTime(p.start_time) %><% if (p.end_time) { %> to <%= formatTime(p.end_time) %><% } %>
       at <%= p.venue || 'a venue to be announced' %>.</p>
+    <%# Conditions set by the SASO head when approving (C61) %>
+    <% if (p.permit_conditions) { %>
+      <p class="certificate-line keep-lines"><strong>Conditions:</strong> <%= p.permit_conditions %></p>
+    <% } %>
+    <p class="certificate-line">Valid only for the activity, date and venue stated above.</p>
     <p class="certificate-meta">
-      Approved by the SASO office on <%= formatDate(p.published_at) %><% if (p.approver_name) { %> (<%= p.approver_name %>)<% } %>
+      Approved on <%= formatDate(p.published_at) %> by <%= p.approver_name || 'the SASO office' %><% if (p.approver_role) { %>, <%= roleLabels[p.approver_role] %><% } %>
       <% if (p.endorser_name) { %> &middot; checked by <%= p.endorser_name %><% } %>
     </p>
     <% if (p.status === 'cancelled') { %>

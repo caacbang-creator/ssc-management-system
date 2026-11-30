@@ -59,22 +59,25 @@ function certificatePdf(c, formatDate) {
 
 // The activity permit (C60): the same one-page layout, with the permit's own lines.
 // p comes from eventModel.findForPermit; formatDate / formatTime are the app's helpers.
-function permitPdf(p, formatDate, formatTime) {
-  const hosts = p.partner_label ? `${p.org_acronym} x ${p.partner_label}` : p.org_name;
+function permitPdf(p, formatDate, formatTime, roleLabels = {}) {
+  const hosts = p.org_name;
   const when = `${formatDate(p.event_date)}, ${formatTime(p.start_time)}${p.end_time ? ` to ${formatTime(p.end_time)}` : ''}`;
   const lines = [
     ['Student Affairs and Services Office', 14, true, 520, false],
     ['Camarines Sur Polytechnic Colleges', 11, false, 500, true],
     ['Activity Permit', 30, true, 445, false],
     [`Permit no. ${p.permit_no}`, 15, true, 410, false],
-    ['This permits', 13, false, 370, true],
-    [hosts, 20, true, 340, false],
-    ['to hold the activity', 13, false, 305, true],
+    ['This permits', 13, false, 375, true],
+    [hosts, 20, true, 348, false],
+    [p.partner_label ? `with ${p.partner_label} (verified by SASO)` : '', 12, false, 328, true],
+    ['to hold the activity', 13, false, 302, true],
     [p.title, 18, true, 272, false],
-    [`on ${when}`, 13, false, 240, true],
-    [`at ${p.venue || 'a venue to be announced'}.`, 13, false, 218, true],
-    [`Approved by the SASO office on ${formatDate(p.published_at)}${p.approver_name ? ` (${p.approver_name})` : ''}.`, 11, false, 150, true]
-  ];
+    [`on ${when}`, 13, false, 245, true],
+    [`at ${p.venue || 'a venue to be announced'}.`, 13, false, 225, true],
+    [p.permit_conditions ? `Conditions: ${p.permit_conditions}` : '', 11, false, 195, false],
+    ['Valid only for the activity, date and venue stated above.', 11, true, 170, false],
+    [`Approved on ${formatDate(p.published_at)} by ${p.approver_name || 'the SASO office'}${p.approver_role ? `, ${roleLabels[p.approver_role] || p.approver_role}` : ''}.`, 11, false, 145, true]
+  ].filter(([text]) => text !== '');
   if (p.status === 'cancelled') lines.push(['CANCELLED: this permit is no longer valid.', 16, true, 110, false]);
   return centredLinesPdf(lines);
 }

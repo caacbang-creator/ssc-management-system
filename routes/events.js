@@ -251,7 +251,7 @@ router.get('/:id/permit.pdf', requireLogin, async (req, res, next) => {
     const permit = await loadPermit(req, res);
     if (!permit) return;
     res.set('Content-Disposition', `attachment; filename="activity-permit-${permit.permit_no}.pdf"`);
-    res.type('application/pdf').send(permitPdf(permit, req.app.locals.formatDate, req.app.locals.formatTime));
+    res.type('application/pdf').send(permitPdf(permit, req.app.locals.formatDate, req.app.locals.formatTime, req.app.locals.roleLabels));
   } catch (err) {
     next(err);
   }
