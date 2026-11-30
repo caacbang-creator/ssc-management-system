@@ -99,6 +99,7 @@
     By <%= r.author_name %> &middot; updated <%= formatDate(r.updated_at) %>
     <% if (r.reviewer_name) { %> &middot; reviewed by <%= r.reviewer_name %><% } %>
   </p>
+  <%- include('../../partials/review-history') %>
 </main>
 
 <%- include('../../partials/foot') %>

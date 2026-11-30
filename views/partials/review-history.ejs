@@ -1,0 +1,19 @@
+<%# Review history (C57): every decision on this record, oldest first. Needs locals.reviewTrail
+    (rows from reviewHistoryModel.listFor); shows nothing when there is no decision yet. %>
+<% const trail = locals.reviewTrail || []; %>
+<% if (trail.length > 0) { %>
+  <section class="card section-gap" aria-labelledby="review-history-title">
+    <h2 id="review-history-title">Review history</h2>
+    <ol class="plain-list review-history">
+      <% trail.forEach((h) => { %>
+        <li>
+          <p>
+            <strong><%= h.stage === 'saso' ? 'SASO' : 'Organization' %>: <%= h.action %></strong>
+            <span class="meta">&middot; <%= h.reviewer_name || 'a former account' %> &middot; <%= formatDate(h.created_at) %>, <%= formatTime(String(h.created_at).slice(11)) %></span>
+          </p>
+          <% if (h.remarks) { %><p class="keep-lines"><%= h.remarks %></p><% } %>
+        </li>
+      <% }) %>
+    </ol>
+  </section>
+<% } %>
