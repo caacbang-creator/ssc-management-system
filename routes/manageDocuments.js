@@ -5,6 +5,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const documentModel = require('../models/documentModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { requireOrgRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -89,7 +90,10 @@ router.get('/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const doc = id ? await documentModel.findById(req.org.id, id) : null;
     if (!doc) return notFound(res);
-    res.render('manage/documents/show', { title: doc.title, doc, errors: [], oldRemarks: '' });
+    res.render('manage/documents/show', {
+      title: doc.title, doc, errors: [], oldRemarks: '',
+      reviewTrail: await reviewHistoryModel.listFor('document', id, req.org.id)
+    });
   } catch (err) {
     next(err);
   }
@@ -161,6 +165,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await documentModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be published.');
+    await reviewHistoryModel.record({ itemType: 'document', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await documentModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your document "${decided.title}" was published.`, `/manage/documents/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Document published on the SSC Documents page.' };
@@ -185,6 +190,7 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await documentModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending documents can be returned.');
+    await reviewHistoryModel.record({ itemType: 'document', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
     const decided = await documentModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your document "${decided.title}" was returned to you with remarks.`, `/manage/documents/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };

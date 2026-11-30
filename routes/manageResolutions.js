@@ -6,6 +6,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const resolutionModel = require('../models/resolutionModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { requireOrgRole } = require('../middleware/auth');
 const {
   resolutionFilesUpload, isRealImage, isRealPdf, removeFiles, removeUploadedPhoto
@@ -118,7 +119,10 @@ router.get('/:id', async (req, res, next) => {
     const id = parseId(req.params.id);
     const resolution = id ? await resolutionModel.findById(req.org.id, id) : null;
     if (!resolution) return notFound(res);
-    res.render('manage/resolutions/show', { title: resolution.title, resolution, errors: [], oldRemarks: '' });
+    res.render('manage/resolutions/show', {
+      title: resolution.title, resolution, errors: [], oldRemarks: '',
+      reviewTrail: await reviewHistoryModel.listFor('resolution', id, req.org.id)
+    });
   } catch (err) {
     next(err);
   }
@@ -197,6 +201,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await resolutionModel.publish(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be published.');
+    await reviewHistoryModel.record({ itemType: 'resolution', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await resolutionModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your resolution "${decided.title}" was published.`, `/manage/resolutions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Resolution published on the SSC Documents page.' };
@@ -221,6 +226,7 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await resolutionModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending resolutions can be returned.');
+    await reviewHistoryModel.record({ itemType: 'resolution', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
     const decided = await resolutionModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your resolution "${decided.title}" was returned to you with remarks.`, `/manage/resolutions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };

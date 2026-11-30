@@ -6,6 +6,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const venueModel = require('../models/venueModel');
 const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
@@ -215,7 +216,10 @@ router.get('/:id', async (req, res, next) => {
     if (!event) return notFound(res);
     // The attendance code is shown only here, to the organization's own officers
     const attendanceCode = await attendanceModel.findCode(req.org.id, id);
-    res.render('manage/events/show', { title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode });
+    res.render('manage/events/show', {
+      title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode,
+      reviewTrail: await reviewHistoryModel.listFor('event', id, req.org.id)
+    });
   } catch (err) {
     next(err);
   }
@@ -328,6 +332,7 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     }
     const changed = await eventModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
+    await reviewHistoryModel.record({ itemType: 'event', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await eventModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was approved and sent to SASO.`, `/manage/events/${decided.id}`);
     req.session.flash = {
@@ -356,6 +361,7 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     }
     const changed = await eventModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be returned.');
+    await reviewHistoryModel.record({ itemType: 'event', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
     const decided = await eventModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was returned to you with remarks.`, `/manage/events/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };

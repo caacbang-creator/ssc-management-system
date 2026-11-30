@@ -10,6 +10,7 @@ const financialReportModel = require('../models/financialReportModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
 const auditModel = require('../models/auditModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
@@ -61,7 +62,8 @@ async function load(kind, id) {
 
 async function renderShow(req, res, httpStatus, kind, loaded, oldRemarks, errors) {
   return res.status(httpStatus).render('saso/reviews/show', {
-    title: loaded.record.title, kind, kindLabel: KIND_LABELS[kind], ...loaded, oldRemarks, errors
+    title: loaded.record.title, kind, kindLabel: KIND_LABELS[kind], ...loaded, oldRemarks, errors,
+    reviewTrail: await reviewHistoryModel.listFor(AUDIT_NAMES[kind], loaded.record.id, loaded.owner.org_id)
   });
 }
 
@@ -101,6 +103,7 @@ router.post('/:kind/:id/endorse', moderatorOnly, async (req, res, next) => {
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record waiting for SASO that is not yet endorsed can be endorsed.');
     const owner = await sasoReviewModel.findOwner(kind, id);
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.endorse`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: owner.org_id });
+    await reviewHistoryModel.record({ itemType: AUDIT_NAMES[kind], itemId: id, orgId: owner.org_id, reviewerId: req.user.id, stage: 'saso', action: 'endorsed' });
     req.session.flash = { type: 'success', message: 'Endorsed. The SASO head can now approve it.' };
     res.redirect(303, `/saso/reviews/${kind}/${id}`);
   } catch (err) {
@@ -126,6 +129,7 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record endorsed by a SASO moderator can be approved.');
     const owner = await sasoReviewModel.findOwner(kind, id);
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.approve`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: owner.org_id });
+    await reviewHistoryModel.record({ itemType: AUDIT_NAMES[kind], itemId: id, orgId: owner.org_id, reviewerId: req.user.id, stage: 'saso', action: 'approved' });
     await tellAuthor(kind, owner, 'approved');
     req.session.flash = {
       type: 'success',
@@ -151,6 +155,7 @@ router.post('/:kind/:id/return', async (req, res, next) => {
     const changed = await sasoReviewModel.returnToOrg(kind, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record waiting for SASO can be returned.');
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.return`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: loaded.owner.org_id });
+    await reviewHistoryModel.record({ itemType: AUDIT_NAMES[kind], itemId: id, orgId: loaded.owner.org_id, reviewerId: req.user.id, stage: 'saso', action: 'returned', remarks });
     await tellAuthor(kind, loaded.owner, 'returned');
     req.session.flash = { type: 'success', message: 'Returned to the organization as a draft with your remarks.' };
     res.redirect(303, `/saso/reviews/${kind}`);

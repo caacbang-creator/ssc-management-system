@@ -9,6 +9,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const financialReportModel = require('../models/financialReportModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const archiveModel = require('../models/archiveModel');
 const financialExpenseModel = require('../models/financialExpenseModel');
 const financialSaleModel = require('../models/financialSaleModel');
@@ -316,7 +317,9 @@ async function renderShow(res, status, report, extra = {}) {
     expenses,
     sales,
     errors: extra.errors || [],
-    oldRemarks: extra.oldRemarks || ''
+    oldRemarks: extra.oldRemarks || '',
+    // report was loaded with the officer's own org id, so report.org_id is that organization
+    reviewTrail: await reviewHistoryModel.listFor('financial_report', report.id, report.org_id)
   });
 }
 
@@ -505,6 +508,7 @@ router.post('/:id/publish', publisherOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await financialReportModel.sendToSaso(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be sent to SASO.');
+    await reviewHistoryModel.record({ itemType: 'financial_report', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await financialReportModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your financial report "${decided.title}" was sent to SASO.`, `/manage/financial-reports/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Report sent to SASO. It is published when SASO acknowledges it.' };
@@ -529,6 +533,7 @@ router.post('/:id/return', publisherOnly, async (req, res, next) => {
     }
     const changed = await financialReportModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be returned.');
+    await reviewHistoryModel.record({ itemType: 'financial_report', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
     const decided = await financialReportModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your financial report "${decided.title}" was returned to you with remarks.`, `/manage/financial-reports/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };

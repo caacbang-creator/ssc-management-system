@@ -5,6 +5,7 @@
 const express = require('express');
 const accreditationModel = require('../models/accreditationModel');
 const auditModel = require('../models/auditModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
@@ -36,7 +37,8 @@ async function renderShow(res, httpStatus, application, oldRemarks, errors) {
   const items = await accreditationModel.listItems(application.id);
   return res.status(httpStatus).render('saso/accreditations/show', {
     title: `${application.org_acronym} accreditation ${application.school_year}`,
-    a: application, items, oldRemarks, errors
+    a: application, items, oldRemarks, errors,
+    reviewTrail: await reviewHistoryModel.listFor('accreditation', application.id, application.org_id)
   });
 }
 
@@ -123,6 +125,7 @@ router.post('/:id/return', async (req, res, next) => {
     const changed = await accreditationModel.returnToOrg(id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only an application under review can be returned.');
     await auditModel.record(req, 'saso.accreditation.return', { targetType: 'accreditation', targetId: id, orgId: application.org_id });
+    await reviewHistoryModel.record({ itemType: 'accreditation', itemId: id, orgId: application.org_id, reviewerId: req.user.id, stage: 'saso', action: 'returned', remarks });
     await tellOrganization(application, 'returned');
     req.session.flash = { type: 'success', message: 'Returned to the organization with your remarks.' };
     res.redirect(303, `/saso/accreditations/${id}`);
@@ -141,6 +144,7 @@ router.post('/:id/approve', adminOnly, async (req, res, next) => {
       return refuseOrNotFound(req, res, id, 'Only an application under review with every document received can be approved.');
     }
     await auditModel.record(req, 'saso.accreditation.approve', { targetType: 'accreditation', targetId: id, orgId: application.org_id, details: application.school_year });
+    await reviewHistoryModel.record({ itemType: 'accreditation', itemId: id, orgId: application.org_id, reviewerId: req.user.id, stage: 'saso', action: 'approved' });
     await tellOrganization(application, 'approved');
     req.session.flash = { type: 'success', message: `${application.org_acronym} is accredited for ${application.school_year} and is now active.` };
     res.redirect(303, `/saso/accreditations/${id}`);
@@ -159,6 +163,7 @@ router.post('/:id/reject', adminOnly, async (req, res, next) => {
     const changed = await accreditationModel.reject(id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only an application under review can be rejected.');
     await auditModel.record(req, 'saso.accreditation.reject', { targetType: 'accreditation', targetId: id, orgId: application.org_id });
+    await reviewHistoryModel.record({ itemType: 'accreditation', itemId: id, orgId: application.org_id, reviewerId: req.user.id, stage: 'saso', action: 'rejected', remarks });
     await tellOrganization(application, 'rejected');
     req.session.flash = { type: 'success', message: 'Application rejected.' };
     res.redirect(303, `/saso/accreditations/${id}`);

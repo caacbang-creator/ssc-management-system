@@ -4,6 +4,7 @@
 const express = require('express');
 const accreditationModel = require('../models/accreditationModel');
 const auditModel = require('../models/auditModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 
 const router = express.Router();
 
@@ -17,7 +18,8 @@ async function renderPage(req, res, httpStatus, oldRemarks, errors) {
     schoolYear, current, items, history,
     itemList: accreditationModel.ITEMS,
     oldRemarks: oldRemarks === null ? (current && current.org_remarks) || '' : oldRemarks,
-    errors
+    errors,
+    reviewTrail: current ? await reviewHistoryModel.listFor('accreditation', current.id, req.org.id) : []
   });
 }
 

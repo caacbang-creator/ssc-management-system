@@ -6,6 +6,7 @@
 const express = require('express');
 const { notifyAuthor } = require('../notify');
 const announcementModel = require('../models/announcementModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
 const announcementPhotoModel = require('../models/announcementPhotoModel');
 const announcementVideoModel = require('../models/announcementVideoModel');
 const { requireOrgRole } = require('../middleware/auth');
@@ -162,7 +163,8 @@ router.get('/:id', async (req, res, next) => {
     const announcement = id ? await announcementModel.findById(req.org.id, id) : null;
     if (!announcement) return notFound(res);
     res.render('manage/announcements/show', {
-      title: announcement.title, announcement, errors: [], oldRemarks: ''
+      title: announcement.title, announcement, errors: [], oldRemarks: '',
+      reviewTrail: await reviewHistoryModel.listFor('announcement', id, req.org.id)
     });
   } catch (err) {
     next(err);
@@ -262,6 +264,7 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await announcementModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be approved.');
+    await reviewHistoryModel.record({ itemType: 'announcement', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await announcementModel.findById(req.org.id, id);
     // A scheduled post (C56) is approved now but appears later: say when
     const when = decided && decided.is_scheduled
@@ -293,6 +296,7 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     }
     const changed = await announcementModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be returned.');
+    await reviewHistoryModel.record({ itemType: 'announcement', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
     const decided = await announcementModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your announcement "${decided.title}" was returned to you with remarks.`, `/manage/announcements/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
