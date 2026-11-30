@@ -46,6 +46,22 @@
           <p class="hint" id="news-date-hint">Shown on the post, e.g. the day it was announced. Not in the future.</p>
         </div>
       </div>
+      <%# Who can read it (C55). The server accepts only these two values. %>
+      <fieldset class="tile-picker">
+        <legend>Who can read it</legend>
+        <div class="tile-grid">
+          <label class="choice-tile" for="audience-all">
+            <input type="radio" id="audience-all" name="audience" value="all"<% if (old.audience !== 'members') { %> checked<% } %>>
+            <span class="choice-title">All students</span>
+            <span class="choice-hint">Anyone can read it on the News page, even without logging in.</span>
+          </label>
+          <label class="choice-tile" for="audience-members">
+            <input type="radio" id="audience-members" name="audience" value="members"<% if (old.audience === 'members') { %> checked<% } %>>
+            <span class="choice-title">Members only</span>
+            <span class="choice-hint">Only logged-in active members of this organization (and SASO) can read it.</span>
+          </label>
+        </div>
+      </fieldset>
       <div class="form-field">
         <label for="body">Announcement text</label>
         <textarea id="body" name="body" rows="10" maxlength="10000" required><%= old.body || '' %></textarea>

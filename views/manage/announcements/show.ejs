@@ -13,7 +13,8 @@
 
   <div class="page-heading">
     <div>
-      <p class="eyebrow"><%= a.category.charAt(0).toUpperCase() + a.category.slice(1) %></p>
+      <p class="eyebrow"><%= a.category.charAt(0).toUpperCase() + a.category.slice(1) %>
+        &middot; <%= a.audience === 'members' ? 'Members only' : 'All students' %></p>
       <h1><%= a.title %></h1>
     </div>
     <%- include('../../partials/status-pill', { status: a.status }) %>

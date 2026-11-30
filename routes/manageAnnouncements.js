@@ -48,6 +48,7 @@ function validate(body) {
   const old = {
     title: String(body.title ?? '').trim(),
     category: String(body.category ?? '').trim(),
+    audience: String(body.audience ?? '').trim(),
     body: String(body.body ?? '').trim(),
     news_date: String(body.news_date ?? '').trim()
   };
@@ -63,6 +64,10 @@ function validate(body) {
   }
   if (!CATEGORIES.includes(old.category)) {
     errors.push('Choose a category from the list.');
+  }
+  // Who may read it (C55): allow-list, so a typed value such as 'everyone' is refused
+  if (!announcementModel.AUDIENCES.includes(old.audience)) {
+    errors.push('Choose who can read this post: all students, or members only.');
   }
   if (old.body === '' || old.body.length > 10000) {
     errors.push('Announcement text is required (up to 10,000 characters).');
@@ -97,7 +102,7 @@ router.get('/', async (req, res, next) => {
 router.get('/new', writersOnly, (req, res) => {
   res.render('manage/announcements/form', {
     title: 'New announcement', action: '/manage/announcements', categories: CATEGORIES,
-    errors: [], old: { category: 'general', news_date: today() }, remarks: null
+    errors: [], old: { category: 'general', audience: 'all', news_date: today() }, remarks: null
   });
 });
 
