@@ -5,6 +5,9 @@
   // Buttons are a convenience only: every action is checked again on the server
   const isAdmin = currentUser.role === 'saso_admin';
   const allReceived = items.every((i) => i.is_received);
+  const anyExpired = items.some((i) => i.state === 'expired');
+  // C65: words for each document's state (the colour only helps)
+  const STATE = { missing: 'Missing', uploaded: 'To check', accepted: 'Accepted', expired: 'Expired' };
 %>
 
 <main id="main" class="container">
@@ -32,27 +35,41 @@
       <% } %>
 
       <section class="card section-gap" aria-labelledby="checklist-title">
-        <h2 id="checklist-title">Documents received (<%= items.filter((i) => i.is_received).length %> of <%= items.length %>)</h2>
+        <h2 id="checklist-title">Documents accepted (<%= items.filter((i) => i.is_received).length %> of <%= items.length %>)</h2>
+        <p class="hint">Open each file. Tick the ones you accept; a missing or expired document cannot be accepted.</p>
         <% if (a.status === 'under_review' && !isAdmin) { %>
           <form method="post" action="/saso/accreditations/<%= a.id %>/items">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <fieldset class="checklist">
-              <legend class="visually-hidden">Tick the documents that arrived at the office</legend>
-              <% items.forEach((i) => { %>
-                <div class="form-check">
-                  <input type="checkbox" id="item-<%= i.key %>" name="received" value="<%= i.key %>"<% if (i.is_received) { %> checked<% } %>>
-                  <label for="item-<%= i.key %>"><%= i.label %></label>
-                </div>
-              <% }) %>
+              <legend class="visually-hidden">Tick the documents you accept</legend>
+              <ul class="doc-list">
+                <% items.forEach((i) => { %>
+                  <li class="doc-row">
+                    <div class="doc-head">
+                      <div class="form-check">
+                        <input type="checkbox" id="item-<%= i.key %>" name="received" value="<%= i.key %>"<% if (i.is_received) { %> checked<% } %><% if (!i.hasFile || i.state === 'expired') { %> disabled<% } %>>
+                        <label for="item-<%= i.key %>"><%= i.label %></label>
+                      </div>
+                      <span class="doc-tag doc-tag-<%= i.state %>"><%= STATE[i.state] %></span>
+                      <% if (i.expiresSoon) { %><span class="doc-tag doc-tag-expiring">Expires soon</span><% } %>
+                    </div>
+                    <%- include('doc-meta', { i, a }) %>
+                  </li>
+                <% }) %>
+              </ul>
             </fieldset>
             <button type="submit" class="btn btn-secondary">Save checklist</button>
           </form>
         <% } else { %>
-          <ul class="plain-list">
+          <ul class="doc-list">
             <% items.forEach((i) => { %>
-              <li>
-                <strong><%= i.is_received ? 'Received' : 'Missing' %>:</strong> <%= i.label %>
-                <% if (i.is_received && i.receiver_name) { %><span class="meta"> &middot; <%= i.receiver_name %>, <%= formatDate(i.received_at) %></span><% } %>
+              <li class="doc-row">
+                <div class="doc-head">
+                  <span class="doc-name"><%= i.label %></span>
+                  <span class="doc-tag doc-tag-<%= i.state %>"><%= STATE[i.state] %></span>
+                  <% if (i.expiresSoon) { %><span class="doc-tag doc-tag-expiring">Expires soon</span><% } %>
+                </div>
+                <%- include('doc-meta', { i, a }) %>
               </li>
             <% }) %>
           </ul>
@@ -78,16 +95,16 @@
           <% } %>
         <% } else if (a.status === 'under_review') { %>
           <% if (isAdmin) { %>
-            <% if (allReceived) { %>
+            <% if (allReceived && !anyExpired) { %>
               <form method="post" action="/saso/accreditations/<%= a.id %>/approve">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-primary">Approve accreditation <span class="arrow" aria-hidden="true">&rarr;</span></button>
               </form>
             <% } else { %>
-              <p class="muted">You can approve once every document is received.</p>
+              <p class="muted">You can approve once every document is accepted and none has expired.</p>
             <% } %>
           <% } else { %>
-            <p class="muted">Tick the documents as they arrive. When all are in, the SASO head can approve.</p>
+            <p class="muted">Open and check each document, then tick the ones you accept. When all are accepted, the SASO head can approve.</p>
           <% } %>
 
           <h3 class="section-gap">Needs changes?</h3>

@@ -76,11 +76,14 @@ async function findById(orgId, id) {
   const [rows] = await pool.query(
     `SELECT f.id, f.org_id, f.created_by, f.title, f.school_year, f.period_start, f.period_end, f.notes, f.status,
             f.review_remarks, f.published_at, f.updated_at, ${TOTALS},
+            f.audited_at, f.audit_remarks,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
-            CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name
+            CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name,
+            CONCAT(au.first_name, ' ', au.last_name) AS auditor_name
      FROM financial_reports f
      JOIN users u ON u.id = f.created_by
      LEFT JOIN users r ON r.id = f.reviewed_by
+     LEFT JOIN users au ON au.id = f.audited_by
      WHERE f.id = ? AND f.org_id = ?`,
     [id, orgId]
   );
@@ -145,21 +148,45 @@ async function deleteDraft(orgId, id) {
 // draft -> pending
 async function submit(orgId, id) {
   const [result] = await pool.query(
-    `UPDATE financial_reports SET status = 'pending' WHERE id = ? AND org_id = ? AND status = 'draft' AND ${notClosed('financial_reports')}`,
+    `UPDATE financial_reports SET status = 'pending', audited_by = NULL, audited_at = NULL, audit_remarks = NULL
+     WHERE id = ? AND org_id = ? AND status = 'draft' AND ${notClosed('financial_reports')}`,
     [id, orgId]
   );
   return result.affectedRows;
 }
 
 // pending -> saso_review (President): sent to SASO, which acknowledges it = published (C30c)
-async function sendToSaso(orgId, id, reviewerId) {
+// C69: if the organization has an active Auditor this school year, the report must be audited first.
+async function sendToSaso(orgId, id, reviewerId, schoolYear) {
   const [result] = await pool.query(
     `UPDATE financial_reports
      SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
-     WHERE id = ? AND org_id = ? AND status = 'pending' AND ${notClosed('financial_reports')}`,
-    [reviewerId, id, orgId]
+     WHERE id = ? AND org_id = ? AND status = 'pending' AND ${notClosed('financial_reports')}
+       AND (audited_at IS NOT NULL OR NOT EXISTS (
+         SELECT 1 FROM org_members m WHERE m.org_id = financial_reports.org_id AND m.school_year = ?
+           AND m.position = 'auditor' AND m.status = 'active'))`,
+    [reviewerId, id, orgId, schoolYear]
   );
   return result.affectedRows;
+}
+
+// C69: the Auditor marks a report waiting for the President as audited (once; remarks optional)
+async function markAudited(orgId, id, auditorId, remarks) {
+  const [result] = await pool.query(
+    `UPDATE financial_reports SET audited_by = ?, audited_at = NOW(), audit_remarks = ?
+     WHERE id = ? AND org_id = ? AND status = 'pending' AND audited_at IS NULL AND ${notClosed('financial_reports')}`,
+    [auditorId, remarks, id, orgId]
+  );
+  return result.affectedRows;
+}
+
+// C69: does the organization have an active Auditor this school year?
+async function hasAuditor(orgId, schoolYear) {
+  const [rows] = await pool.query(
+    "SELECT 1 FROM org_members WHERE org_id = ? AND school_year = ? AND position = 'auditor' AND status = 'active' LIMIT 1",
+    [orgId, schoolYear]
+  );
+  return rows.length > 0;
 }
 
 // pending -> draft with remarks (President)
@@ -184,5 +211,5 @@ async function unpublish(orgId, id, reviewerId) {
 
 module.exports = {
   listPublished, findPublishedById, yearTotals, listForManage, findById, saveSheet,
-  deleteDraft, submit, sendToSaso, returnToDraft, unpublish
+  deleteDraft, submit, sendToSaso, returnToDraft, unpublish, markAudited, hasAuditor
 };

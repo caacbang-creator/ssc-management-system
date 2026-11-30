@@ -20,6 +20,21 @@ describe('not logged in', () => {
       expect((await (await visitor()).get(url)).status).toBe(200);
     }
   );
+  it('published financial reports need a login; resolutions stay public (C62)', async () => {
+    const report = await one("SELECT id, title FROM financial_reports WHERE status = 'published' AND org_id = 1 LIMIT 1");
+    expect(report).toBeTruthy();
+    const guest = await visitor();
+    const detail = await guest.get(`/documents/financial-reports/${report.id}`);
+    expect(detail.status).toBe(303);
+    expect(detail.headers.location).toBe('/login');
+    const list = await guest.get('/documents?org=1');
+    expect(list.status).toBe(200);
+    expect(list.text).not.toContain(report.title);   // no figures or titles in the page source
+    expect(list.text).toContain('Log in to see them');
+    const student = await login('student');
+    expect((await student.get(`/documents/financial-reports/${report.id}`)).status).toBe(200);
+    expect((await student.get('/documents?org=1')).text).toContain(report.title);
+  });
   it('a pending organization is hidden from the public (404)', async () => {
     const [result] = await pool.query(
       "INSERT INTO organizations (name, acronym, category, status) VALUES ('Test Pending Organization', 'TEST-PEND', 'academic', 'pending')"

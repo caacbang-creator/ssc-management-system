@@ -1,0 +1,100 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/venues"><span aria-hidden="true">&larr;</span> Campus venues</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Venue schedule</p>
+      <h1><%= venue.name %></h1>
+      <p class="page-lead">Open <%= venueDays(venue.open_days) %>, <%= formatTime(venue.open_time) %> to <%= formatTime(venue.close_time) %>.</p>
+    </div>
+  </div>
+
+  <%# Switch venue: plain links, one per venue (the current one is marked) %>
+  <nav class="filter-links" aria-label="Other venues">
+    <% venues.forEach((v) => { %>
+      <a href="/venues/<%= v.id %>"<% if (v.id === venue.id) { %> aria-current="page"<% } %>><%= v.name %></a>
+    <% }) %>
+  </nav>
+
+  <nav class="calendar-nav" aria-label="Choose the month">
+    <a class="btn btn-secondary btn-sm" href="<%= prevHref %>"><span aria-hidden="true">&larr;</span> Previous month</a>
+    <h2 class="calendar-month"><%= monthLabel %></h2>
+    <a class="btn btn-secondary btn-sm" href="<%= nextHref %>">Next month <span aria-hidden="true">&rarr;</span></a>
+  </nav>
+
+  <ul class="cal-legend venue-legend" aria-label="What the labels mean">
+    <li><span class="venue-tag venue-tag-hold">On hold</span> an event waiting for approval holds this time</li>
+    <li><span class="venue-tag venue-tag-closed">Closed</span> the venue cannot be booked that day</li>
+  </ul>
+
+  <%# Wide screens: the month as a table %>
+  <div class="card table-wrap calendar-grid">
+    <table>
+      <caption class="visually-hidden"><%= venue.name %> bookings in <%= monthLabel %></caption>
+      <thead>
+        <tr>
+          <% DAYS.forEach((d) => { %><th scope="col"><abbr title="<%= d %>"><%= d.slice(0, 3) %></abbr></th><% }) %>
+        </tr>
+      </thead>
+      <tbody>
+        <% weeks.forEach((week) => { %>
+          <tr>
+            <% week.forEach((cell, i) => { %>
+              <% const closed = !venue.open_days.includes(dayKeys[i]); %>
+              <td class="<%= cell.inMonth ? '' : 'calendar-outside' %><%= cell.isToday ? ' calendar-today' : '' %><%= cell.inMonth && closed ? ' venue-closed' : '' %>">
+                <span class="calendar-day"><%= cell.day %><% if (cell.isToday) { %> <span class="visually-hidden">(today)</span><% } %></span>
+                <% if (cell.inMonth) { %>
+                  <% if (closed) { %><span class="venue-tag venue-tag-closed">Closed</span><% } %>
+                  <% cell.events.forEach((b) => { %>
+                    <% if (b.isPublic) { %>
+                      <a class="calendar-event" href="/events/<%= b.id %>">
+                        <span class="calendar-time"><%= formatTime(b.start_time) %>–<%= formatTime(b.end_time) %></span>
+                        <%= b.title %>
+                        <span class="calendar-org"><%= b.org_acronym %></span>
+                      </a>
+                    <% } else { %>
+                      <span class="calendar-event venue-hold">
+                        <span class="calendar-time"><%= formatTime(b.start_time) %>–<%= formatTime(b.end_time) %></span>
+                        On hold <span class="calendar-org">waiting for approval</span>
+                      </span>
+                    <% } %>
+                  <% }) %>
+                <% } %>
+              </td>
+            <% }) %>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <%# Phones: the same bookings as a list (CSS shows one of the two) %>
+  <section class="calendar-agenda" aria-label="Bookings in <%= monthLabel %>, as a list">
+    <% if (bookings.length === 0) { %>
+      <div class="card empty-state"><p>Nothing booked at <%= venue.name %> in <%= monthLabel %>.</p></div>
+    <% } else { %>
+      <ul class="card plain-list">
+        <% bookings.forEach((b) => { %>
+          <li>
+            <strong><%= formatDate(b.event_date) %></strong>, <%= formatTime(b.start_time) %> to <%= formatTime(b.end_time) %> &middot;
+            <% if (b.isPublic) { %>
+              <a href="/events/<%= b.id %>"><%= b.title %></a> <span class="meta">&middot; <%= b.org_acronym %></span>
+            <% } else { %>
+              <span class="venue-tag venue-tag-hold">On hold</span> <span class="meta">waiting for approval</span>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <% if (bookings.length === 0) { %>
+    <p class="muted calendar-empty-note">Nothing booked at <%= venue.name %> in <%= monthLabel %>. Days not marked "Closed" are free.</p>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

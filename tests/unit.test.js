@@ -63,8 +63,8 @@ describe('loginLimiter', () => {
 });
 
 describe('organization visibility', () => {
-  it('only active and probation organizations are public', () => {
-    expect(PUBLIC_STATUSES).toEqual(['active', 'probation']);
+  it('active, probation and suspended organizations are public (C66); pending and inactive are not', () => {
+    expect(PUBLIC_STATUSES).toEqual(['active', 'probation', 'suspended']);
   });
 });
 

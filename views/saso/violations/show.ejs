@@ -1,0 +1,54 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<% const isAdmin = currentUser.role === 'saso_admin'; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/violations"><span aria-hidden="true">&larr;</span> Violations</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= kindLabels[v.kind] %> &middot; <a href="/saso/organizations/<%= v.org_id %>"><%= v.org_acronym %></a></p>
+      <h1><%= v.title %></h1>
+      <p class="page-lead">Happened <%= formatDate(v.incident_date) %><% if (v.sanction_until) { %> &middot; sanction until <%= formatDate(v.sanction_until) %><% } %></p>
+    </div>
+    <span class="doc-tag <%= v.status === 'open' ? 'doc-tag-missing' : 'doc-tag-accepted' %>"><%= v.status === 'open' ? 'Open' : 'Lifted' %></span>
+  </div>
+
+  <div class="split">
+    <section class="card" aria-labelledby="details-title">
+      <h2 id="details-title">What happened</h2>
+      <p class="keep-lines"><%= v.details %></p>
+      <p class="meta">Recorded by <%= v.recorder_name %> on <%= formatDate(v.created_at) %></p>
+      <% if (v.status === 'lifted') { %>
+        <div class="alert alert-success">
+          <p><strong>Lifted</strong> by <%= v.lifter_name || 'SASO' %> on <%= formatDate(v.lifted_at) %>.</p>
+          <p class="keep-lines"><%= v.lift_remarks %></p>
+        </div>
+      <% } %>
+    </section>
+
+    <aside class="split-aside" aria-label="Next step">
+      <div class="card">
+        <h2>Next step</h2>
+        <% if (v.status === 'lifted') { %>
+          <p class="muted">Lifted. The record stays for the history.</p>
+        <% } else if (isAdmin) { %>
+          <%- include('../../partials/form-errors') %>
+          <form method="post" action="/saso/violations/<%= v.id %>/lift" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="remarks">Why it is lifted</label>
+              <textarea id="remarks" name="remarks" rows="3" maxlength="500" required aria-describedby="remarks-hint"><%= oldRemarks %></textarea>
+              <p class="hint" id="remarks-hint">Required, up to 500 characters. The President reads it.</p>
+            </div>
+            <button type="submit" class="btn btn-primary">Lift</button>
+          </form>
+        <% } else { %>
+          <p class="muted">Open. Only the SASO head can lift it.</p>
+        <% } %>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

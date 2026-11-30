@@ -53,9 +53,11 @@ describe('semester report (FR-RPT-01/02)', () => {
     expect(semesterOf(new Date(2027, 1, 1))).toMatchObject({ from: '2026-11-01', to: '2027-03-31' });
     expect(semesterOf(new Date(2027, 4, 1))).toMatchObject({ from: '2027-04-01', to: '2027-05-31' });
   });
-  it('the SASO head sees the report; staff and others do not', async () => {
+  it('SASO staff (head and moderators) see the report; others do not (C62)', async () => {
     expect((await (await login('sasoAdmin')).get('/saso/report')).status).toBe(200);
-    expect((await (await login('sasoModerator')).get('/saso/report')).status).toBe(403);
+    expect((await (await login('sasoModerator')).get('/saso/report')).status).toBe(200);
+    expect((await (await login('ccsPresident')).get('/saso/report')).status).toBe(403);
+    expect((await (await login('superadmin')).get('/saso/report')).status).toBe(403);
     expect((await (await login('sasoModerator')).get('/saso')).status).toBe(200);   // the rest of /saso still works
   });
   it('bad dates are 422', async () => {
@@ -97,10 +99,11 @@ describe('search and pages (FR-SRC-01)', () => {
 });
 
 describe('venue list (FR-ACT-02)', () => {
-  it('the SASO head adds a venue; a duplicate is 422', async () => {
+  it('the SASO head adds a venue with its hours and days; a duplicate is 422', async () => {
     const head = await login('sasoAdmin');
-    expect((await post(head, '/saso/venues', { name: 'Engineering Lobby' })).status).toBe(303);
-    expect((await post(head, '/saso/venues', { name: 'Engineering Lobby' })).status).toBe(422);
+    const lobby = { name: 'Engineering Lobby', open_time: '08:00', close_time: '17:00', open_days: ['mon', 'tue', 'wed', 'thu', 'fri'] };
+    expect((await post(head, '/saso/venues', lobby)).status).toBe(303);
+    expect((await post(head, '/saso/venues', lobby)).status).toBe(422);
   });
   it('a retired venue cannot be chosen for a new event', async () => {
     const head = await login('sasoAdmin');

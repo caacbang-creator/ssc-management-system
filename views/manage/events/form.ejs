@@ -70,6 +70,18 @@
           <p class="hint" id="capacity-hint">How many can join (1 to 9999). Leave empty for no limit.</p>
         </div>
       </div>
+      <%# C64: every campus venue has its own open days and hours; the server checks them on save %>
+      <% if (venues.length > 0) { %>
+        <div class="venue-rules hint" id="venue-rules">
+          <p><strong>When each campus venue can be booked</strong></p>
+          <ul>
+            <% venues.forEach((v) => { %>
+              <li><%= v.name %>: <%= v.rules %></li>
+            <% }) %>
+          </ul>
+          <p><a class="text-link" href="/venues" target="_blank" rel="noopener">See what is already booked <span class="visually-hidden">(opens in a new tab)</span></a></p>
+        </div>
+      <% } %>
       <div class="form-field">
         <label for="description">Description</label>
         <textarea id="description" name="description" rows="6" maxlength="5000" required><%= old.description || '' %></textarea>

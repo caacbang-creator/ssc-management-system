@@ -66,7 +66,7 @@ async function one(sql, params = []) {
 // Rebuild the test database (for test files that change many records)
 function resetDatabase() {
   execFileSync(process.execPath, [path.join(__dirname, '..', 'database', 'seed.js')], {
-    env: { ...process.env, DB_NAME: process.env.DB_NAME },
+    env: { ...process.env, DB_NAME: process.env.DB_NAME, UPLOADS_PRIVATE_DIR: 'uploads-private-test' },
     stdio: 'ignore'
   });
 }

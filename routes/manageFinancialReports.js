@@ -1,13 +1,15 @@
 // Financial reports: the Treasurer submits, ONLY the President publishes (decision C2-B).
-// Mounted in app.js with requireOrgRole('treasurer', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('treasurer', 'vp_internal', 'president', 'auditor').
 //   writers (Treasurer, President): create, edit, delete drafts, submit, expense and sales
-//     lines (drafts only), the annual budget
-//   publisher (President): publish, return with remarks, unpublish
+//     lines (drafts only), the budget proposal's lines (C69)
+//   publisher (President): send to SASO, return with remarks, unpublish; sends the budget to SASO
+//   Auditor (C69): marks a report waiting for the President as audited; otherwise read-only
 //   VP Internal: read-only
 // A report's totals are computed from its lines; the year's spending is computed against
 // the annual budget (C18). Nothing is typed in twice.
 const express = require('express');
-const { notifyAuthor } = require('../notify');
+const { notify, notifyAuthor } = require('../notify');
+const orgMemberModel = require('../models/orgMemberModel');
 const financialReportModel = require('../models/financialReportModel');
 const reviewHistoryModel = require('../models/reviewHistoryModel');
 const archiveModel = require('../models/archiveModel');
@@ -22,6 +24,7 @@ const BASE = '/manage/financial-reports';
 const STATUSES = ['draft', 'pending', 'saso_review', 'published'];
 const writersOnly = requireOrgRole('treasurer', 'president');
 const publisherOnly = requireOrgRole('president');
+const auditorOnly = requireOrgRole('auditor');   // C69
 // Money: up to 10 digits and 2 decimals, e.g. 15000 or 12350.50 (commas are allowed and removed)
 const MONEY_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
 
@@ -319,7 +322,10 @@ async function renderShow(res, status, report, extra = {}) {
     errors: extra.errors || [],
     oldRemarks: extra.oldRemarks || '',
     // report was loaded with the officer's own org id, so report.org_id is that organization
-    reviewTrail: await reviewHistoryModel.listFor('financial_report', report.id, report.org_id)
+    reviewTrail: await reviewHistoryModel.listFor('financial_report', report.id, report.org_id),
+    // C69: with an active Auditor, the President sends a report only after it is audited
+    needsAudit: await financialReportModel.hasAuditor(report.org_id, report.school_year),
+    oldAudit: extra.oldAudit || ''
   });
 }
 
@@ -334,14 +340,18 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// ---------- Annual budget (before '/:id' so 'budget' is not read as an id) ----------
+// ---------- Budget proposal (C69; before '/:id' so 'budget' is not read as an id) ----------
+// Lines are added and removed while it is a draft or returned; the President sends it to SASO;
+// the SASO admin approves it. The total is the sum of the lines, never typed.
 async function renderBudget(req, res, status, errors, old) {
   const schoolYear = req.app.locals.schoolYearOf();
   const budget = await annualBudgetModel.find(req.org.id, schoolYear);
+  const items = await annualBudgetModel.listItems(req.org.id, schoolYear);
   const totals = await financialReportModel.yearTotals(req.org.id, schoolYear);
   res.status(status).render('manage/financial-reports/budget', {
-    title: 'Annual budget', schoolYear, budget, totals, errors,
-    old: old || { amount: budget ? String(budget.amount) : '' }
+    title: 'Annual budget', schoolYear, budget, items, totals, errors,
+    editable: !budget || annualBudgetModel.EDITABLE.includes(budget.status),
+    old: old || { item: '', amount: '' }
   });
 }
 
@@ -353,14 +363,51 @@ router.get('/budget', async (req, res, next) => {
   }
 });
 
-router.post('/budget', writersOnly, async (req, res, next) => {
+router.post('/budget/items', writersOnly, async (req, res, next) => {
   try {
-    const old = { amount: String(req.body.amount ?? '').trim().replace(/,/g, '') };
-    if (!/^\d{1,10}(\.\d{1,2})?$/.test(old.amount)) {
-      return renderBudget(req, res, 422, ['Budget must be an amount like 1000000 or 1000000.00.'], old);
+    const old = {
+      item: String(req.body.item ?? '').trim(),
+      amount: String(req.body.amount ?? '').trim().replace(/,/g, '')
+    };
+    const errors = [];
+    if (old.item === '' || old.item.length > 150) errors.push('Name the budget line (up to 150 characters).');
+    if (!MONEY_PATTERN.test(old.amount) || Number(old.amount) <= 0) errors.push('The amount must be more than 0, like 25000 or 25000.50.');
+    if (errors.length > 0) return renderBudget(req, res, 422, errors, old);
+    const added = await annualBudgetModel.addItem(req.org.id, req.app.locals.schoolYearOf(), old.item, old.amount, req.user.id);
+    if (added === 0) {
+      req.session.flash = { type: 'error', message: 'The budget can only be changed while it is a draft or SASO returned it.' };
+      return res.redirect(303, `${BASE}/budget`);
     }
-    await annualBudgetModel.save(req.org.id, req.app.locals.schoolYearOf(), old.amount, req.user.id);
-    req.session.flash = { type: 'success', message: 'Annual budget saved.' };
+    req.session.flash = { type: 'success', message: 'Line added.' };
+    res.redirect(303, `${BASE}/budget`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/budget/items/:itemId/delete', writersOnly, async (req, res, next) => {
+  try {
+    const itemId = parseId(req.params.itemId);
+    const removed = itemId ? await annualBudgetModel.deleteItem(req.org.id, req.app.locals.schoolYearOf(), itemId, req.user.id) : 0;
+    if (removed === 0) {
+      req.session.flash = { type: 'error', message: 'That line cannot be removed (not found, or the budget was already sent).' };
+    } else {
+      req.session.flash = { type: 'success', message: 'Line removed.' };
+    }
+    res.redirect(303, `${BASE}/budget`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/budget/submit', publisherOnly, async (req, res, next) => {
+  try {
+    const changed = await annualBudgetModel.submit(req.org.id, req.app.locals.schoolYearOf(), req.user.id);
+    if (changed === 0) {
+      req.session.flash = { type: 'error', message: 'Add at least one line first. Only a draft or a returned budget can be sent.' };
+      return res.redirect(303, `${BASE}/budget`);
+    }
+    req.session.flash = { type: 'success', message: 'Budget proposal sent to SASO.' };
     res.redirect(303, `${BASE}/budget`);
   } catch (err) {
     next(err);
@@ -502,12 +549,41 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   }
 });
 
+// C69: the Auditor checks a report waiting for the President (remarks optional)
+router.post('/:id/audit', auditorOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const remarks = String(req.body.audit_remarks ?? '').trim();
+    if (remarks.length > 500) {
+      const report = await financialReportModel.findById(req.org.id, id);
+      if (!report) return notFound(res);
+      return renderShow(res, 422, report, { oldAudit: remarks, errors: ['Audit remarks must be 500 characters or fewer.'] });
+    }
+    const changed = await financialReportModel.markAudited(req.org.id, id, req.user.id, remarks || null);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only a report waiting for the President can be audited, once.');
+    const report = await financialReportModel.findById(req.org.id, id);
+    const [president] = await orgMemberModel.listPresidents([req.org.id], req.app.locals.schoolYearOf());
+    if (president) await notify(president.user_id, `The Auditor checked the financial report "${report.title}".`.slice(0, 255), `${BASE}/${id}`);
+    req.session.flash = { type: 'success', message: 'Marked as audited. The President can now send it to SASO.' };
+    res.redirect(303, `${BASE}/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:id/publish', publisherOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await financialReportModel.sendToSaso(req.org.id, id, req.user.id);
-    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending reports can be sent to SASO.');
+    const changed = await financialReportModel.sendToSaso(req.org.id, id, req.user.id, req.app.locals.schoolYearOf());
+    if (changed === 0) {
+      const report = await financialReportModel.findById(req.org.id, id);
+      if (report && report.status === 'pending' && !report.audited_at) {
+        return refuseOrNotFound(req, res, id, 'Your organization has an Auditor: the report must be audited before it goes to SASO.');
+      }
+      return refuseOrNotFound(req, res, id, 'Only pending reports can be sent to SASO.');
+    }
     await reviewHistoryModel.record({ itemType: 'financial_report', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await financialReportModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your financial report "${decided.title}" was sent to SASO.`, `/manage/financial-reports/${decided.id}`);

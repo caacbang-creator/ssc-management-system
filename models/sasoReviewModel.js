@@ -99,6 +99,7 @@ async function getCounts() {
        (SELECT COUNT(*) FROM financial_reports WHERE status = 'saso_review' AND saso_endorsed_by IS NULL) AS reports_to_check,
        (SELECT COUNT(*) FROM financial_reports WHERE status = 'saso_review' AND saso_endorsed_by IS NOT NULL) AS reports_endorsed,
        (SELECT COUNT(*) FROM organizations WHERE status = 'pending') AS orgs_pending,
+       (SELECT COUNT(*) FROM events WHERE status = 'completed' AND report_review = 'pending') AS activity_reports_pending,
        (SELECT COUNT(*) FROM president_nominations WHERE status = 'pending') AS nominations_pending`
   );
   return rows[0];

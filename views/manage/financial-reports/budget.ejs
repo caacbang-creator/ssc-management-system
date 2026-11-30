@@ -2,10 +2,16 @@
 <%- include('../../partials/nav') %>
 
 <%
+  // C69: the budget is a proposal made of lines; SASO approves it. Buttons are a convenience only:
+  // the server checks every action again.
   const canWrite = ['treasurer', 'president'].includes(orgPosition);
+  const isPresident = orgPosition === 'president';
+  const status = budget ? budget.status : 'draft';
   const amount = budget ? Number(budget.amount) : 0;
   const spent = Number(totals.spent);
   const used = amount > 0 ? Math.min(100, Math.round(spent / amount * 100)) : 0;
+  const LABEL = { draft: 'Draft', submitted: 'With SASO', approved: 'Approved by SASO', returned: 'Returned by SASO' };
+  const TAG = { draft: 'doc-tag-draft', submitted: 'doc-tag-uploaded', approved: 'doc-tag-accepted', returned: 'doc-tag-expiring' };
 %>
 
 <main id="main" class="container">
@@ -15,43 +21,96 @@
     <div>
       <p class="eyebrow">School year <%= schoolYear.replace('-', '–') %></p>
       <h1>Annual budget</h1>
-      <p class="page-lead">One budget for the whole year. Spending is added up from the published reports.</p>
+      <p class="page-lead">List what the money is for. The total is added up for you. The President sends it to SASO, and the SASO head approves it.</p>
     </div>
+    <span class="doc-tag <%= TAG[status] %>"><%= LABEL[status] %></span>
   </div>
 
-  <div class="wide-split">
-    <section class="card" aria-labelledby="year-title">
-      <h2 id="year-title" class="aside-title">This year so far</h2>
-      <% if (!budget) { %>
-        <p class="muted">No budget set for <%= schoolYear.replace('-', '–') %> yet.</p>
-      <% } else { %>
-        <div class="budget-figures">
-          <div><span class="stat-number"><%= formatMoney(amount) %></span><span class="stat-label">Budget</span></div>
-          <div><span class="stat-number"><%= formatMoney(spent) %></span><span class="stat-label">Spent (published reports)</span></div>
-          <div><span class="stat-number"><%= formatMoney(amount - spent) %></span><span class="stat-label"><%= amount - spent < 0 ? 'Over budget' : 'Left' %></span></div>
-        </div>
-        <progress class="money-bar" max="100" value="<%= used %>" aria-label="Budget used"><%= used %>%</progress>
-        <p class="hint"><%= used %>% of the budget used. Income from sales: <%= formatMoney(totals.sales) %>.</p>
-      <% } %>
-    </section>
+  <% if (budget && budget.status === 'returned' && budget.saso_remarks) { %>
+    <div class="alert alert-warning"><p><strong>SASO returned the budget:</strong> <%= budget.saso_remarks %></p><p>Change the lines, then send it again.</p></div>
+  <% } %>
+  <%- include('../../partials/form-errors') %>
 
-    <aside class="wide-aside" aria-labelledby="set-title">
-      <div class="card">
-        <h2 id="set-title" class="aside-title"><%= budget ? 'Change the budget' : 'Set the budget' %></h2>
-        <% if (canWrite) { %>
-          <%- include('../../partials/form-errors') %>
-          <form method="post" action="/manage/financial-reports/budget" novalidate>
+  <div class="wide-split">
+    <div>
+      <section class="card table-wrap" aria-labelledby="lines-title">
+        <h2 id="lines-title" class="aside-title">Budget lines</h2>
+        <% if (items.length === 0) { %>
+          <p class="muted">No lines yet.</p>
+        <% } else { %>
+          <table>
+            <caption class="visually-hidden">Budget lines and their amounts</caption>
+            <thead><tr><th scope="col">Line</th><th scope="col" class="num">Amount</th><% if (editable && canWrite) { %><th scope="col"><span class="visually-hidden">Remove</span></th><% } %></tr></thead>
+            <tbody>
+              <% items.forEach((i) => { %>
+                <tr>
+                  <td><%= i.item %></td>
+                  <td class="num"><%= formatMoney(i.amount) %></td>
+                  <% if (editable && canWrite) { %>
+                    <td>
+                      <form method="post" action="/manage/financial-reports/budget/items/<%= i.id %>/delete" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="link-button">Remove<span class="visually-hidden"> <%= i.item %></span></button>
+                      </form>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+            <tfoot><tr><th scope="row">Total</th><td class="num"><strong><%= formatMoney(amount) %></strong></td><% if (editable && canWrite) { %><td></td><% } %></tr></tfoot>
+          </table>
+        <% } %>
+      </section>
+
+      <% if (status === 'approved') { %>
+        <section class="card section-gap" aria-labelledby="year-title">
+          <h2 id="year-title" class="aside-title">This year so far</h2>
+          <div class="budget-figures">
+            <div><span class="stat-number"><%= formatMoney(amount) %></span><span class="stat-label">Budget</span></div>
+            <div><span class="stat-number"><%= formatMoney(spent) %></span><span class="stat-label">Spent (published reports)</span></div>
+            <div><span class="stat-number"><%= formatMoney(amount - spent) %></span><span class="stat-label"><%= amount - spent < 0 ? 'Over budget' : 'Left' %></span></div>
+          </div>
+          <progress class="money-bar" max="100" value="<%= used %>" aria-label="Budget used"><%= used %>%</progress>
+          <p class="hint"><%= used %>% of the budget used. Income from sales: <%= formatMoney(totals.sales) %>.</p>
+        </section>
+      <% } %>
+    </div>
+
+    <aside class="wide-aside" aria-label="Change the budget">
+      <% if (editable && canWrite) { %>
+        <div class="card">
+          <h2 class="aside-title">Add a line</h2>
+          <form method="post" action="/manage/financial-reports/budget/items" novalidate>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
-              <label for="amount">Budget for <%= schoolYear.replace('-', '–') %> (₱)</label>
-              <input type="text" id="amount" name="amount" value="<%= old.amount || '' %>" inputmode="decimal"
-                maxlength="16" aria-describedby="amount-hint" required>
-              <p class="hint" id="amount-hint">Numbers only, like 1000000</p>
+              <label for="item">What it is for</label>
+              <input type="text" id="item" name="item" value="<%= old.item %>" maxlength="150" required>
             </div>
-            <button type="submit" class="btn btn-primary">Save budget</button>
+            <div class="form-field">
+              <label for="amount">Amount (₱)</label>
+              <input type="text" id="amount" name="amount" value="<%= old.amount %>" inputmode="decimal" maxlength="16" aria-describedby="amount-hint" required>
+              <p class="hint" id="amount-hint">Numbers only, like 25000 or 25000.50</p>
+            </div>
+            <button type="submit" class="btn btn-secondary">Add line</button>
           </form>
+        </div>
+      <% } %>
+      <div class="card section-gap">
+        <h2 class="aside-title">Next step</h2>
+        <% if (editable && isPresident && items.length === 0) { %>
+          <p class="muted">Add at least one line first, then send the proposal to SASO.</p>
+        <% } else if (editable && isPresident) { %>
+          <p class="hint">Checked the lines? Send the proposal to SASO. It cannot be changed while SASO has it.</p>
+          <form method="post" action="/manage/financial-reports/budget/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary"><%= status === 'returned' ? 'Send to SASO again' : 'Send to SASO' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
+          </form>
+        <% } else if (editable) { %>
+          <p class="muted">When the lines are ready, the President sends it to SASO.</p>
+        <% } else if (status === 'submitted') { %>
+          <p class="muted">With SASO. You will be notified of their decision.</p>
         <% } else { %>
-          <p class="muted">Only the Treasurer and the President can change it.</p>
+          <p class="muted">Approved. This is the official budget for the year, shown on your Documents page.</p>
         <% } %>
       </div>
     </aside>

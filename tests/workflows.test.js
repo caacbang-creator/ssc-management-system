@@ -86,13 +86,14 @@ describe('accreditation (C35)', () => {
     await post(await login('sasoAdmin'), `/saso/accreditations/${application.id}/approve`);
     expect((await one('SELECT status FROM accreditations WHERE id = ?', [application.id])).status).toBe('under_review');
   });
-  it('unknown checklist keys are ignored; all six ticked -> approved and the organization becomes active', async () => {
-    const keys = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan', 'financial_statement'];
+  it('unknown checklist keys are ignored; all nine ticked -> approved and the organization becomes active', async () => {
+    const keys = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan', 'financial_statement',
+      'org_structure', 'assembly_minutes', 'accomplishment_report'];
     const moderator = await login('sasoModerator');
     await moderator.post(`/saso/accreditations/${application.id}/items`).type('form')
       .send(`_csrf=${moderator.csrf}&${[...keys, 'evil'].map((k) => `received=${k}`).join('&')}`);
     const ticked = await one('SELECT COUNT(*) AS n FROM accreditation_items WHERE accreditation_id = ? AND is_received = 1', [application.id]);
-    expect(Number(ticked.n)).toBe(6);
+    expect(Number(ticked.n)).toBe(9);
     await post(await login('sasoAdmin'), `/saso/accreditations/${application.id}/approve`);
     expect((await one('SELECT status FROM accreditations WHERE id = ?', [application.id])).status).toBe('approved');
     expect((await one('SELECT status FROM organizations WHERE id = ?', [application.org_id])).status).toBe('active');

@@ -68,6 +68,11 @@ router.post('/:id/join', requireLogin, async (req, res, next) => {
     if (req.user.role !== 'student') {
       return res.status(403).render('errors/403', { title: 'Access denied' });
     }
+    // C66: a suspended organization takes no new members until SASO lifts the suspension
+    if (org.status === 'suspended') {
+      req.session.flash = { type: 'error', message: `${org.acronym} is suspended by SASO and is not taking new members right now.` };
+      return res.redirect(303, `/orgs/${org.id}`);
+    }
     try {
       await orgMemberModel.requestJoin(org.id, req.user.id, req.app.locals.schoolYearOf());
       req.session.flash = { type: 'success', message: `Request sent. The ${org.acronym} President will review it.` };

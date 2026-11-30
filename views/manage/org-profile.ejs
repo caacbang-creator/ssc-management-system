@@ -57,10 +57,35 @@
           </div>
           <button type="submit" class="btn btn-secondary">Upload logo</button>
         </form>
-        <% if (org.logo_path) { %>
+          <% if (org.logo_path) { %>
           <form method="post" action="/manage/org-profile/logo/remove" class="section-gap-sm">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="link-button">Remove the logo</button>
+          </form>
+        <% } %>
+      </div>
+
+      <%# C66: the wide photo at the top of the organization page %>
+      <div class="card section-gap" aria-labelledby="cover-title">
+        <h2 id="cover-title">Cover photo</h2>
+        <% if (org.cover_path) { %>
+          <img class="org-cover-preview" src="<%= org.cover_path %>" alt="Current cover photo of <%= org.acronym %>">
+        <% } else { %>
+          <p class="muted">No cover photo yet.</p>
+        <% } %>
+        <form method="post" action="/manage/org-profile/cover" enctype="multipart/form-data" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="cover">New cover photo</label>
+            <input type="file" id="cover" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="cover-hint" required>
+            <p class="hint" id="cover-hint">JPG, PNG or WebP, up to 5 MB. A wide photo (about 3 by 1) looks best. Fake or your own photos only.</p>
+          </div>
+          <button type="submit" class="btn btn-secondary">Upload cover photo</button>
+        </form>
+        <% if (org.cover_path) { %>
+          <form method="post" action="/manage/org-profile/cover/remove" class="section-gap-sm">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="link-button">Remove the cover photo</button>
           </form>
         <% } %>
       </div>

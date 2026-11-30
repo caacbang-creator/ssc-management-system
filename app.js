@@ -5,7 +5,7 @@ const express = require('express');
 const session = require('express-session');
 const path = require('path');
 const crypto = require('crypto');
-const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole } = require('./middleware/auth');
+const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const { MySqlSessionStore, startCleanup } = require('./sessionStore');
 const authRoutes = require('./routes/auth');
@@ -15,6 +15,12 @@ const manageAccreditationRoutes = require('./routes/manageAccreditation');
 const sasoRoutes = require('./routes/saso');
 const sasoOrganizationRoutes = require('./routes/sasoOrganizations');
 const sasoAccreditationRoutes = require('./routes/sasoAccreditations');
+const sasoTrackerRoutes = require('./routes/sasoTracker');
+const sasoViolationRoutes = require('./routes/sasoViolations');
+const sasoActivityReportRoutes = require('./routes/sasoActivityReports');
+const sasoBudgetRoutes = require('./routes/sasoBudgets');
+const sasoStatisticsRoutes = require('./routes/sasoStatistics');
+const manageViolationRoutes = require('./routes/manageViolations');
 const sasoReviewRoutes = require('./routes/sasoReviews');
 const adminRoutes = require('./routes/adminAccounts');
 const aboutRoutes = require('./routes/about');
@@ -43,6 +49,7 @@ const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
 const notificationRoutes = require('./routes/notifications');
 const calendarRoutes = require('./routes/calendar');
+const venueRoutes = require('./routes/venues');
 const complianceRoutes = require('./routes/compliance');
 const sasoMemoRoutes = require('./routes/sasoMemos');
 const manageMemoRoutes = require('./routes/manageMemos');
@@ -112,7 +119,8 @@ app.locals.positionLabels = {
   pro: 'Public Relations Officer',
   treasurer: 'Treasurer',
   secretary: 'Secretary',
-  property_custodian: 'Property Custodian'
+  property_custodian: 'Property Custodian',
+  auditor: 'Auditor'
 };
 
 // Organization labels (keys match the organizations ENUMs)
@@ -125,6 +133,7 @@ app.locals.orgStatusLabels = {
   pending: 'Pending accreditation',
   active: 'Active',
   probation: 'On probation',
+  suspended: 'Suspended',
   inactive: 'Inactive'
 };
 
@@ -159,6 +168,9 @@ app.locals.transactionTypes = {
 };
 
 // Used in views: '13:30:00' -> '1:30 PM'
+// '[mon,tue,...]' -> 'Monday to Saturday' (C64)
+app.locals.venueDays = require('./models/venueModel').daysLabel;
+
 app.locals.formatTime = (value) => {
   if (!value) return '';
   const [hours, minutes] = String(value).split(':').map(Number);
@@ -264,6 +276,7 @@ app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
 app.use('/forms', formRoutes.publicForms);   // SASO's blank forms (FR-FRM-01)
 app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
+app.use('/venues', venueRoutes);   // each campus venue's days, hours and bookings (C64)
 app.use('/concerns', concernRoutes); // every council's (C52); submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
 app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
@@ -283,16 +296,20 @@ app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
 app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
 app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
+app.use('/manage/violations', requireOrgRole('president'), manageViolationRoutes);   // own organization only, read-only (C67)
 app.use('/manage/org-profile', requireOrgRole('president'), manageOrgProfileRoutes);   // before multer (C13)
 app.use('/manage/dues', requireOrgRole('treasurer', 'president'), manageDuesRoutes);
 app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
 app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
-app.use('/manage/announcements', requireOrgRole('pro', 'vp_internal', 'president'), manageAnnouncementRoutes);
-app.use('/manage/events', requireOrgRole('pro', 'vp_internal', 'president'), manageEventRoutes);
+// C66: a suspended organization may not create or send news, events or financial reports. Finishing
+// a past event (its post-activity report, documentation, photos and videos) is still allowed.
+const FINISH_PAST_EVENT = /^\/\d+\/(complete|documentation|photos|videos)(\/|$)/;
+app.use('/manage/announcements', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(), manageAnnouncementRoutes);
+app.use('/manage/events', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(FINISH_PAST_EVENT), manageEventRoutes);
 // Events of other organizations that invited this one to co-host (C59); answering is VP / President inside
-app.use('/manage/partner-events', requireOrgRole('pro', 'vp_internal', 'president'), managePartnerEventRoutes);
-app.use('/manage/financial-reports', requireOrgRole('treasurer', 'vp_internal', 'president'), manageFinancialReportRoutes);
+app.use('/manage/partner-events', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(), managePartnerEventRoutes);
+app.use('/manage/financial-reports', requireOrgRole('treasurer', 'vp_internal', 'president', 'auditor'), refuseWhenSuspended(), manageFinancialReportRoutes);
 app.use('/manage/resolutions', requireOrgRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
 app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDocumentRoutes);
 
@@ -306,11 +323,16 @@ app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
 const sasoStaff = requireRole('saso_moderator', 'saso_admin');
 app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
 app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
+app.use('/saso/tracker', sasoStaff, sasoTrackerRoutes);   // missing / expired documents, deadline (C65)
+app.use('/saso/violations', sasoStaff, sasoViolationRoutes);   // record (staff), lift (head only, inside) (C67)
+app.use('/saso/activity-reports', sasoStaff, sasoActivityReportRoutes);   // return (staff), verify (head only, inside) (C68)
+app.use('/saso/budgets', sasoStaff, sasoBudgetRoutes);   // return (staff), approve (head only, inside) (C69)
+app.use('/saso/statistics', sasoStaff, sasoStatisticsRoutes);   // statistics, ranking, CSV / PDF (C70)
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
 app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
-app.use('/saso/report', requireRole('saso_admin'), sasoReportRoutes);   // the SASO head only
+app.use('/saso/report', sasoStaff, sasoReportRoutes);   // SASO head and moderators (C62)
 app.use('/saso/venues', requireRole('saso_admin'), sasoVenueRoutes);
 app.use('/saso/forms', requireRole('saso_admin'), formRoutes.saso);   // role checked before multer (C13)
 app.use('/saso', sasoStaff, sasoRoutes);

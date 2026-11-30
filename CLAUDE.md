@@ -99,7 +99,8 @@ user's record, **another organization's record**, page reached without login, wr
   accounts. Inside the SSC, the **President (PST)** still approves officer requests. Users may request an officer role at
   registration; the **President approves or rejects** it.
 - Defaults accepted: "Event" is not an announcement category; directory entries are separate from logins;
-  public pages (About, Directory, published Announcements/Events/Documents) are viewable without login;
+  public pages (About, Directory, published Announcements/Events/Documents) are viewable without login,
+  except published financial reports, which need a login (C62);
   concerns and transactions are never deleted; published content is unpublished, not deleted;
   officers can also use student features.
 
@@ -175,7 +176,8 @@ Positions: `member`, `pro`, `vp_internal`, `treasurer`, `secretary`, `property_c
 
 **Separation of duties (C32):** the moderator reviews and returns; only the SASO admin gives the final approval;
 the superadmin manages accounts and the system but **never** reviews, approves or edits organization records.
-Defaults until the SASO interview says otherwise. These rows are **proposals** (C30); confirm them before building.
+The SASO interview was not held; the team confirmed these rows itself (C62). The semester report is open to
+SASO moderators too, and published financial reports need a login.
 
 ---
 

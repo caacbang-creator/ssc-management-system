@@ -119,3 +119,13 @@
     <p class="flash flash-<%= flash.type %>" role="status"><%= flash.message %></p>
   </div>
 <% } %>
+<%# C66: officers of a suspended organization see why sending is refused (the server enforces it) %>
+<% if (locals.activeOrg && activeOrg.status === 'suspended') { %>
+  <div class="container">
+    <div class="alert alert-warning">
+      <p><strong><%= activeOrg.acronym %> is suspended by SASO.</strong>
+        <% if (activeOrg.statusReason) { %>Reason: <%= activeOrg.statusReason %>.<% } %>
+        You can view your records and finish the reports of past activities, but nothing new can be sent until SASO lifts it.</p>
+    </div>
+  </div>
+<% } %>

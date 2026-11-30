@@ -126,12 +126,27 @@ router.post('/:id/status', adminOnly, async (req, res, next) => {
     }
     const org = id ? await organizationModel.findById(id) : null;
     if (!org) return notFound(res);
-    const changed = await organizationModel.setStatus(id, status);
+    // C66: a suspension needs a reason (the organization's officers read it)
+    const reason = String(req.body.reason ?? '').trim();
+    if (status === 'suspended' && (reason === '' || reason.length > 500)) {
+      req.session.flash = { type: 'error', message: 'Give the reason for the suspension (up to 500 characters).' };
+      return res.redirect(303, `/saso/organizations/${id}`);
+    }
+    const changed = await organizationModel.setStatus(id, status, reason);
     if (changed === 0) {
       req.session.flash = { type: 'error', message: 'The SSC runs the campus services and cannot be made inactive.' };
       return res.redirect(303, `/saso/organizations/${id}`);
     }
     await auditModel.record(req, 'saso.org.status', { targetType: 'organization', targetId: id, orgId: id, details: `${org.status} -> ${status}` });
+    // C66: the President hears about a suspension and about it being lifted (never fails the action)
+    if (status === 'suspended' || (org.status === 'suspended' && status !== 'suspended')) {
+      const [president] = await orgMemberModel.listPresidents([id], req.app.locals.schoolYearOf());
+      if (president) {
+        await notify(president.user_id, status === 'suspended'
+          ? `SASO suspended ${org.acronym}. Nothing new can be sent until it is lifted.`
+          : `SASO lifted the suspension of ${org.acronym}.`, '/dashboard', status === 'suspended' ? [`Reason: ${reason}`] : []);
+      }
+    }
     req.session.flash = { type: 'success', message: `${org.acronym} is now: ${req.app.locals.orgStatusLabels[status]}.` };
     res.redirect(303, `/saso/organizations/${id}`);
   } catch (err) {

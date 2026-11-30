@@ -1001,3 +1001,280 @@ SASO"); built with AI assistance (Claude Code). Changes C59 and completes C60. N
 `ALTER TABLE event_partners ADD COLUMN saso_status ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending' AFTER responded_at, ADD COLUMN saso_verified_by INT UNSIGNED NULL AFTER saso_status, ADD COLUMN saso_verified_at DATETIME NULL AFTER saso_verified_by, ADD COLUMN saso_remarks VARCHAR(500) NULL AFTER saso_verified_at, ADD CONSTRAINT fk_event_partners_verifier FOREIGN KEY (saso_verified_by) REFERENCES users (id) ON DELETE SET NULL;`
 `ALTER TABLE events ADD COLUMN permit_conditions VARCHAR(500) NULL AFTER permit_no;`
 `ALTER TABLE review_history MODIFY action ENUM('approved','returned','endorsed','rejected','verified') NOT NULL;`
+
+## C62 — The team confirms the SASO rules in place of the SASO interview
+
+**Date:** 2026-11-30
+
+**Context:** The team could not hold the SASO interview (`docs/saso-interview.md`). The rows of
+`docs/requirements.md` §4.1–4.2 (FR-OR, FR-SA, FR-AUD-01) were still **Proposed** (C30), although the code was built
+on the defaults (C35).
+
+**Decision:** The team answered the key questions itself and confirms every Proposed row as **Confirmed (team, C62)**.
+These are the team's assumptions about SASO's process, **not** statements from SASO; if SASO is consulted later
+(UAT, R7), its answers replace these.
+
+| Question | Team answer | Code change |
+|---|---|---|
+| Who gives the final SASO approval? | Moderator reviews, ticks, returns or endorses; only the SASO admin approves | none (C32, C35) |
+| How often is accreditation, and may it be approved with documents missing? | Once per school year; approval only when every checklist item is received | none |
+| What happens to an inactive organization? | Hidden from public lists and pages; probation still shown | none |
+| Who sees a published financial report? | **Logged-in users only** (students, officers, SASO) | `/documents/financial-reports/:id` needs a login; the Documents page sends visitors no figures, only a "Log in to see them" card |
+| Who assigns or replaces an organization's President? | SASO admin only | none |
+| Can one student be an officer of two organizations? | Yes, with the organization switcher (C34) | none |
+| E-mail when SASO returns or approves (FR-SA-10)? | Yes, plus the in-app notification; a failed e-mail never blocks the decision | none |
+| Who sees the semester report (FR-SA-09, FR-RPT-01/02)? | **SASO admin and moderators** | `/saso/report` mounted with `sasoStaff`; moderators get the sidebar link |
+
+**Tests:** `tests/access.test.js` (a visitor is sent to `/login` for a financial report and sees no titles on the
+Documents page; a student sees both) and `tests/f2b.test.js` (a moderator gets 200 on `/saso/report`; an org
+President and the superadmin get 403).
+
+**Assisted-by:** Claude Code (questions and changes; answers chosen by the team).
+
+## C63 — UI polish from a screenshot review
+
+**Date:** 2026-11-30
+
+**Decision:** Keep the header and navigation where they are. Fix the layout problems found by taking screenshots of
+the main pages at desktop (1366px) and phone (390px) widths. All changes are plain CSS in one labelled block at the
+end of `public/css/style.css`, plus one class (`hero-home`) on the home hero. No package, no JavaScript.
+
+1. Home hero: the buttons sit under the text instead of under the organization count.
+2. Feature cards fill the whole row (no empty gap on the right).
+3. Forms are 760px wide and their fields wrap instead of squeezing help text into narrow strips.
+4. Number cards: SASO's five fit in one row; on phones an odd last dashboard card spans the full width.
+5. SASO inbox: the "Show" button is on the same line as the filters.
+6. Compliance bars line up (a more specific `.bar-list .bar-row` rule was overriding `.saso-bar-row`).
+7. Table rows are tinted under the pointer.
+
+**Assisted-by:** Claude Code (screenshots, CSS); reviewed by the team.
+
+## C64 — Venue scheduling: each CSPC venue has its own days and hours
+
+**Date:** 2026-11-30
+
+**Decision (team):** The campus venues are **CSPC Gymnasium, CSPC Auditorium and CSPC Amphitheater** (they replace
+the five sample venues). Each venue has its own **opening hours** and **open days**, set by the **SASO admin**.
+An event at a campus venue must fall on an open day and between opening and closing time; otherwise it is refused
+with 422 when it is saved. Each venue has a **public schedule page**.
+
+| Venue | Starting hours | Starting days |
+|---|---|---|
+| CSPC Gymnasium | 7:00 AM – 9:00 PM | Monday to Saturday |
+| CSPC Auditorium | 8:00 AM – 5:00 PM | Monday to Friday |
+| CSPC Amphitheater | 7:00 AM – 6:00 PM | Monday to Saturday |
+
+The hours are the team's starting values (no SASO interview, C62); the SASO admin changes them on `/saso/venues`.
+
+- **Data:** `venues.open_time`, `venues.close_time` (TIME), `venues.open_days` (SET of `sun`…`sat`),
+  `CHECK (open_time < close_time)`. No new table, no new package.
+- **Rule (`venueModel.checkHours`):** closed day → "CSPC Auditorium is closed on Saturdays. It is open Monday to
+  Friday."; outside the hours → "… can be booked from 8:00 AM to 5:00 PM only." An event without an end time counts
+  as 2 hours (same as the double-booking check, C41). Checked on **save** (create and edit), before the
+  double-booking check. Not re-checked on submit or approval: new hours apply to events saved from now on, and
+  events already booked are not changed.
+- **SASO admin:** `/saso/venues` (add a venue with its hours and days) and `/saso/venues/:id/edit` (change them).
+  Times are validated, days are an allow-list, at least one day is required; each change is in the audit log
+  (`saso.venue.update`).
+- **Public:** `/venues` (each venue with its days and hours) and `/venues/:id?month=YYYY-MM` (a month grid: closed
+  days marked "Closed"; published or completed events show their title; events waiting for approval show only
+  "On hold", never their title). Links from the calendar page, the footer and the event form.
+- **Seed:** the demo events at a campus venue use `weekdayFromToday()`, so they never fall on a closed day.
+- **Existing databases:**
+  `ALTER TABLE venues ADD COLUMN open_time TIME NOT NULL DEFAULT '07:00:00' AFTER name, ADD COLUMN close_time TIME NOT NULL DEFAULT '21:00:00' AFTER open_time, ADD COLUMN open_days SET('sun','mon','tue','wed','thu','fri','sat') NOT NULL DEFAULT 'mon,tue,wed,thu,fri,sat' AFTER close_time, ADD CONSTRAINT chk_venues_hours CHECK (open_time < close_time);`
+  then add the three venues and retire the old ones (or run `npm run db:reset` for fresh demo data).
+- **Tests:** `tests/venues.test.js` (unit tests of `checkHours`/`daysLabel`, 422 on a closed day and after hours,
+  SASO edit 422/404/403, public schedule hides unpublished titles).
+
+**Assisted-by:** Claude Code (design questions, code, tests); answers chosen by the team.
+
+## C65 — Organization-management roadmap; slice 1: accreditation uploads, tracker, deadline reminders
+
+**Date:** 2026-11-30
+
+**Context:** The team asked for a longer list of SASO features (organization management, documents, events,
+announcements, finance, reports, ranking, violations). A check against the code found most of it already built;
+the gaps are built in six slices, one at a time, each tested and reviewed before the next.
+
+**Team answers (this conversation):**
+
+| Question | Answer |
+|---|---|
+| Accreditation documents | **Uploaded** as PDF, JPG or PNG (reverses C2 for accreditation only; C13 rules). DOCX not accepted. |
+| Who reviews | Unchanged (C32/C62): the moderator checks and returns or endorses; only the SASO admin approves or rejects. |
+| "Suspended" status | Public page stays; the organization cannot submit events, announcements or reports, and students cannot join, until SASO lifts it. A reason is required. (slice 2) |
+| "Excel" reports | CSV files (open in Excel), no new package. PDF with the existing helper (C44). (slice 6) |
+| Auditor | New org position `auditor`: marks a financial report "audited" with remarks before the President sends it to SASO. (slice 5) |
+| Violations | SASO staff record warnings / violations / sanctions; the SASO admin can lift them; the org President sees their own and is notified; never public. (slice 3) |
+| Ranking | SASO-only page with a published formula (activities, compliance, participation). (slice 6) |
+| Order | 1) uploads + tracker + reminders, 2) Suspended + cover photo + history, 3) violations, 4) SASO verifies post-event reports, 5) budget proposals + auditor, 6) statistics, ranking, CSV/PDF exports. |
+
+**Slice 1 (built):**
+- **Uploads:** the org President uploads each checklist document (PDF, JPG or PNG, 10 MB) while the application is
+  a draft or returned. The type is checked by the browser's type **and** the first bytes; the server picks the
+  name; the role check (`requireOrgRole('president')` at the mount) runs before multer. Replacing a file clears
+  SASO's tick on that line. Optional "valid until" date; a date already past is refused (422).
+- **Private files:** saved in `uploads-private/accreditation/` (git-ignored, **outside** `public/`), served only by
+  `GET /manage/accreditation/files/:key` (own organization) and `GET /saso/accreditations/:id/files/:key` (SASO
+  staff, never a draft). Everyone else gets 403 / 404 / the login page. The tests use `uploads-private-test/`.
+- **Checklist:** three new items (organizational structure, minutes of the last general assembly, previous year's
+  annual accomplishment report): nine in all. Sending needs every document uploaded and none expired. "Received"
+  now means the moderator **accepted** the uploaded file; a line without a file cannot be ticked. The SASO head
+  cannot approve while any document is expired.
+- **Tracker** (`/saso/tracker`, SASO staff): every public organization this school year — application status,
+  uploaded and accepted counts, and each missing, expired or soon-expiring (30 days) document, worst first.
+- **Deadline:** the SASO admin sets one date per school year (inside June 1 – May 31). The President's page shows
+  the days left or overdue.
+- **Reminders** (`reminders.js`, hourly, in-app + e-mail): Presidents whose application is not sent, 7 days and
+  1 day before the deadline; a document expiring within 7 days. `reminder_log` (UNIQUE) sends each one once.
+- **Existing databases:** see the ALTER statements in the C65 migration (columns on `accreditation_items`, tables
+  `accreditation_deadlines` and `reminder_log`), or run `npm run db:reset`.
+- **Tests:** `tests/accreditation-docs.test.js` (fake PDF, wrong type, past date, unknown key, CSRF, wrong role,
+  private files, reminders sent once, expired blocks approval, tracker and deadline permissions).
+
+**Assisted-by:** Claude Code (gap analysis, questions, code, tests); answers chosen by the team.
+
+## C66 — Slice 2: Suspended status, cover photo, organization history
+
+**Date:** 2026-11-30 (answers in C65)
+
+- **Suspended** (new value of `organizations.status`, set by the SASO admin with a **required reason**,
+  `status_reason`, up to 500 characters). The organization **stays public** (`PUBLIC_STATUSES` now includes it),
+  with a "Suspended by SASO" notice and no Join button; a join request is refused.
+- **Officers look but do not send:** `refuseWhenSuspended()` (middleware/auth.js) refuses every POST with 403 on
+  `/manage/announcements`, `/manage/events`, `/manage/partner-events` and `/manage/financial-reports` while the
+  active organization is suspended. Allowed: finishing a past event (`/:id/complete`, `documentation`, `photos`,
+  `videos`), so post-activity reports can still be filed. Members, accreditation, documents and the campus
+  services are not blocked. Officers see a banner with SASO's reason.
+- The org President is notified when the organization is suspended and when the suspension is lifted. Any other
+  status clears the reason. Every change is in the audit log (`saso.org.status`).
+- **Cover photo:** `organizations.cover_path`, uploaded by the President on the profile page (same rules as the
+  logo, C13: role check before multer, JPG/PNG/WebP, first bytes, 5 MB, server-chosen name). Shown at the top of
+  the organization page as a decorative image (`alt=""`).
+- **History and background:** `org_about.history` (optional, up to 5,000 characters), edited on the About form,
+  shown on the About page; blank lines start a new paragraph.
+- **Existing databases:**
+  `ALTER TABLE organizations MODIFY status ENUM('pending','active','probation','suspended','inactive') NOT NULL DEFAULT 'pending', ADD COLUMN status_reason VARCHAR(500) NULL AFTER status, ADD COLUMN status_changed_at DATETIME NULL AFTER status_reason, ADD COLUMN cover_path VARCHAR(255) NULL AFTER logo_path;`
+  `ALTER TABLE org_about ADD COLUMN history TEXT NULL AFTER goals;`
+- **Tests:** `tests/org-status.test.js` (reason required, moderator 403, President notified, public page stays,
+  join refused, officer POSTs 403 but finishing a past event allowed, other organizations unaffected, lifting;
+  cover photo fake 422 / real saved / PRO 403; history saved and shown, too long 422). `tests/unit.test.js`
+  and the mutation check follow the new `PUBLIC_STATUSES`.
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C67 — Slice 3: violation monitoring (warnings, violations, sanctions)
+
+**Date:** 2026-11-30 (answers in C65)
+
+- **Table `org_violations`:** organization, type (`warning` / `violation` / `sanction`), title (150), details
+  (2,000), date it happened (not in the future), optional "sanction until" (sanctions only, not before the date it
+  happened; also a CHECK in the table), status `open` / `lifted`, who recorded it, and who lifted it, when and why.
+  **Never deleted, only lifted.**
+- **SASO staff** (moderator and head) record them on `/saso/violations` (list with organization / type / status
+  filters, allow-listed). **Only the SASO head lifts** one, with required remarks (`requireRole('saso_admin')` on
+  the route; the status is in the UPDATE's WHERE, so lifting twice changes nothing). The SASO organization page
+  links to that organization's records.
+- **The organization's President** reads their own at `/manage/violations` (read-only, `requireOrgRole('president')`,
+  query by `req.org.id`), and is notified when one is recorded and when it is lifted. Other officers: 403. Another
+  organization's records never appear. **Never public:** no public page shows them.
+- Each record and lift is in the audit log (`saso.violation.record`, `saso.violation.lift`).
+- `violationModel.countOpenByOrg()` is ready for the ranking (slice 6).
+- **Existing databases:** create `org_violations` as in `database/schema.sql`.
+- **Tests:** `tests/violations.test.js` (6 invalid forms 422 and nothing saved, President notified, 403 for an org
+  President / superadmin / other officer / moderator lifting, login for a visitor, own organization only, bad
+  filters ignored, lift once with remarks, 404 for unknown ids).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C68 — Slice 4: SASO checks post-activity (accomplishment) reports
+
+**Date:** 2026-11-30 (answers in C65; step 6 of the team's event-proposal example)
+
+- **Columns on `events`:** `report_review` (`pending` / `verified` / `returned`; NULL = filed before this existed),
+  `report_reviewed_by`, `report_reviewed_at`, `report_saso_remarks`.
+- **Flow:** filing the report (marking the event completed) sets it to `pending`. A SASO moderator **or** the head
+  returns it with required remarks; the organization fixes the write-up or the attendance on the Documentation page,
+  and saving sends it back to `pending`. **Only the SASO head verifies** (`requireRole('saso_admin')`), the same
+  separation of duties as C32. A verified report is **locked** (the UPDATE has
+  `report_review <> 'verified'` in its WHERE). Every move has its current state in the WHERE clause.
+- **SASO pages:** `/saso/activity-reports` (queue: waiting / returned / verified) and one report with the write-up,
+  reported attendance, online registrations, code check-ins and photo count; a tile on the SASO home page.
+- The event's author and the organization's President are notified of each decision; each decision is in the
+  audit log and the review history.
+- A suspended organization (C66) can still fix a returned report (the Documentation path is allowed).
+- **Seed:** completed demo events count as verified, except "Freshmen Welcome Assembly", which waits for SASO.
+- **Existing databases:** the ALTER for the four columns, the index and the foreign key (see `database/schema.sql`);
+  reports filed earlier stay NULL ("not checked").
+- **Tests:** `tests/activity-reports.test.js` (filing sets pending, 403 for non-SASO and for a moderator verifying,
+  404 for a not-completed event, remarks required, return → fix → pending, verify → locked, a verified report
+  cannot be returned).
+- **UI:** SASO home now has six tiles; the number-card grid minimum is 160px so all six fit one row (C63).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C69 — Slice 5: budget proposals and the Auditor position
+
+**Date:** 2026-11-30 (answers in C65; workflow details are team defaults, consistent with C32)
+
+**Budget proposals**
+- `annual_budgets` becomes a proposal: `status` draft → submitted → approved, or returned (with `saso_remarks`) →
+  submitted again; who sent and who decided, and when. Its lines are in the new table **`budget_items`** (item, amount
+  > 0). The total (`amount`) is **always the sum of the lines**, recomputed by the model in the same transaction;
+  nobody types it.
+- The Treasurer or President adds and removes lines while it is a draft or returned; **only the President sends it**
+  to SASO (at least one line). A SASO moderator or the head returns it with remarks; **only the SASO head approves**.
+  An approved budget is locked and is the **only budget shown publicly** (`findApproved`, Documents page). The
+  President is notified of each SASO decision; each decision is in the audit log.
+- SASO: `/saso/budgets` (waiting / returned / approved) and `/saso/budgets/:orgId/:year`. A draft is never shown to
+  SASO (404); a bad URL is 404.
+- Budgets that existed before this change are marked **approved** (they were set before SASO approval existed).
+  The demo SSC budget (₱1,000,000) is an approved proposal with four fake lines.
+
+**Auditor**
+- New org position `auditor` (`org_members.position`), given by the org President on the Members page like any other.
+- The Auditor opens the financial-report pages (mount: `requireOrgRole('treasurer', 'vp_internal', 'president',
+  'auditor')`) but cannot create, edit, send, return or change the budget (403). The Auditor **marks a report waiting
+  for the President as audited** (once; remarks optional, up to 500); the President is notified.
+- **Rule:** if the organization has an **active Auditor this school year**, the President cannot send a report to SASO
+  until it is audited — enforced inside the `sendToSaso` UPDATE (`audited_at IS NOT NULL OR NOT EXISTS (active
+  auditor)`). Organizations without an Auditor work as before.
+- Submitting a report again (after a return) **clears the audit**, because its figures may have changed.
+
+- **Existing databases:** see the C69 ALTERs (position ENUM, three audit columns on `financial_reports`, the
+  workflow columns on `annual_budgets` with existing rows set to `approved`, and `budget_items`).
+- **Tests:** `tests/budget-auditor.test.js` (19 tests: assigning the Auditor, Auditor read-only 403s, unaudited
+  report not sent, President cannot audit, audit once + notification, audit cleared on resubmit, other organization
+  404, no Auditor = unchanged; budget lines 422, total follows the lines, only the President sends, draft hidden from
+  SASO, locked while with SASO, not public until approved, moderator cannot approve, return → fix → resend, approve
+  → public).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C70 — Slice 6: statistics, organization ranking, CSV and PDF downloads
+
+**Date:** 2026-11-30 (answers in C65: ranking for SASO only; CSV instead of .xlsx; PDF with the existing helper)
+
+- **Statistics** (`/saso/statistics`, SASO staff): one row per public organization for a school year (June 1 –
+  May 31; `?year=` allow-listed, otherwise this year): active members (+ waiting requests), officers, activities
+  approved / completed, online registrations and code check-ins (participation %), reported attendance,
+  accreditation, financial reports sent, overdue post-activity reports, open warnings and violations. Counts only,
+  never personal data. Totals on top.
+- **Ranking** (`/saso/statistics/ranking`, SASO staff only, never public), out of 100, formula printed on the page:
+  - Activities (40): 4 per completed activity, counting up to 10.
+  - Compliance (40): accredited 20, at least one financial report sent to SASO 10, no overdue post-activity
+    report 10; minus 2 per open warning and 5 per open violation or sanction; between 0 and 40.
+  - Participation (20): check-ins ÷ online registrations × 20; no registrations = 0.
+  - Equal totals share a rank (1, 2, 2, 4), listed A–Z. The ranking supports SASO's judgement; it decides nothing.
+  - `statisticsModel.score()` and `rank()` use no database, so unit tests and the mutation check test them directly.
+- **Downloads:** statistics CSV, ranking CSV (the semester report's `csvCell`, which also blocks CSV injection), and
+  the ranking as a one-page PDF (`tablePdf` in `pdf.js`, hand-written like the certificates, no package; the file
+  wrapper is now shared by every PDF).
+- **No schema change.**
+- **Tests:** `tests/statistics.test.js` (formula unit tests incl. limits and ties; SASO pages 200; 403 for an
+  officer, a student and the superadmin, login for a visitor; bad `?year=`; CSV headers and no personal data; a real
+  PDF; an open violation lowers compliance by 5).
+- **Mutation check:** 8 new mutations for C64–C70 (closed venue day, expired accreditation document, suspension,
+  violations scope, verified report lock, audit rule, budget visibility, violation penalty), 23 in all.
+
+**Assisted-by:** Claude Code; reviewed by the team.

@@ -5,7 +5,7 @@ const aboutModel = require('../models/aboutModel');
 
 const router = express.Router();
 
-const LIMITS = { overview: 5000, mission: 2000, vision: 2000, goals: 5000 };
+const LIMITS = { overview: 5000, mission: 2000, vision: 2000, goals: 5000, history: 5000 };
 
 router.get('/', async (req, res, next) => {
   try {
@@ -13,7 +13,7 @@ router.get('/', async (req, res, next) => {
     res.render('manage/about/edit', {
       title: `Edit About ${req.org.acronym}`,
       errors: [],
-      old: about || { overview: '', mission: '', vision: '', goals: '' }
+      old: about ? { ...about, history: about.history || '' } : { overview: '', mission: '', vision: '', goals: '', history: '' }
     });
   } catch (err) {
     next(err);
@@ -26,7 +26,8 @@ router.post('/', async (req, res, next) => {
       overview: String(req.body.overview ?? '').trim(),
       mission: String(req.body.mission ?? '').trim(),
       vision: String(req.body.vision ?? '').trim(),
-      goals: String(req.body.goals ?? '').trim()
+      goals: String(req.body.goals ?? '').trim(),
+      history: String(req.body.history ?? '').trim()   // C66: optional
     };
 
     const errors = [];
@@ -41,6 +42,9 @@ router.post('/', async (req, res, next) => {
     }
     if (old.goals === '' || old.goals.length > LIMITS.goals) {
       errors.push(`Goals are required (up to ${LIMITS.goals} characters).`);
+    }
+    if (old.history.length > LIMITS.history) {
+      errors.push(`History must be ${LIMITS.history} characters or fewer.`);
     }
     if (errors.length > 0) {
       return res.status(422).render('manage/about/edit', { title: `Edit About ${req.org.acronym}`, errors, old });

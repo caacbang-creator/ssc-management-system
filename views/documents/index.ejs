@@ -45,7 +45,11 @@
       </a>
       <a class="card stat-card dash-stat" href="#money-title">
         <span class="icon-tile"><%- include('../partials/icon', { name: 'money' }) %></span>
-        <span><span class="stat-number"><%= formatMoney(yearSpent) %></span> <span class="stat-label">Spent<% if (budget) { %> of the <%= formatMoney(yearBudget) %> budget<% } %></span></span>
+        <% if (currentUser) { %>
+          <span><span class="stat-number"><%= formatMoney(yearSpent) %></span> <span class="stat-label">Spent<% if (budget) { %> of the <%= formatMoney(yearBudget) %> budget<% } %></span></span>
+        <% } else { %>
+          <span><span class="stat-label">Financial reports: log in to see them</span></span>
+        <% } %>
       </a>
       <a class="card stat-card dash-stat" href="#other-title">
         <span class="icon-tile"><%- include('../partials/icon', { name: 'book' }) %></span>
@@ -94,6 +98,13 @@
       <div class="section-heading">
         <h2 id="money-title">Where the money goes</h2>
       </div>
+      <% if (!currentUser) { %>
+        <%# C62: financial reports are for logged-in users only; the server sends no figures to visitors %>
+        <div class="card empty-state">
+          <p>Financial reports are shown to logged-in students and officers.</p>
+          <a class="btn btn-secondary" href="/login">Log in to see them</a>
+        </div>
+      <% } else { %>
       <%# The whole year at a glance: budget, spent, left %>
       <% if (budget) { %>
         <div class="card budget-card">
@@ -137,6 +148,7 @@
             </a>
           <% }) %>
         </div>
+      <% } %>
       <% } %>
     </section>
 

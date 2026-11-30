@@ -4,7 +4,8 @@ const { SSC_ORG_ID } = require('./organizationModel');
 
 // Positions an organization President may give. 'president' is assigned only by the SASO admin
 // (FR-OR-06); 'property_custodian' exists only in the SSC, which lends items (C19, C29).
-const OFFICER_POSITIONS = ['president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian'];
+// auditor (C69): checks financial reports before the President sends them to SASO
+const OFFICER_POSITIONS = ['president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor'];
 const POSITIONS = ['member', ...OFFICER_POSITIONS];
 
 // The school year a date falls in, e.g. '2026-2027'. A school year runs June to May,
@@ -19,7 +20,7 @@ function schoolYearOf(date = new Date()) {
 async function listForUser(userId, schoolYear) {
   const [rows] = await pool.query(
     `SELECT m.id, m.org_id, m.position, m.status, o.name AS org_name, o.acronym AS org_acronym,
-            o.status AS org_status
+            o.status AS org_status, o.status_reason AS org_status_reason
      FROM org_members m
      JOIN organizations o ON o.id = m.org_id
      WHERE m.user_id = ? AND m.school_year = ? AND o.status <> 'inactive'
@@ -50,7 +51,7 @@ async function listForOrg(orgId, schoolYear) {
      JOIN users u ON u.id = m.user_id
      WHERE m.org_id = ? AND m.school_year = ?
      ORDER BY FIELD(m.status, 'pending', 'active', 'rejected'),
-              FIELD(m.position, 'president', 'vp_internal', 'secretary', 'treasurer', 'pro',
+              FIELD(m.position, 'president', 'vp_internal', 'secretary', 'treasurer', 'auditor', 'pro',
                     'property_custodian', 'member'),
               u.last_name, u.first_name`,
     [orgId, schoolYear]

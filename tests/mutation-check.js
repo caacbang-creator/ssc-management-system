@@ -33,12 +33,28 @@ const MUTATIONS = [
     'school year: starts in July instead of June'],
   ['models/userModel.js', 'AS c) > 1)`', 'AS c) > 0)`',
     'accounts: the last superadmin can be locked'],
-  ['models/organizationModel.js', "const PUBLIC_STATUSES = ['active', 'probation'];", "const PUBLIC_STATUSES = ['active', 'probation', 'pending'];",
+  ['models/organizationModel.js', "const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];", "const PUBLIC_STATUSES = ['active', 'probation', 'suspended', 'pending'];",
     'public pages: organizations not yet accredited become visible'],
   ['models/eventModel.js', "COALESCE(?, ADDTIME(?, '02:00:00'))", "COALESCE(?, ADDTIME(?, '00:00:00'))",
     'venues: an event without an end time takes no time, so it never clashes'],
   ['routes/manageEvents.js', 'if (!/^\\d{1,5}$/.test(oldReport.attendance)) {', 'if (false) {',
-    'post-activity report: an event can be completed without the attendance count']
+    'post-activity report: an event can be completed without the attendance count'],
+  ["models/accreditationModel.js", "AND NOT EXISTS (SELECT 1 FROM accreditation_items x WHERE x.accreditation_id = a.id AND x.valid_until < CURDATE())", "AND 1 = 1",
+    "accreditation: approved with an expired document (C65)"],
+  ["middleware/auth.js", "if (req.method !== 'POST' || !req.org || req.org.status !== 'suspended') return next();", "if (req.method !== 'POST' || !req.org || req.org.status !== 'nobody') return next();",
+    "suspension: a suspended organization can still send (C66)"],
+  ["models/violationModel.js", "`SELECT ${COLUMNS} ${FROM} WHERE v.org_id = ? ORDER BY", "`SELECT ${COLUMNS} ${FROM} WHERE ? > 0 ORDER BY",
+    "violations: a President sees other organizations' records (C67)"],
+  ["models/eventModel.js", "AND (report_review IS NULL OR report_review <> 'verified')", "AND 1 = 1",
+    "post-activity report: a verified report can still be changed (C68)"],
+  ["models/financialReportModel.js", "AND (audited_at IS NOT NULL OR NOT EXISTS (", "AND (1 = 1 OR NOT EXISTS (",
+    "auditor: an unaudited report can be sent to SASO (C69)"],
+  ["models/annualBudgetModel.js", "return budget && budget.status === 'approved' ? budget : null;", "return budget || null;",
+    "budget: a proposal is public before SASO approves it (C69)"],
+  ["models/statisticsModel.js", "- 5 * o.open_violations;", "- 0 * o.open_violations;",
+    "ranking: open violations do not lower the score (C70)"],
+  ["models/venueModel.js", "if (!venue.open_days.includes(day)) {", "if (false) {",
+    "venues: an event can be booked on a day the venue is closed (C64)"]
 ];
 
 function runTests() {

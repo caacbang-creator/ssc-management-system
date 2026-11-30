@@ -10,7 +10,8 @@ export default defineConfig({
     // The tests ALWAYS use the separate test database, never the demo data in ssc_db.
     // dotenv does not override a value that is already set, so this wins over .env.
     // SMTP_HOST empty: e-mails are only logged, never sent.
-    env: { DB_NAME: 'ssc_test', SMTP_HOST: '', NODE_ENV: 'test' },
+    // UPLOADS_PRIVATE_DIR: the tests' accreditation files never mix with the demo's (C65)
+    env: { DB_NAME: 'ssc_test', SMTP_HOST: '', NODE_ENV: 'test', UPLOADS_PRIVATE_DIR: 'uploads-private-test' },
     globalSetup: './tests/global-setup.mjs',
     fileParallelism: false,        // one database: one test file at a time
     testTimeout: 30000,

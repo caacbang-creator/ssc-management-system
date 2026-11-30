@@ -12,7 +12,7 @@ export function setup() {
   if (!dbName.endsWith('_test')) throw new Error('The tests may only use a database whose name ends in _test.');
   execFileSync(process.execPath, [path.join(root, 'database', 'seed.js')], {
     cwd: root,
-    env: { ...process.env, DB_NAME: dbName },
+    env: { ...process.env, DB_NAME: dbName, UPLOADS_PRIVATE_DIR: 'uploads-private-test' },
     stdio: 'ignore'
   });
 }

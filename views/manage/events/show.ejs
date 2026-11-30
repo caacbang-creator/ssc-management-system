@@ -48,6 +48,14 @@
           <% if (e.actual_attendance !== null) { %>
             <p class="meta">Attended: <strong><%= e.actual_attendance %></strong> &middot; report filed <%= formatDate(e.report_submitted_at) %></p>
           <% } %>
+          <%# C68: SASO's check of the report, in words %>
+          <% if (e.report_review === 'pending') { %>
+            <p><span class="doc-tag doc-tag-uploaded">With SASO</span> SASO is checking this report.</p>
+          <% } else if (e.report_review === 'returned') { %>
+            <div class="alert alert-warning"><p><strong>Returned by SASO:</strong> <%= e.report_saso_remarks %></p><p>Fix the write-up or the attendance and save it; it goes back to SASO.</p></div>
+          <% } else if (e.report_review === 'verified') { %>
+            <p><span class="doc-tag doc-tag-accepted">Verified by SASO</span> <span class="meta"><%= formatDate(e.report_reviewed_at) %>. The report is final.</span></p>
+          <% } %>
           <% if (e.documentation) { %>
             <p class="keep-lines prose"><%= e.documentation %></p>
           <% } else { %>
@@ -183,8 +191,8 @@
           <% } %>
         <% } %>
 
-        <% if (e.status === 'completed' && canWrite) { %>
-          <a class="btn btn-primary" href="/manage/events/<%= e.id %>/documentation"><%= e.documentation ? 'Edit the write-up' : 'Write how it went' %></a>
+        <% if (e.status === 'completed' && canWrite && e.report_review !== 'verified') { %>
+          <a class="btn btn-primary" href="/manage/events/<%= e.id %>/documentation"><%= e.report_review === 'returned' ? 'Fix the report' : (e.documentation ? 'Edit the write-up' : 'Write how it went') %></a>
         <% } %>
         <% if (e.status === 'cancelled') { %>
           <p class="muted">This event was cancelled.</p>

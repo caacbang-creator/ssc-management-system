@@ -1,5 +1,6 @@
 // Public Documents page of one organization: published financial reports, resolutions and other
-// documents. No login needed. ?org= picks the organization (default: the SSC, middleware/publicOrg.js).
+// documents. No login needed for resolutions and documents; financial reports need a login (C62).
+// ?org= picks the organization (default: the SSC, middleware/publicOrg.js).
 // Drafts and pending items are "not found".
 const express = require('express');
 const financialReportModel = require('../models/financialReportModel');
@@ -9,6 +10,7 @@ const annualBudgetModel = require('../models/annualBudgetModel');
 const resolutionModel = require('../models/resolutionModel');
 const documentModel = require('../models/documentModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
+const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -34,13 +36,19 @@ router.use((req, res, next) => {
 router.get('/', publicOrg, async (req, res, next) => {
   try {
     const org = req.publicOrg;
-    const reports = await financialReportModel.listPublished(org.id);
     const resolutions = await resolutionModel.listPublished(org.id);
     const documents = await documentModel.listPublished(org.id);
-    // This school year's budget, and what its published reports spent and earned (C18)
+    // Financial figures only for logged-in users (C62): visitors get none of it, not even in the page source
     const schoolYear = req.app.locals.schoolYearOf();
-    const budget = await annualBudgetModel.find(org.id, schoolYear);
-    const yearTotals = await financialReportModel.yearTotals(org.id, schoolYear);
+    let reports = [];
+    let budget = null;
+    let yearTotals = { spent: 0, sales: 0 };
+    if (req.user) {
+      reports = await financialReportModel.listPublished(org.id);
+      // This school year's budget, and what its published reports spent and earned (C18)
+      budget = await annualBudgetModel.findApproved(org.id, schoolYear);   // C69: only once SASO approved it
+      yearTotals = await financialReportModel.yearTotals(org.id, schoolYear);
+    }
     res.render('documents/index', {
       title: `${org.acronym} Documents`, reports, resolutions, documents, schoolYear, budget, yearTotals
     });
@@ -49,7 +57,7 @@ router.get('/', publicOrg, async (req, res, next) => {
   }
 });
 
-router.get('/financial-reports/:id', async (req, res, next) => {
+router.get('/financial-reports/:id', requireLogin, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     const report = id ? await financialReportModel.findPublishedById(id) : null;

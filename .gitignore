@@ -11,3 +11,6 @@ public/directory/
 # Original resolution files (clean copies are in public/img/resolutions/ and public/files/resolutions/)
 public/resoimg/
 public/resopdf/
+uploads-private/
+uploads-private-test/
+backup-db/

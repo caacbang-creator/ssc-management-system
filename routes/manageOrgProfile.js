@@ -8,6 +8,7 @@ const { singlePhotoUpload, isRealImage, removeFiles, removeUploadedPhoto } = req
 
 const router = express.Router();
 const logoUpload = singlePhotoUpload('logos');
+const coverUpload = singlePhotoUpload('covers');   // C66: the wide photo on the organization page
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$/;
 
 async function renderPage(req, res, status, old, errors) {
@@ -80,6 +81,39 @@ router.post('/logo/remove', async (req, res, next) => {
     const previous = await organizationModel.setLogo(req.org.id, null);
     if (previous) removeUploadedPhoto(previous);
     req.session.flash = { type: 'success', message: 'Logo removed. Your acronym is shown instead.' };
+    res.redirect(303, '/manage/org-profile');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Cover photo (C66): same rules as the logo ----------
+router.post('/cover', coverUpload, async (req, res, next) => {
+  try {
+    const errors = [];
+    if (req.uploadError) errors.push(req.uploadError);
+    else if (!req.file) errors.push(req.skippedFiles ? 'The cover photo must be a JPG, PNG or WebP image.' : 'Choose an image.');
+    else if (!isRealImage(req.file.path)) errors.push('That file is not a real JPG, PNG or WebP image.');
+    if (errors.length > 0) {
+      removeFiles([req.file]);
+      return await renderPage(req, res, 422, null, errors);
+    }
+    const previous = await organizationModel.setCover(req.org.id, `/uploads/covers/${req.file.filename}`);
+    if (previous) removeUploadedPhoto(previous);
+    await auditModel.record(req, 'org.cover.update', { targetType: 'organization', targetId: req.org.id, orgId: req.org.id });
+    req.session.flash = { type: 'success', message: 'Cover photo updated.' };
+    res.redirect(303, '/manage/org-profile');
+  } catch (err) {
+    removeFiles([req.file]);
+    next(err);
+  }
+});
+
+router.post('/cover/remove', async (req, res, next) => {
+  try {
+    const previous = await organizationModel.setCover(req.org.id, null);
+    if (previous) removeUploadedPhoto(previous);
+    req.session.flash = { type: 'success', message: 'Cover photo removed.' };
     res.redirect(303, '/manage/org-profile');
   } catch (err) {
     next(err);

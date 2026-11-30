@@ -2,9 +2,8 @@
 
 CSPC Student Organization Management System · CCIT 106, Round 2 · Client: Student Affairs and Services Office (SASO)
 
-> **Status:** draft for the team. Rows marked **Proposed** come from decision C30 and must be confirmed in the
-> SASO interview (`docs/saso-interview.md`) before they are built. After the interview, change each to
-> **Confirmed**, edit it, or move it to §9 (Won't).
+> **Status:** the SASO interview could not be held. Rows marked **Confirmed (team, C62)** were confirmed by the
+> team in its place (`docs/decisions.md` C62); they are the team's assumptions, not statements from SASO.
 
 ---
 
@@ -73,34 +72,34 @@ MoSCoW: **Must** (fails without it) · **Should** (has a workaround) · **Could*
 
 | ID | Requirement | Who | Priority | Status |
 |---|---|---|---|---|
-| FR-OR-01 | SASO admin can create an organization with a name, acronym, category, adviser name and adviser e-mail. Name and acronym are unique. | SASO admin | Must | Proposed |
-| FR-OR-02 | SASO admin can set an organization's status to active, probation or inactive. Inactive organizations disappear from public lists. | SASO admin | Must | Proposed |
-| FR-OR-03 | Anyone can view the list of active organizations and each one's public page (about, officers, published news and events). | Public | Must | Proposed |
-| FR-OR-04 | A logged-in student can request to join an organization once; a second request to the same organization is refused. | Student | Must | Proposed |
-| FR-OR-05 | An organization's President can approve or reject join requests and assign or change a member's position. | Org President | Must | Proposed |
-| FR-OR-06 | SASO admin can assign or replace an organization's President. | SASO admin | Must | Proposed |
-| FR-OR-07 | Each Round 1 module (announcements, events, officer directory, committees, About, financial reports, resolutions, documents) works per organization: officers see and change only their own organization's records. | Org officers | Must | Proposed |
-| FR-OR-08 | A student can see the organizations they belong to and their position in each. | Student | Should | Proposed |
+| FR-OR-01 | SASO admin can create an organization with a name, acronym, category, adviser name and adviser e-mail. Name and acronym are unique. | SASO admin | Must | **Confirmed (team, C62)** |
+| FR-OR-02 | SASO admin can set an organization's status to active, probation or inactive. Inactive organizations disappear from public lists. | SASO admin | Must | **Confirmed (team, C62)** |
+| FR-OR-03 | Anyone can view the list of active organizations and each one's public page (about, officers, published news and events). | Public | Must | **Confirmed (team, C62)** |
+| FR-OR-04 | A logged-in student can request to join an organization once; a second request to the same organization is refused. | Student | Must | **Confirmed (team, C62)** |
+| FR-OR-05 | An organization's President can approve or reject join requests and assign or change a member's position. | Org President | Must | **Confirmed (team, C62)** |
+| FR-OR-06 | SASO admin can assign or replace an organization's President. | SASO admin | Must | **Confirmed (team, C62)** |
+| FR-OR-07 | Each Round 1 module (announcements, events, officer directory, committees, About, financial reports, resolutions, documents) works per organization: officers see and change only their own organization's records. | Org officers | Must | **Confirmed (team, C62)** |
+| FR-OR-08 | A student can see the organizations they belong to and their position in each. | Student | Should | **Confirmed (team, C62)** |
 
 ### 4.2 SASO oversight (C30)
 
 | ID | Requirement | Who | Priority | Status |
 |---|---|---|---|---|
-| FR-SA-01 | An organization's President can open an accreditation for a school year; only one per organization per school year. | Org President | Must | Proposed |
-| FR-SA-02 | The accreditation shows SASO's checklist of requirements; SASO moderators tick each as received (paper copies at the office, C2). | SASO moderator | Must | Proposed |
-| FR-SA-03 | A SASO moderator can return an accreditation with remarks; the President resubmits after fixing it. | SASO moderator | Must | Proposed |
-| FR-SA-04 | SASO admin can approve or reject an accreditation only when every required checklist item is received; approval sets the organization to active. | SASO admin | Must | Proposed |
-| FR-SA-05 | After the organization approves an event internally, it goes to SASO review; it is published only after SASO approves it. SASO can return it with remarks. | SASO | Must | Proposed |
-| FR-SA-06 | A liquidation report sent by the organization's President goes to SASO review; SASO acknowledges it (published) or returns it with remarks. | SASO | Should | Proposed |
-| FR-SA-07 | SASO sees one queue of everything waiting for it (accreditations, activity proposals, financial reports), oldest first, filterable by type and organization. | SASO moderator, SASO admin | Must | Proposed |
-| FR-SA-08 | SASO can view any organization's active officers and adviser. | SASO moderator, SASO admin | Must | Proposed |
-| FR-SA-09 | SASO admin sees counts per semester: organizations by status, proposals approved / returned, reports pending. | SASO admin | Should | Proposed |
+| FR-SA-01 | An organization's President can open an accreditation for a school year; only one per organization per school year. | Org President | Must | **Confirmed (team, C62)** |
+| FR-SA-02 | The accreditation shows SASO's checklist of requirements; SASO moderators tick each as received (paper copies at the office, C2). | SASO moderator | Must | **Confirmed (team, C62)** |
+| FR-SA-03 | A SASO moderator can return an accreditation with remarks; the President resubmits after fixing it. | SASO moderator | Must | **Confirmed (team, C62)** |
+| FR-SA-04 | SASO admin can approve or reject an accreditation only when every required checklist item is received; approval sets the organization to active. | SASO admin | Must | **Confirmed (team, C62)** |
+| FR-SA-05 | After the organization approves an event internally, it goes to SASO review; it is published only after SASO approves it. SASO can return it with remarks. | SASO | Must | **Confirmed (team, C62)** |
+| FR-SA-06 | A liquidation report sent by the organization's President goes to SASO review; SASO acknowledges it (published) or returns it with remarks. Published reports are visible to logged-in users only (C62). | SASO | Should | **Confirmed (team, C62)** |
+| FR-SA-07 | SASO sees one queue of everything waiting for it (accreditations, activity proposals, financial reports), oldest first, filterable by type and organization. | SASO moderator, SASO admin | Must | **Confirmed (team, C62)** |
+| FR-SA-08 | SASO can view any organization's active officers and adviser. | SASO moderator, SASO admin | Must | **Confirmed (team, C62)** |
+| FR-SA-09 | SASO staff (admin and moderators, C62) see counts per semester: organizations by status, proposals approved / returned, reports pending. | SASO admin, SASO moderator | Should | **Confirmed (team, C62)** |
 | FR-SU-01 | The superadmin can create SASO accounts (moderator or admin), change a SASO account between moderator and admin, and deactivate it. | Superadmin | Must | Confirmed (team, C32) |
 | FR-SU-02 | The superadmin can lock and unlock any user account; a locked account cannot log in. | Superadmin | Should | Confirmed (team, C32) |
 | FR-SU-03 | The superadmin can read the audit log (logins, role changes, SASO decisions), filtered by date and event. | Superadmin | Should | Confirmed (team, C32) |
 | FR-SU-04 | The superadmin cannot review, approve, return or edit any accreditation, proposal, report or organization content (403 on those pages). | System | Must | Confirmed (team, C32) |
 | FR-SU-05 | The last active superadmin cannot be deactivated or locked; superadmin accounts are created only by the seed script, never through a form. | System | Must | Confirmed (team, C32) |
-| FR-SA-10 | The submitter receives an e-mail when SASO returns or approves their submission (W13 integration). | System | Could | Proposed |
+| FR-SA-10 | The submitter receives an e-mail when SASO returns or approves their submission (W13 integration). | System | Could | **Confirmed (team, C62)** |
 
 ### 4.3 Office duty: Officer of the Day (SSC only, C25/C29)
 
@@ -149,6 +148,18 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-CAL-01 | 1 | Anyone can view a month calendar of every organization's **published** events, filterable by organization and category; each day lists event title, organization and time. | Public | Must | **Built (F1)** |
 | FR-ACT-01 | 2 | When an event is saved or sent for approval, the server checks for another organization's pending or published event at the **same venue** with an **overlapping** time and refuses with 422, naming the date and venue (not the other event's details if it is not yet published). | Org officers | Must | **Built (F1, defaults C41)** |
 | FR-ACT-02 | 2 | Venues come from a list managed by the SASO admin; "Other / off-campus" skips the conflict check. | SASO admin | Should | **Built (F2, C43)** |
+| FR-ACT-05 | — | Each campus venue (CSPC Gymnasium, CSPC Auditorium, CSPC Amphitheater) has its own open days and hours, set by the SASO admin; an event outside them is refused (422). Each venue has a public month schedule; unpublished bookings show only "On hold". | SASO admin, org officers, public | Should | **Built (C64)** |
+| FR-ACC-01 | — | The org President uploads each accreditation document (PDF, JPG or PNG) with an optional expiry date; files are private (own President and SASO only). | Org President | Must | **Built (C65)** |
+| FR-ACC-02 | — | An accreditation tracker shows every organization's missing, expired and soon-expiring documents; an expired document blocks sending and approval. | SASO staff | Must | **Built (C65)** |
+| FR-ACC-03 | — | The SASO admin sets the accreditation deadline; Presidents are reminded 7 days and 1 day before it, and 7 days before a document expires. | SASO admin, org President | Should | **Built (C65)** |
+| FR-OR-09 | — | The SASO admin can suspend an organization with a required reason: it stays public but takes no members and its officers cannot create or send news, events or financial reports (finishing past events is allowed) until SASO lifts it. The President is notified both times. | SASO admin | Must | **Built (C66)** |
+| FR-OR-10 | — | The org President uploads a cover photo and writes the organization's history and background, shown on its public pages. | Org President | Should | **Built (C66)** |
+| FR-VIO-01 | — | SASO staff record warnings, violations and sanctions against an organization; only the SASO admin lifts one, with remarks. Records are never deleted or public. The org President reads their own and is notified of each record and lift. | SASO staff, org President | Should | **Built (C67)** |
+| FR-ACT-06 | — | SASO checks each post-activity report: staff return it with remarks, the organization fixes and resends it, and only the SASO admin verifies it (then it is final). The organization is notified of each decision. | SASO staff, org officers | Must | **Built (C68)** |
+| FR-FIN-01 | — | The Treasurer lists the budget proposal's lines (the total is computed); the President sends it to SASO; SASO staff return it with remarks and only the SASO admin approves it. Only an approved budget is public. | Treasurer, President, SASO | Must | **Built (C69)** |
+| FR-FIN-02 | — | An organization can have an Auditor. When it has one, a financial report goes to SASO only after the Auditor marks it audited; resubmitting clears the audit. | Auditor, President | Should | **Built (C69)** |
+| FR-RPT-03 | — | SASO sees statistics per organization (membership, activities, participation, compliance) and downloads them as CSV. | SASO staff | Should | **Built (C70)** |
+| FR-RPT-04 | — | SASO sees an organization ranking out of 100 with a published formula (activities 40, compliance 40, participation 20), downloadable as CSV or PDF; never public. | SASO staff | Should | **Built (C70)** |
 | FR-ACT-03 | 3 | After an event's date, the organization submits a post-activity report (narrative, actual attendance count, photos); only then can the event be marked Completed. | Org PRO / President | Must | **Built (F1, defaults C41)** |
 | FR-ACT-04 | 3 | SASO sees events whose post-activity report is overdue (more than N days after the event; N from the interview, default 7). | SASO moderator, admin | Must | **Built (F1, defaults C41)** |
 | FR-ATT-01 | 4 | An organization officer opens attendance for an event and gets a short code and link; a registered student who is logged in records attendance with the code once (UNIQUE event + student). The QR image is made outside the app (C25). | Org officers, students | Should | **Built (F2, C42)** |
@@ -171,7 +182,7 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-SRC-01 | 13 | Lists of organizations, events, news and the SASO queue have a keyword search and show 20 items per page with page links. | All users | Should | **Built (F2, C43)** |
 | FR-DIR-01 | 14 | The public organization directory can be filtered by category and searched by name; each organization shows its logo, adviser, current officers and a "Request to join" button for logged-in students (extends FR-OR-03). | Public, students | Should | **Built (C45)** |
 | FR-NTE-01 | 15 | SASO can add dated internal notes to an organization (e.g. warnings). Notes are visible only to SASO roles; anyone else gets 403 (role) or never sees them. | SASO moderator, admin | Could | **Built (F3, C44)** |
-| FR-AUD-01 | 16 | See FR-SU-03 (superadmin audit log viewer), plus SASO admin sees the log of SASO decisions only. | Superadmin, SASO admin | Should | Proposed |
+| FR-AUD-01 | 16 | See FR-SU-03 (superadmin audit log viewer), plus SASO admin sees the log of SASO decisions only. | Superadmin, SASO admin | Should | **Confirmed (team, C62)** |
 | FR-SES-01 | 17 | After the session expires, the next page says "You were logged out after 2 hours of inactivity" and, after logging in again, returns the user to the page they wanted (local paths only, never an outside URL). | All users | Could | **Built (F3, C44)** |
 | FR-FRM-01 | 18 | SASO publishes downloadable blank forms (title, description, file) for organizations. | SASO admin | Could | **Built (F3, C44)** |
 | FR-DUE-01 | 19 | An organization's Treasurer records which members paid membership dues for a school year and the amount (no online payment); members see only their own status. | Org Treasurer, member | Could | **Built (F3, C44)** |
@@ -217,7 +228,7 @@ Each row's behaviour is a **default; confirm with SASO** (see the decision named
 
 ## 6. Use cases
 
-### UC-01 Submit an accreditation (Proposed)
+### UC-01 Submit an accreditation (Confirmed, team, C62)
 
 **Actor:** Organization President · **Stakeholders:** SASO moderator, SASO admin
 **Precondition:** logged in; President of the organization; no accreditation yet for this school year.
@@ -236,7 +247,7 @@ Exception paths:
 - **\*a.** The user is not this organization's President (typed URL) → 403; another organization's id → 404.
 - **\*b.** Session expired → redirect to login.
 
-### UC-02 SASO reviews an activity proposal (Proposed)
+### UC-02 SASO reviews an activity proposal (Confirmed, team, C62)
 
 **Actor:** SASO moderator, SASO admin · **Precondition:** the event was approved inside the organization.
 
@@ -251,7 +262,7 @@ Exception paths:
 - **3c.** Someone already acted on it (double click or second tab) → refused because the status is no longer `saso_review`; nothing changes twice.
 - **\*a.** A student or org officer types the SASO URL → 403.
 
-### UC-03 A student joins an organization (Proposed)
+### UC-03 A student joins an organization (Confirmed, team, C62)
 
 **Actor:** Student · **Precondition:** logged in; the organization is active.
 
@@ -329,9 +340,8 @@ Space only; then run the browser accessibility inspector and confirm zero missin
 ## 10. AI-use disclosure
 
 This document's structure, the proposed SASO requirements (§4.1–4.2), NFRs and use cases were drafted with
-Claude Code from the CCIT 106 handout and the team's decisions (C28–C31). **None of the Proposed rows is a real
-SASO requirement yet**; each must be confirmed, changed or struck out after the SASO interview, and the strike-outs
-recorded in `docs/ai-log.md`.
+Claude Code from the CCIT 106 handout and the team's decisions (C28–C31). **The SASO interview was not held;** the team
+confirmed those rows itself (C62), so they are the team's assumptions, not real SASO requirements.
 
 ---
 

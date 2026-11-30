@@ -3,7 +3,7 @@ const pool = require('../db');
 
 async function get(orgId) {
   const [rows] = await pool.query(
-    'SELECT overview, mission, vision, goals, updated_at FROM org_about WHERE org_id = ?',
+    'SELECT overview, mission, vision, goals, history, updated_at FROM org_about WHERE org_id = ?',
     [orgId]
   );
   return rows[0] || null;
@@ -13,11 +13,11 @@ async function get(orgId) {
 // VALUES(column) means "the value this INSERT tried to put in"; it works on MySQL and MariaDB.
 async function save(orgId, about, userId) {
   await pool.query(
-    `INSERT INTO org_about (org_id, overview, mission, vision, goals, updated_by)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO org_about (org_id, overview, mission, vision, goals, history, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE overview = VALUES(overview), mission = VALUES(mission),
-       vision = VALUES(vision), goals = VALUES(goals), updated_by = VALUES(updated_by)`,
-    [orgId, about.overview, about.mission, about.vision, about.goals, userId]
+       vision = VALUES(vision), goals = VALUES(goals), history = VALUES(history), updated_by = VALUES(updated_by)`,
+    [orgId, about.overview, about.mission, about.vision, about.goals, about.history || null, userId]
   );
 }
 

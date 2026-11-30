@@ -14,7 +14,7 @@
   const orgGroups = {
     president: [
       ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book'], ['Organization profile', '/manage/org-profile', 'building'], ['Concerns', '/manage/concerns', 'chat']]],
-      ['SASO', [['Memos', '/manage/memos', 'megaphone'], ['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield']]],
+      ['SASO', [['Memos', '/manage/memos', 'megaphone'], ['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield'], ['Violations', '/manage/violations', 'shield']]],
       ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Membership dues', '/manage/dues', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
     ],
@@ -32,6 +32,9 @@
     ],
     secretary: [
       ['Records', [['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
+    ],
+    auditor: [
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money']]]
     ]
   };
   const sscGroups = {
@@ -45,8 +48,8 @@
   };
   // SASO staff and the system administrator (C32): office tools by system role
   const systemGroups = {
-    saso_moderator: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Archive', '/saso/archive', 'box']]]],
-    saso_admin: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Semester report', '/saso/report', 'file'], ['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file'], ['Archive', '/saso/archive', 'box'], ['Decisions log', '/saso/audit', 'clipboard']]]],
+    saso_moderator: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['Archive', '/saso/archive', 'box']]]],
+    saso_admin: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file'], ['Archive', '/saso/archive', 'box'], ['Decisions log', '/saso/audit', 'clipboard']]]],
     superadmin: [['System', [['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
   };
   const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || [])];

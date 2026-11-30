@@ -135,6 +135,10 @@ async function checkVenue(req, old, excludeId) {
   if (!venue) return 'Choose a venue from the list.';
   old.venue = venue.name;
   if (!isValidDate(old.event_date) || !isValidTime(old.start_time)) return null;
+  // C64: the venue's own open days and hours
+  const closed = venueModel.checkHours(venue, old.event_date, old.start_time,
+    isValidTime(old.end_time) ? old.end_time : null, req.app.locals.formatTime);
+  if (closed) return closed;
   const clash = await eventModel.findVenueConflict(venue.id, old.event_date, old.start_time,
     isValidTime(old.end_time) ? old.end_time : null, excludeId);
   return clash ? conflictMessage(req, venue.name, old.event_date, clash) : null;
@@ -168,7 +172,11 @@ async function refuseOrNotFound(req, res, id, message) {
 
 // live = editing a published event (the form warns that saving sends it back for approval)
 async function renderForm(res, status, title, action, errors, old, remarks, live = false) {
-  const venues = await venueModel.listActive();
+  // Each venue with its open days and hours in words, shown under the venue field (C64)
+  const { formatTime } = res.app.locals;
+  const venues = (await venueModel.listActive()).map((v) => ({
+    ...v, rules: `${venueModel.daysLabel(v.open_days)}, ${formatTime(v.open_time)} to ${formatTime(v.close_time)}`
+  }));
   res.status(status).render('manage/events/form', { title, action, errors, old, remarks, live, venues });
 }
 
@@ -504,7 +512,8 @@ router.get('/:id/documentation', writersOnly, async (req, res, next) => {
       return res.redirect(303, `/manage/events/${id}`);
     }
     res.render('manage/events/documentation', {
-      title: 'Event documentation', event, errors: [], old: { documentation: event.documentation || '' }
+      title: 'Event documentation', event, errors: [],
+      old: { documentation: event.documentation || '', attendance: event.actual_attendance === null ? '' : String(event.actual_attendance) }
     });
   } catch (err) {
     next(err);
@@ -515,18 +524,32 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const old = { documentation: String(req.body.documentation ?? '').trim() };
-    if (old.documentation === '' || old.documentation.length > 5000) {
+    const old = {
+      documentation: String(req.body.documentation ?? '').trim(),
+      attendance: String(req.body.attendance ?? '').trim()   // C68: may be corrected when SASO returns the report
+    };
+    const errors = [];
+    if (old.documentation === '' || old.documentation.length > 5000) errors.push('Documentation is required (up to 5,000 characters).');
+    if (old.attendance !== '' && !/^\d{1,5}$/.test(old.attendance)) errors.push('Attendance must be a whole number (0 to 99999).');
+    if (errors.length > 0) {
       const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
-      return res.status(422).render('manage/events/documentation', {
-        title: 'Event documentation', event, old,
-        errors: ['Documentation is required (up to 5,000 characters).']
-      });
+      return res.status(422).render('manage/events/documentation', { title: 'Event documentation', event, old, errors });
     }
-    const changed = await eventModel.saveDocumentation(req.org.id, id, old.documentation);
-    if (changed === 0) return refuseOrNotFound(req, res, id, 'Documentation can only be added to completed events.');
-    req.session.flash = { type: 'success', message: 'Documentation saved. It is shown on the public event page.' };
+    const before = await eventModel.findById(req.org.id, id);
+    if (!before) return notFound(res);
+    const changed = await eventModel.saveDocumentation(req.org.id, id, old.documentation, old.attendance === '' ? null : Number(old.attendance));
+    if (changed === 0) {
+      return refuseOrNotFound(req, res, id, before.report_review === 'verified'
+        ? 'SASO verified this report, so it can no longer be changed.'
+        : 'Documentation can only be added to completed events.');
+    }
+    req.session.flash = {
+      type: 'success',
+      message: before.report_review === 'returned'
+        ? 'Report fixed and sent back to SASO.'
+        : 'Documentation saved. It is shown on the public event page.'
+    };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
     next(err);

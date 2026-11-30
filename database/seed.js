@@ -18,6 +18,48 @@ function dayFromToday(offset) {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
+// Like dayFromToday, but a Saturday or Sunday moves to the next Monday, so a demo event at a
+// campus venue always falls on a day the venue is open (C64)
+function weekdayFromToday(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// C65: the private folder of accreditation files (the tests use their own, UPLOADS_PRIVATE_DIR)
+const ACCREDITATION_DIR = path.join(__dirname, '..', process.env.UPLOADS_PRIVATE_DIR || 'uploads-private', 'accreditation');
+
+// Writes a one-page FAKE PDF ("Sample document - fake data") into ACCREDITATION_DIR and returns its
+// server-chosen file name. Demo data only; never a real organization's document.
+function samplePdf(title) {
+  const dir = ACCREDITATION_DIR;
+  fs.mkdirSync(dir, { recursive: true });
+  const text = `Sample document - fake data: ${title}`.replace(/[()\\]/g, '');
+  const stream = `BT /F1 14 Tf 72 720 Td (${text}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [];
+  objects.forEach((body, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  offsets.forEach((o) => { pdf += `${String(o).padStart(10, '0')} 00000 n \n`; });
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.pdf`;
+  fs.writeFileSync(path.join(dir, name), pdf);
+  return name;
+}
+
 async function main() {
   const seedPassword = process.env.SEED_PASSWORD;
   if (!seedPassword) {
@@ -160,8 +202,14 @@ async function main() {
     }
 
     // ---------- campus venues (FR-ACT-02) ----------
-    for (const venue of ['Gymnasium', 'Covered Court', 'Audio-Visual Room', 'Library Function Hall', 'Open Field']) {
-      await conn.query('INSERT INTO venues (name) VALUES (?)', [venue]);
+    // C64: the three CSPC venues, each with its own hours and days (starting values; the SASO head edits them)
+    for (const [venue, open, close, days] of [
+      ['CSPC Gymnasium', '07:00', '21:00', 'mon,tue,wed,thu,fri,sat'],
+      ['CSPC Auditorium', '08:00', '17:00', 'mon,tue,wed,thu,fri'],
+      ['CSPC Amphitheater', '07:00', '18:00', 'mon,tue,wed,thu,fri,sat']
+    ]) {
+      await conn.query('INSERT INTO venues (name, open_time, close_time, open_days) VALUES (?, ?, ?, ?)',
+        [venue, open, close, days]);
     }
 
     // ---------- About SSC (the single row) ----------
@@ -295,7 +343,7 @@ async function main() {
          status, created_by, reviewed_by, published_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, NOW())`,
       [SSC, 'Leadership Training Seminar', 'A half-day seminar on student leadership and teamwork.',
-        'CSPC Gymnasium', dayFromToday(14), '08:00', '12:00', 100, pro, vpInternal]
+        'CSPC Gymnasium', weekdayFromToday(14), '08:00', '12:00', 100, pro, vpInternal]
     );
     await conn.query(
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity, status, created_by)
@@ -409,10 +457,18 @@ async function main() {
     );
 
     // ---------- annual budget and liquidation reports (decision C18) ----------
+    // C69: an approved budget proposal; its total (1,000,000.00) is the sum of these FAKE lines
     await conn.query(
-      'INSERT INTO annual_budgets (org_id, school_year, amount, updated_by) VALUES (?, ?, ?, ?)',
-      [SSC, '2026-2027', 1000000.00, treasurer]
+      `INSERT INTO annual_budgets (org_id, school_year, amount, status, submitted_by, submitted_at, decided_by, decided_at, updated_by)
+       VALUES (?, ?, ?, 'approved', ?, ?, ?, ?, ?)`,
+      [SSC, '2026-2027', 1000000.00, ids.president, dayFromToday(-120), ids.sasoAdmin, dayFromToday(-115), treasurer]
     );
+    for (const [item, amount] of [
+      ['Student activities and events', 400000], ['Campus services (concerns, requests, borrowing)', 250000],
+      ['Office supplies and printing', 150000], ['Contingency', 200000]
+    ]) {
+      await conn.query('INSERT INTO budget_items (org_id, school_year, item, amount) VALUES (?, ?, ?, ?)', [SSC, '2026-2027', item, amount]);
+    }
 
     // The SSC's liquidation reports, line by line. Totals are NOT stored: the app adds them up
     // (SaurBETes: expenses 6,446.00, sales 6,930.00, net income 484.00; ORSEM 2026: expenses 5,731.00).
@@ -616,7 +672,7 @@ async function main() {
          status, created_by, reviewed_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?)`,
       [CCS, 'Web Development Workshop', 'A hands-on afternoon: build and publish a first web page.',
-        'Audio-Visual Room', dayFromToday(18), '13:00', '16:00', 40, ids.mika, ids.mika]
+        'CSPC Auditorium', weekdayFromToday(18), '13:00', '16:00', 40, ids.mika, ids.mika]
     );
     // Already checked by the SASO moderator: the SASO head can approve it
     await conn.query(
@@ -624,7 +680,7 @@ async function main() {
          status, created_by, reviewed_by, saso_endorsed_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'saso_review', ?, ?, ?)`,
       [CCS, 'Tech Talk: Careers in IT', 'Alumni share what working in the IT industry is like.',
-        'Library Function Hall', dayFromToday(25), '09:00', 30, ids.mika, ids.mika, ids.sasoModerator]
+        'CSPC Amphitheater', weekdayFromToday(25), '09:00', 30, ids.mika, ids.mika, ids.sasoModerator]
     );
     const [yecReport] = await conn.query(
       `INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, notes,
@@ -645,8 +701,12 @@ async function main() {
     }
 
     // Accreditation SY 2026-2027: CCS-SC approved (all documents in), CTDE-SC sent and waiting
-    // The same keys as accreditationModel.ITEMS
-    const ITEM_KEYS = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan', 'financial_statement'];
+    // The same keys as accreditationModel.ITEMS. C65: every demo document is a small FAKE PDF in
+    // uploads-private/accreditation/ (git-ignored), so the SASO pages have files to open.
+    // The reset deleted every accreditation row, so the old files in that folder belong to nothing: remove them.
+    fs.rmSync(ACCREDITATION_DIR, { recursive: true, force: true });
+    const ITEM_KEYS = ['constitution', 'officer_list', 'member_list', 'adviser_letter', 'action_plan',
+      'financial_statement', 'org_structure', 'assembly_minutes', 'accomplishment_report'];
     const [ccsAccr] = await conn.query(
       `INSERT INTO accreditations (org_id, school_year, status, submitted_by, submitted_at, reviewed_by, decided_by, decided_at)
        VALUES (?, ?, 'approved', ?, ?, ?, ?, ?)`,
@@ -659,19 +719,24 @@ async function main() {
     );
     for (const key of ITEM_KEYS) {
       await conn.query(
-        `INSERT INTO accreditation_items (accreditation_id, item_key, is_received, received_by, received_at)
-         VALUES (?, ?, 1, ?, ?)`,
-        [ccsAccr.insertId, key, ids.sasoModerator, dayFromToday(-37)]
+        `INSERT INTO accreditation_items (accreditation_id, item_key, file_name, file_type, uploaded_by, uploaded_at,
+           is_received, received_by, received_at)
+         VALUES (?, ?, ?, 'pdf', ?, ?, 1, ?, ?)`,
+        [ccsAccr.insertId, key, samplePdf(`CCS-SC ${key}`), ids.mika, dayFromToday(-41), ids.sasoModerator, dayFromToday(-37)]
       );
-      await conn.query('INSERT INTO accreditation_items (accreditation_id, item_key) VALUES (?, ?)', [ctdeAccr.insertId, key]);
+      await conn.query(
+        `INSERT INTO accreditation_items (accreditation_id, item_key, file_name, file_type, uploaded_by, uploaded_at)
+         VALUES (?, ?, ?, 'pdf', ?, ?)`,
+        [ctdeAccr.insertId, key, samplePdf(`CTDE-SC ${key}`), ids.joshua, dayFromToday(-3)]
+      );
     }
 
     // ---------- F1 demo (C41): venues, an overdue report, last year's roster ----------
     // Events at a campus venue are linked to it, so the double-booking check (FR-ACT-01) applies
     for (const [title, venueName] of [
-      ['Leadership Training Seminar', 'Gymnasium'],
-      ['Web Development Workshop', 'Audio-Visual Room'],
-      ['Tech Talk: Careers in IT', 'Library Function Hall']
+      ['Leadership Training Seminar', 'CSPC Gymnasium'],
+      ['Web Development Workshop', 'CSPC Auditorium'],
+      ['Tech Talk: Careers in IT', 'CSPC Amphitheater']
     ]) {
       await conn.query(
         `UPDATE events e JOIN venues v ON v.name = ? SET e.venue_id = v.id, e.venue = v.name WHERE e.title = ?`,
@@ -727,7 +792,7 @@ async function main() {
       );
     }
     // An SSC event TODAY that Paolo registered for: open attendance and type the code (FR-ATT-01)
-    const [[court]] = await conn.query("SELECT id, name FROM venues WHERE name = 'Covered Court'");
+    const [[court]] = await conn.query("SELECT id, name FROM venues WHERE name = 'CSPC Gymnasium'");
     const [todayEvent] = await conn.query(
       `INSERT INTO events (org_id, title, description, venue, venue_id, event_date, start_time, end_time, capacity,
          status, created_by, reviewed_by, saso_endorsed_by, published_at)
@@ -736,6 +801,15 @@ async function main() {
         court.name, court.id, dayFromToday(0), '15:00', '17:00', 200, pro, vpInternal, ids.sasoModerator]
     );
     await conn.query('INSERT INTO event_registrations (event_id, user_id) VALUES (?, ?)', [todayEvent.insertId, paolo]);
+
+    // ---------- C68: post-activity reports. The completed demo events count as verified; one waits for SASO ----------
+    await conn.query(
+      "UPDATE events SET report_review = 'verified', report_reviewed_by = ?, report_reviewed_at = report_submitted_at WHERE status = 'completed'",
+      [ids.sasoAdmin]
+    );
+    await conn.query(
+      "UPDATE events SET report_review = 'pending', report_reviewed_by = NULL, report_reviewed_at = NULL WHERE title = 'Freshmen Welcome Assembly'"
+    );
 
     // ---------- F3 demo (C44): a SASO note and a dues payment (fake) ----------
     await conn.query('INSERT INTO org_notes (org_id, body, created_by) VALUES (?, ?, ?)',

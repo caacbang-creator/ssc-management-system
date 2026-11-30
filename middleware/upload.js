@@ -263,7 +263,60 @@ function removeUploadedPhoto(filePath) {
   fs.rm(fullPath, { force: true }, () => {});
 }
 
+// ---------- Private documents (C65): accreditation requirements ----------
+// PDF, JPG or PNG in the field "file", saved OUTSIDE public/ (uploads-private/<folder>/), so a file
+// can only be read through a route that checks who is asking. Same rules as above: browser type
+// AND first bytes (isRealDocument in the route), 10 MB, the server picks the name.
+const DOCUMENT_TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+// UPLOADS_PRIVATE_DIR lets the tests use their own folder (vitest.config.mjs); the app uses uploads-private/
+const PRIVATE_ROOT = path.join(__dirname, '..', process.env.UPLOADS_PRIVATE_DIR || 'uploads-private');
+
+function privateDir(folder) {
+  return path.join(PRIVATE_ROOT, folder);
+}
+
+function documentUpload(folder) {
+  const dir = privateDir(folder);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: dir,
+      filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${DOCUMENT_TYPES[file.mimetype]}`)
+    }),
+    limits: { fileSize: PDF_MAX_SIZE, files: 1 },
+    fileFilter: (req, file, cb) => {
+      if (DOCUMENT_TYPES[file.mimetype]) return cb(null, true);
+      req.skippedFiles = (req.skippedFiles || 0) + 1;
+      cb(null, false);
+    }
+  });
+
+  return (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (refuseForgedUpload(req, res)) return;
+      if (err instanceof multer.MulterError) {
+        req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? 'The file must be 10 MB or smaller.' : 'Upload one file only.';
+        return next();
+      }
+      next(err);
+    });
+  };
+}
+
+// The saved file's real type from its first bytes: 'pdf', 'jpg', 'png' or null (anything else)
+function realDocumentType(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  const bytes = Buffer.alloc(8);
+  fs.readSync(fd, bytes, 0, 8, 0);
+  fs.closeSync(fd);
+  if (bytes.toString('ascii', 0, 5) === '%PDF-') return 'pdf';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (bytes.toString('hex', 0, 8) === '89504e470d0a1a0a') return 'png';
+  return null;
+}
+
 module.exports = {
   photoUpload, singlePhotoUpload, videoUpload, resolutionFilesUpload, pdfUpload, isRealImage, isRealVideo, isRealPdf,
-  removeFiles, removeUploadedPhoto, MAX_FILES
+  removeFiles, removeUploadedPhoto, MAX_FILES, documentUpload, realDocumentType, privateDir
 };

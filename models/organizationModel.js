@@ -6,12 +6,13 @@ const pool = require('../db');
 const SSC_ORG_ID = 1;
 
 const CATEGORIES = ['student_government', 'academic', 'non_academic'];
-const STATUSES = ['pending', 'active', 'probation', 'inactive'];
+const STATUSES = ['pending', 'active', 'probation', 'suspended', 'inactive'];
 // Only these are shown to the public; pending (not yet accredited) and inactive are hidden.
-const PUBLIC_STATUSES = ['active', 'probation'];
+// C66: a suspended organization stays visible, but it cannot send anything new or take members.
+const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];
 
-const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.description,
-  o.adviser_name, o.adviser_email, o.logo_path, o.created_at, o.updated_at`;
+const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.status_reason, o.status_changed_at, o.description,
+  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.created_at, o.updated_at`;
 
 // Public directory, with an optional category (already allow-listed) and name search
 async function listPublic(category = '', search = '') {
@@ -46,6 +47,12 @@ async function findPublicById(id) {
 async function findById(id) {
   const [rows] = await pool.query(`SELECT ${COLUMNS} FROM organizations o WHERE o.id = ?`, [id]);
   return rows[0] || null;
+}
+
+// Every organization (any status), for SASO's own drop-downs (C67)
+async function listAllNames() {
+  const [rows] = await pool.query('SELECT id, name, acronym, status FROM organizations ORDER BY acronym');
+  return rows;
 }
 
 // The short list used in drop-downs and filters
@@ -116,12 +123,21 @@ async function setLogo(orgId, logoPath) {
 }
 
 // The SSC runs the campus services for everyone (C29), so it can never be made inactive here
-async function setStatus(id, status) {
+// C66: the reason is kept only for a suspension (any other status clears it)
+async function setStatus(id, status, reason = null) {
   const [result] = await pool.query(
-    "UPDATE organizations SET status = ? WHERE id = ? AND NOT (id = ? AND ? = 'inactive')",
-    [status, id, SSC_ORG_ID, status]
+    `UPDATE organizations SET status = ?, status_reason = ?, status_changed_at = NOW()
+     WHERE id = ? AND NOT (id = ? AND ? = 'inactive')`,
+    [status, status === 'suspended' ? reason : null, id, SSC_ORG_ID, status]
   );
   return result.affectedRows;
+}
+
+// C66: the cover photo. Returns the previous path, so the route can delete that file.
+async function setCover(id, coverPath) {
+  const [rows] = await pool.query('SELECT cover_path FROM organizations WHERE id = ?', [id]);
+  await pool.query('UPDATE organizations SET cover_path = ? WHERE id = ?', [coverPath, id]);
+  return rows[0] ? rows[0].cover_path : null;
 }
 
 module.exports = {
@@ -129,6 +145,7 @@ module.exports = {
   nameOrAcronymTaken,
   create,
   setStatus,
+  setCover,
   updateProfile,
   setLogo,
   SSC_ORG_ID,
@@ -138,5 +155,6 @@ module.exports = {
   listPublic,
   findPublicById,
   findById,
-  listPublicNames
+  listPublicNames,
+  listAllNames
 };

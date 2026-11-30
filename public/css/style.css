@@ -6248,3 +6248,194 @@ img.team-avatar {
 .saso-bar-row { grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem; }
 .saso-chart .bar-track { height: 12px; border-radius: 0 4px 4px 0; }
 .saso-chart .bar-fill { border-radius: 0 4px 4px 0; background: var(--chart-1); }
+
+/* ==========================================================================
+   UI polish (C63): layout fixes found by checking screenshots of every main page.
+   Plain CSS only; nothing here moves the header or the navigation.
+   ========================================================================== */
+
+/* 1. Home hero: the buttons belong under the text they answer, not under the number on the right */
+@media (min-width: 800px) {
+  .hero-home {
+    grid-template-areas:
+      "text seal"
+      "cta  seal";
+    row-gap: 1.5rem;
+  }
+
+  .hero-home .hero-cta {
+    justify-self: start;
+    align-self: start;
+  }
+}
+
+/* 2. Feature cards fill the row whatever their number (3 for visitors, more when logged in),
+      so no empty gap is left on the right. Mobile keeps its swipe row (div.swipe-row wins). */
+@media (min-width: 1000px) {
+  .feature-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+/* 3. Forms: a little wider, and fields wrap to a new line instead of squeezing their help text
+      into a narrow strip (e.g. "New event": Date / Start time / End time). */
+.form-card,
+.form-page {
+  max-width: 760px;
+}
+
+@media (min-width: 600px) {
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    column-gap: 1rem;
+  }
+}
+
+/* 4. Number cards: no card left alone on its own row.
+      Wide screens fit every card in one row; on phones an odd last card spans the full width. */
+@media (min-width: 1000px) {
+  .card-grid:has(> .stat-card) {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 799px) {
+  .dash-numbers > .stat-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .dash-numbers .stat-label {
+    letter-spacing: 0.03em;
+  }
+}
+
+/* 5. SASO inbox filters: the "Show" button sits on the same line as the fields on wide screens */
+@media (min-width: 1000px) {
+  .inbox-filters {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .inbox-filters .form-row {
+    flex: 1;
+  }
+
+  .inbox-filters .form-field {
+    margin-bottom: 0;
+  }
+
+  .inbox-filters > .action-row {
+    padding-top: 1.9rem;   /* the height of a label, so the button lines up with the inputs */
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
+/* 6. Compliance bars: ".bar-list .bar-row" (4 columns) was more specific than ".saso-bar-row"
+      (3 columns), so the bars started at different places. Same specificity + later = wins. */
+.bar-list .saso-bar-row {
+  grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem;
+}
+
+@media (max-width: 599px) {
+  .bar-list .saso-bar-row {
+    grid-template-columns: 5rem minmax(0, 1fr) 3rem;
+  }
+}
+
+/* 7. Tables: the row under the pointer is tinted, so a long row is easier to follow */
+.table-wrap tbody tr {
+  transition: background-color var(--speed);
+}
+
+.table-wrap tbody tr:hover {
+  background-color: var(--row-hover, rgba(30, 90, 168, 0.06));
+}
+
+/* ==========================================================================
+   Venue scheduling (C64): each venue's open days and hours, and its month schedule
+   ========================================================================== */
+.venue-card-title { margin: 0.25rem 0 0.5rem; font-size: var(--text-lg); color: var(--heading); }
+
+.venue-rules-list { margin: 0 0 0.75rem; }
+.venue-rules-list div { display: flex; gap: 0.5rem; }
+.venue-rules-list dt { min-width: 3.5rem; font-weight: 600; color: var(--heading); }
+.venue-rules-list dd { margin: 0; color: var(--muted); }
+
+/* Under the venue field of the event form */
+.venue-rules { margin: -0.25rem 0 1.1rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: var(--radius); }
+.venue-rules p { margin: 0 0 0.35rem; }
+.venue-rules ul { margin: 0 0 0.35rem; padding-left: 1.1rem; }
+
+/* Day checkboxes of the SASO venue form */
+.day-picker { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem 0.75rem; }
+.day-picker legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
+.day-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.35rem 0.75rem; }
+.day-picker .check-label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 400; line-height: 1.4; }
+.day-picker .check-label input { margin: 0; width: auto; }
+
+/* Status words with a soft tint (never colour alone): pending = amber, closed = grey (palette §8a) */
+.venue-tag { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; }
+.venue-tag-hold { background: #FEF3C7; color: #92400E; }
+.venue-tag-closed { background: #E2E8F0; color: #334155; }
+.calendar-grid td.venue-closed { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(148, 163, 184, 0.12) 8px 16px); }
+.calendar-event.venue-hold { border-left-color: #D97706; }
+
+/* ==========================================================================
+   Accreditation documents and tracker (C65)
+   ========================================================================== */
+.alert-warning { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+
+.doc-list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.doc-row { padding: 0.85rem 0; border-top: 1px solid var(--line); }
+.doc-row:first-child { border-top: 0; }
+.doc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.doc-head .form-check { margin: 0; }
+.doc-name { font-weight: 600; color: var(--heading); }
+.doc-row .meta { margin: 0.3rem 0 0; }
+
+/* Upload form under each document: file, optional date, button on one line when there is room */
+.doc-upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin-top: 0.6rem; }
+.doc-upload .form-field { flex: 1 1 12rem; margin-bottom: 0; }
+.doc-upload label { font-size: var(--text-sm); }
+
+/* Document states: a word plus a soft tint (palette §8a), never colour alone */
+.doc-tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.doc-tag-missing, .doc-tag-expired { background: #FEE2E2; color: #991B1B; }
+.doc-tag-uploaded { background: #DBEAFE; color: #1E3A8A; }
+.doc-tag-accepted { background: #DCFCE7; color: #166534; }
+.doc-tag-expiring { background: #FEF3C7; color: #92400E; }
+
+.tracker-list { margin: 0; padding: 0; list-style: none; }
+.tracker-list li { margin: 0.15rem 0; }
+.tracker-summary { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tracker-details { margin-top: 0.35rem; font-size: var(--text-sm); }
+.tracker-details summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+.tracker-list { margin-top: 0.3rem; }
+
+/* ==========================================================================
+   Organization cover photo (C66)
+   ========================================================================== */
+.org-cover { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; margin: 0.75rem 0 1rem; border-radius: var(--radius); border: 1px solid var(--line); }
+.org-cover-preview { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; margin-bottom: 0.75rem; border-radius: var(--radius); }
+
+/* Radio choices in a light box (C67, violation type): the radios get their natural size, centred on the label */
+.choice-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.9rem 0.6rem; }
+.choice-group legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
+.choice-group .form-check { align-items: center; margin: 0.2rem 0; }
+.choice-group .form-check input { margin: 0; width: 1.05rem; height: 1.05rem; padding: 0; flex: none; }
+.doc-tag-draft { background: #E2E8F0; color: #334155; }   /* draft (palette §8a), C69 */
+
+/* ==========================================================================
+   Statistics and ranking (C70)
+   ========================================================================== */
+.rank-total { display: flex; align-items: center; gap: 0.6rem; }
+.rank-number { min-width: 2rem; text-align: right; }
+.rank-total .bar-track { flex: none; width: 5rem; }
+.formula { margin: 0; }
+.formula div { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.formula div:first-child { border-top: 0; }
+.formula dt { font-weight: 600; color: var(--heading); }
+.formula dd { margin: 0.15rem 0 0; color: var(--muted); }

@@ -59,6 +59,32 @@
       <% if (canWrite && r.status !== 'draft') { %>
         <p class="hint">Receipts and sales can only be changed on a draft. The President can unpublish or return it.</p>
       <% } %>
+
+      <%# C69: the Auditor's check, when the organization has an Auditor (the server enforces it) %>
+      <% if (needsAudit || r.audited_at) { %>
+        <div class="card section-gap" aria-labelledby="audit-title">
+          <h2 id="audit-title">Audit</h2>
+          <% if (r.audited_at) { %>
+            <p><span class="doc-tag doc-tag-accepted">Audited</span> <span class="meta">by <%= r.auditor_name %>, <%= formatDate(r.audited_at) %></span></p>
+            <% if (r.audit_remarks) { %><p class="keep-lines"><%= r.audit_remarks %></p><% } %>
+          <% } else if (r.status === 'pending' && orgPosition === 'auditor') { %>
+            <form method="post" action="/manage/financial-reports/<%= r.id %>/audit" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="audit_remarks">Audit remarks <span class="optional">(optional)</span></label>
+                <textarea id="audit_remarks" name="audit_remarks" rows="3" maxlength="500" aria-describedby="audit-hint"><%= locals.oldAudit || '' %></textarea>
+                <p class="hint" id="audit-hint">What you checked (receipts, totals). Found a problem? Tell the President, who can return the report.</p>
+              </div>
+              <button type="submit" class="btn btn-primary">Mark as audited</button>
+            </form>
+          <% } else if (r.status === 'pending') { %>
+            <p><span class="doc-tag doc-tag-uploaded">Waiting for the Auditor</span></p>
+            <p class="hint">Your organization has an Auditor, so the report goes to SASO only after it is audited.</p>
+          <% } else { %>
+            <p class="muted">Audited when it is sent to the President.</p>
+          <% } %>
+        </div>
+      <% } %>
     </aside>
   </div>
 

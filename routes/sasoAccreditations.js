@@ -8,6 +8,7 @@ const auditModel = require('../models/auditModel');
 const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
+const { sendDocument } = require('./manageAccreditation');
 
 const router = express.Router();
 const moderatorOnly = requireRole('saso_moderator');
@@ -34,6 +35,7 @@ router.get('/', async (req, res, next) => {
 });
 
 async function renderShow(res, httpStatus, application, oldRemarks, errors) {
+  await accreditationModel.ensureItems(application.id);
   const items = await accreditationModel.listItems(application.id);
   return res.status(httpStatus).render('saso/accreditations/show', {
     title: `${application.org_acronym} accreditation ${application.school_year}`,
@@ -48,6 +50,21 @@ router.get('/:id', async (req, res, next) => {
     const application = id ? await accreditationModel.findForSaso(id) : null;
     if (!application) return notFound(res);
     await renderShow(res, 200, application, '', []);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One uploaded document of an application SASO can see (C65). A draft is never shown to SASO (404).
+router.get('/:id/files/:key', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const key = req.params.key;
+    if (!id || !accreditationModel.ITEM_KEYS.includes(key)) return notFound(res);
+    const application = await accreditationModel.findForSaso(id);
+    const file = application ? await accreditationModel.findFile(id, key) : null;
+    if (!file) return notFound(res);
+    sendDocument(res, file, key);
   } catch (err) {
     next(err);
   }
@@ -69,14 +86,15 @@ router.post('/:id/start', moderatorOnly, async (req, res, next) => {
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only a submitted application can be taken for review.');
     const a = await accreditationModel.findForSaso(id);
     await auditModel.record(req, 'saso.accreditation.start', { targetType: 'accreditation', targetId: id, orgId: a.org_id });
-    req.session.flash = { type: 'success', message: 'Review started. Tick each document as it arrives at the office.' };
+    req.session.flash = { type: 'success', message: 'Review started. Open each document and tick the ones you accept.' };
     res.redirect(303, `/saso/accreditations/${id}`);
   } catch (err) {
     next(err);
   }
 });
 
-// The checklist form sends one checkbox per document; an unticked box is simply missing from the body
+// The checklist form sends one checkbox per document; an unticked box is simply missing from the body.
+// C65: a line without an uploaded file is never ticked (the model refuses it).
 router.post('/:id/items', moderatorOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);

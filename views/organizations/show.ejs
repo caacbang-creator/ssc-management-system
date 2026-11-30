@@ -3,6 +3,15 @@
 
 <main id="main" class="container">
   <a class="back-link" href="/orgs"><span aria-hidden="true">&larr;</span> All organizations</a>
+  <% if (org.cover_path) { %>
+    <%# Decorative: the name is the heading below, so the image needs no text %>
+    <img class="org-cover" src="<%= org.cover_path %>" alt="">
+  <% } %>
+  <% if (org.status === 'suspended') { %>
+    <div class="alert alert-warning section-gap-sm" role="status">
+      <p><strong>Suspended by SASO.</strong> <%= org.acronym %> is not taking new members or posting new activities right now.</p>
+    </div>
+  <% } %>
 
   <div class="page-heading">
     <div>
@@ -21,6 +30,8 @@
         <%- include('../partials/status-pill', { status: membership.status }) %>
         <% if (membership.status === 'active') { %> &middot; <%= positionLabels[membership.position] || membership.position %><% } %>
       </p>
+    <% } else if (org.status === 'suspended') { %>
+      <p class="card org-membership">Not taking new members while suspended.</p>
     <% } else if (!currentUser) { %>
       <a class="btn btn-primary" href="/login">Log in to join</a>
     <% } else if (currentUser.role === 'student') { %>

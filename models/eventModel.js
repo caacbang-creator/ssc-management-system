@@ -203,6 +203,7 @@ async function findById(orgId, id) {
   const [rows] = await pool.query(
     `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.venue, e.venue_id, e.event_date, e.start_time, e.end_time,
             e.capacity, e.documentation, e.actual_attendance, e.report_submitted_at,
+            e.report_review, e.report_saso_remarks, e.report_reviewed_at,
             e.status, e.review_remarks, e.published_at,
             e.created_at, e.updated_at, ${REGISTERED_COUNT},
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
@@ -343,18 +344,72 @@ async function complete(orgId, id, documentation, attendance) {
   const [result] = await pool.query(
     `UPDATE events
      SET status = 'completed', documentation = ?, actual_attendance = ?, report_submitted_at = NOW(),
-         attendance_code = NULL
+         attendance_code = NULL, report_review = 'pending', report_saso_remarks = NULL
      WHERE id = ? AND org_id = ? AND status = 'published' AND event_date <= CURDATE()`,
     [documentation, attendance, id, orgId]
   );
   return result.affectedRows;
 }
 
-// Documentation is only for completed events
-async function saveDocumentation(orgId, id, documentation) {
+// Documentation is only for completed events. C68: a report SASO verified is locked; one SASO
+// returned goes back to SASO (pending) as soon as the organization saves the fix.
+async function saveDocumentation(orgId, id, documentation, attendance) {
   const [result] = await pool.query(
-    `UPDATE events SET documentation = ? WHERE id = ? AND org_id = ? AND status = 'completed'`,
-    [documentation, id, orgId]
+    `UPDATE events
+     SET documentation = ?, actual_attendance = COALESCE(?, actual_attendance),
+         report_review = IF(report_review = 'returned', 'pending', report_review)
+     WHERE id = ? AND org_id = ? AND status = 'completed'
+       AND (report_review IS NULL OR report_review <> 'verified')`,
+    [documentation, attendance, id, orgId]
+  );
+  return result.affectedRows;
+}
+
+// ---------- SASO checks post-activity reports (C68) ----------
+const REPORT_COLUMNS = `e.id, e.org_id, e.title, e.venue, e.event_date, e.start_time, e.documentation, e.actual_attendance,
+  e.report_submitted_at, e.report_review, e.report_reviewed_at, e.report_saso_remarks, e.created_by,
+  o.acronym AS org_acronym, o.name AS org_name, ${REGISTERED_COUNT},
+  (SELECT COUNT(*) FROM event_attendance a WHERE a.event_id = e.id) AS checked_in,
+  (SELECT COUNT(*) FROM event_photos p WHERE p.event_id = e.id) AS photo_count,
+  CONCAT(rv.first_name, ' ', rv.last_name) AS report_reviewer_name`;
+const REPORT_FROM = `FROM events e JOIN organizations o ON o.id = e.org_id
+  LEFT JOIN users rv ON rv.id = e.report_reviewed_by`;
+
+// The queue: pending first (oldest report first), then the rest. status '' = every reviewed one.
+async function listReportQueue(status) {
+  const where = status ? 'e.report_review = ?' : 'e.report_review IS NOT NULL';
+  const [rows] = await pool.query(
+    `SELECT ${REPORT_COLUMNS} ${REPORT_FROM} WHERE e.status = 'completed' AND ${where}
+     ORDER BY e.report_review = 'pending' DESC, e.report_submitted_at`,
+    status ? [status] : []
+  );
+  return rows;
+}
+
+async function findReportForSaso(id) {
+  const [rows] = await pool.query(
+    `SELECT ${REPORT_COLUMNS} ${REPORT_FROM} WHERE e.id = ? AND e.status = 'completed' AND e.report_review IS NOT NULL`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+// pending -> returned with remarks (SASO moderator or admin)
+async function returnReport(id, userId, remarks) {
+  const [result] = await pool.query(
+    `UPDATE events SET report_review = 'returned', report_saso_remarks = ?, report_reviewed_by = ?, report_reviewed_at = NOW()
+     WHERE id = ? AND status = 'completed' AND report_review = 'pending'`,
+    [remarks, userId, id]
+  );
+  return result.affectedRows;
+}
+
+// pending -> verified (SASO admin only, checked in the route). The status in the WHERE makes it once only.
+async function verifyReport(id, userId) {
+  const [result] = await pool.query(
+    `UPDATE events SET report_review = 'verified', report_saso_remarks = NULL, report_reviewed_by = ?, report_reviewed_at = NOW()
+     WHERE id = ? AND status = 'completed' AND report_review = 'pending'`,
+    [userId, id]
   );
   return result.affectedRows;
 }
@@ -502,6 +557,10 @@ module.exports = {
   listUpcoming,
   listForCalendar,
   findVenueConflict,
+  listReportQueue,
+  findReportForSaso,
+  returnReport,
+  verifyReport,
   REPORT_DUE_DAYS,
   listCompleted,
   findPublicById,

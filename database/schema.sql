@@ -10,6 +10,9 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS org_violations;
+DROP TABLE IF EXISTS reminder_log;
+DROP TABLE IF EXISTS accreditation_deadlines;
 DROP TABLE IF EXISTS event_partners;
 DROP TABLE IF EXISTS review_history;
 DROP TABLE IF EXISTS president_nominations;
@@ -37,6 +40,7 @@ DROP TABLE IF EXISTS resolutions;
 DROP TABLE IF EXISTS financial_report_sales;
 DROP TABLE IF EXISTS financial_report_expenses;
 DROP TABLE IF EXISTS financial_reports;
+DROP TABLE IF EXISTS budget_items;
 DROP TABLE IF EXISTS annual_budgets;
 DROP TABLE IF EXISTS item_loans;
 DROP TABLE IF EXISTS transactions;
@@ -88,11 +92,14 @@ CREATE TABLE organizations (
   name VARCHAR(150) NOT NULL,
   acronym VARCHAR(20) NOT NULL,
   category ENUM('student_government', 'academic', 'non_academic') NOT NULL,
-  status ENUM('pending', 'active', 'probation', 'inactive') NOT NULL DEFAULT 'pending',
+  status ENUM('pending', 'active', 'probation', 'suspended', 'inactive') NOT NULL DEFAULT 'pending',
+  status_reason VARCHAR(500) NULL,         -- C66: why SASO suspended it (required for 'suspended')
+  status_changed_at DATETIME NULL,
   description VARCHAR(1000) NULL,
   adviser_name VARCHAR(120) NULL,          -- advisers do not log in (Won't, C30)
   adviser_email VARCHAR(120) NULL,
   logo_path VARCHAR(255) NULL,             -- directory logo (FR-DIR-01); NULL = acronym badge
+  cover_path VARCHAR(255) NULL,            -- C66: wide cover photo on the organization page; NULL = none
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_organizations_name (name),
@@ -112,8 +119,8 @@ CREATE TABLE org_members (
   org_id INT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NOT NULL,
   school_year CHAR(9) NOT NULL,            -- e.g. '2026-2027'
-  position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian')
-    NOT NULL DEFAULT 'member',
+  position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor')
+    NOT NULL DEFAULT 'member',               -- auditor: C69
   status ENUM('pending', 'active', 'rejected') NOT NULL DEFAULT 'pending',
   decided_by INT UNSIGNED NULL,            -- who approved or rejected the request
   decided_at DATETIME NULL,
@@ -135,12 +142,17 @@ CREATE TABLE org_members (
 -- venues (C33, FR-ACT-02): the campus venues list managed by the SASO admin, used for the
 -- venue conflict check. An event with venue_id NULL is "to be announced" or off-campus.
 -- ---------------------------------------------------------------
+-- C64: each venue has its own opening hours and the weekdays it can be booked; the SASO admin edits them.
 CREATE TABLE venues (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
+  open_time TIME NOT NULL DEFAULT '07:00:00',    -- an event may not start before this
+  close_time TIME NOT NULL DEFAULT '21:00:00',   -- an event must end by this
+  open_days SET('sun','mon','tue','wed','thu','fri','sat') NOT NULL DEFAULT 'mon,tue,wed,thu,fri,sat',
   is_active TINYINT(1) NOT NULL DEFAULT 1,  -- retired venues stay for old events
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_venues_name (name)
+  UNIQUE KEY uq_venues_name (name),
+  CONSTRAINT chk_venues_hours CHECK (open_time < close_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -154,6 +166,7 @@ CREATE TABLE org_about (
   mission TEXT NOT NULL,
   vision TEXT NOT NULL,
   goals TEXT NOT NULL,          -- one goal per line; the About page shows them as a list (a, b, c...)
+  history TEXT NULL,            -- C66: history and background (optional)
   updated_by INT UNSIGNED NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_about_org FOREIGN KEY (org_id)
@@ -276,6 +289,12 @@ CREATE TABLE events (
   documentation TEXT NULL,               -- the post-activity report's narrative (FR-ACT-03)
   actual_attendance INT UNSIGNED NULL,   -- how many attended, from the post-activity report
   report_submitted_at DATETIME NULL,     -- when the report was filed (the event became completed)
+  -- C68: SASO checks the report. NULL = filed before this existed; pending -> verified (SASO admin)
+  -- or returned (with remarks) -> pending again when the organization fixes it. Verified = locked.
+  report_review ENUM('pending', 'verified', 'returned') NULL,
+  report_reviewed_by INT UNSIGNED NULL,
+  report_reviewed_at DATETIME NULL,
+  report_saso_remarks VARCHAR(500) NULL,
   attendance_code CHAR(6) NULL,          -- set while attendance is open on the event day (FR-ATT-01); NULL = closed
   -- saso_review (C30b): approved by the organization, waiting for SASO's activity approval
   status ENUM('draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled') NOT NULL DEFAULT 'draft',
@@ -292,6 +311,7 @@ CREATE TABLE events (
   INDEX idx_events_status_date (status, event_date),
   INDEX idx_events_org (org_id, status),
   INDEX idx_events_venue_date (venue_id, event_date),   -- venue conflict check (FR-ACT-01)
+  INDEX idx_events_report_review (report_review),        -- SASO's report queue (C68)
   UNIQUE KEY uq_events_permit (permit_no),
   CONSTRAINT fk_events_org FOREIGN KEY (org_id)
     REFERENCES organizations (id) ON DELETE RESTRICT,
@@ -303,7 +323,9 @@ CREATE TABLE events (
   CONSTRAINT fk_events_saso_endorser FOREIGN KEY (saso_endorsed_by)
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_events_venue FOREIGN KEY (venue_id)
-    REFERENCES venues (id) ON DELETE RESTRICT
+    REFERENCES venues (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_events_report_reviewer FOREIGN KEY (report_reviewed_by)
+    REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Co-hosted events (C59). The event's own org_id is the LEAD organization (the only one that edits it).
@@ -510,15 +532,42 @@ CREATE TABLE item_loans (
 CREATE TABLE annual_budgets (
   org_id INT UNSIGNED NOT NULL,
   school_year CHAR(9) NOT NULL,             -- e.g. '2026-2027'
-  amount DECIMAL(12, 2) NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,          -- C69: the total of budget_items, kept in step by the model
+  -- C69: a budget proposal. draft -> submitted (President) -> approved (SASO admin) or returned
+  -- (SASO, with remarks) -> submitted again. Only an approved budget is shown publicly.
+  status ENUM('draft', 'submitted', 'approved', 'returned') NOT NULL DEFAULT 'draft',
+  saso_remarks VARCHAR(500) NULL,
+  submitted_by INT UNSIGNED NULL,
+  submitted_at DATETIME NULL,
+  decided_by INT UNSIGNED NULL,
+  decided_at DATETIME NULL,
   updated_by INT UNSIGNED NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (org_id, school_year),
+  INDEX idx_annual_budget_status (status),
   CONSTRAINT chk_annual_budget_amount CHECK (amount >= 0),
   CONSTRAINT fk_annual_budget_org FOREIGN KEY (org_id)
     REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_annual_budget_editor FOREIGN KEY (updated_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_annual_budget_submitter FOREIGN KEY (submitted_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_annual_budget_decider FOREIGN KEY (decided_by)
     REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- C69: one line of a budget proposal ("Student activities", 400000.00). The total is their sum.
+CREATE TABLE budget_items (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,
+  item VARCHAR(150) NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_budget_items_budget (org_id, school_year),
+  CONSTRAINT chk_budget_item_amount CHECK (amount > 0),
+  CONSTRAINT fk_budget_items_budget FOREIGN KEY (org_id, school_year)
+    REFERENCES annual_budgets (org_id, school_year) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- A liquidation report. Its totals come from its expense and sales lines (computed in the SELECT).
@@ -536,6 +585,11 @@ CREATE TABLE financial_reports (
   created_by INT UNSIGNED NOT NULL,
   reviewed_by INT UNSIGNED NULL,
   saso_endorsed_by INT UNSIGNED NULL,
+  -- C69: the organization's Auditor checks a report waiting for the President. Cleared when it is
+  -- submitted again (the figures may have changed).
+  audited_by INT UNSIGNED NULL,
+  audited_at DATETIME NULL,
+  audit_remarks VARCHAR(500) NULL,
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -550,6 +604,8 @@ CREATE TABLE financial_reports (
   CONSTRAINT fk_financial_reviewer FOREIGN KEY (reviewed_by)
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_financial_saso_endorser FOREIGN KEY (saso_endorsed_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_financial_auditor FOREIGN KEY (audited_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -693,7 +749,7 @@ CREATE TABLE office_logs (
 -- ---------------------------------------------------------------
 -- accreditations (C30a): one application per organization per school year.
 -- draft -> submitted -> under_review -> approved / rejected; under_review -> returned -> submitted.
--- The documents themselves are on paper at the SASO office; the checklist records which arrived.
+-- The President uploads each document (C65); the checklist records which SASO accepted.
 CREATE TABLE accreditations (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   org_id INT UNSIGNED NOT NULL,
@@ -722,19 +778,76 @@ CREATE TABLE accreditations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One checklist line of an application. item_key is allow-listed in accreditationModel.ITEMS.
--- The SASO moderator ticks "received" when the paper document arrives at the office.
+-- C65: the President uploads the document (PDF, JPG or PNG) into the private folder
+-- uploads-private/accreditation/ (never under public/). The SASO moderator ticks is_received
+-- when the file is checked and accepted.
 CREATE TABLE accreditation_items (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   accreditation_id INT UNSIGNED NOT NULL,
   item_key VARCHAR(40) NOT NULL,
+  file_name VARCHAR(80) NULL,              -- server-chosen name inside uploads-private/accreditation/
+  file_type ENUM('pdf', 'jpg', 'png') NULL,
+  uploaded_by INT UNSIGNED NULL,
+  uploaded_at DATETIME NULL,
+  valid_until DATE NULL,                   -- optional expiry of the document; NULL = does not expire
   is_received TINYINT(1) NOT NULL DEFAULT 0,
   received_by INT UNSIGNED NULL,
   received_at DATETIME NULL,
   UNIQUE KEY uq_accreditation_items (accreditation_id, item_key),
+  INDEX idx_accreditation_items_expiry (valid_until),
+  CONSTRAINT fk_accreditation_items_uploader FOREIGN KEY (uploaded_by)
+    REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_accreditation_items_app FOREIGN KEY (accreditation_id)
     REFERENCES accreditations (id) ON DELETE CASCADE,
   CONSTRAINT fk_accreditation_items_receiver FOREIGN KEY (received_by)
     REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- C67: warnings, violations and sanctions SASO records against an organization. Never public:
+-- SASO staff see all, the organization's President sees their own. Never deleted, only lifted
+-- (status 'lifted' with who, when and why) by the SASO admin.
+CREATE TABLE org_violations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  kind ENUM('warning', 'violation', 'sanction') NOT NULL,
+  title VARCHAR(150) NOT NULL,
+  details VARCHAR(2000) NOT NULL,
+  incident_date DATE NOT NULL,
+  sanction_until DATE NULL,                -- optional end of a sanction
+  status ENUM('open', 'lifted') NOT NULL DEFAULT 'open',
+  recorded_by INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  lifted_by INT UNSIGNED NULL,
+  lifted_at DATETIME NULL,
+  lift_remarks VARCHAR(500) NULL,
+  INDEX idx_org_violations_org (org_id, created_at),
+  INDEX idx_org_violations_status (status, kind),
+  CONSTRAINT fk_org_violations_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_org_violations_recorder FOREIGN KEY (recorded_by) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_org_violations_lifter FOREIGN KEY (lifted_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT chk_org_violations_until CHECK (sanction_until IS NULL OR sanction_until >= incident_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- C65: the deadline SASO sets for each school year's accreditation. One row per school year.
+CREATE TABLE accreditation_deadlines (
+  school_year CHAR(9) PRIMARY KEY,
+  due_date DATE NOT NULL,
+  set_by INT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_accreditation_deadlines_user FOREIGN KEY (set_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT chk_accreditation_deadlines_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- C65: every automatic reminder sent (deadline, expiring document). UNIQUE makes each one go out once,
+-- even when two hourly runs overlap.
+CREATE TABLE reminder_log (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind VARCHAR(40) NOT NULL,               -- 'accreditation_deadline', 'document_expiry'
+  ref VARCHAR(60) NOT NULL,                -- what it was about, e.g. '2026-2027:7' or '15:2027-01-31'
+  user_id INT UNSIGNED NOT NULL,
+  sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_reminder_log (kind, ref, user_id),
+  CONSTRAINT fk_reminder_log_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------

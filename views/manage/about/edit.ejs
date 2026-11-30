@@ -25,6 +25,11 @@
         <p class="hint" id="goals-hint">One goal per line. They are lettered a, b, c… automatically, so do not type the letters.</p>
       </div>
       <div class="form-field">
+        <label for="history">History and background <span class="optional">(optional)</span></label>
+        <textarea id="history" name="history" rows="6" maxlength="5000" aria-describedby="history-hint"><%= old.history || '' %></textarea>
+        <p class="hint" id="history-hint">When and why the organization started, and milestones since. Blank lines start a new paragraph.</p>
+      </div>
+      <div class="form-field">
         <label for="overview">Overview</label>
         <textarea id="overview" name="overview" rows="6" maxlength="5000" aria-describedby="overview-hint" required><%= old.overview %></textarea>
         <p class="hint" id="overview-hint">One or two sentences, shown as the intro at the top of the About page.</p>

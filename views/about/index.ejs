@@ -85,6 +85,20 @@
       <% } %>
     <% } %>
 
+    <%# ---------- History and background (C66) ---------- %>
+    <% if (about && about.history) { %>
+      <section class="section-gap" aria-labelledby="history-title">
+        <div class="section-heading">
+          <h2 id="history-title">History and background</h2>
+        </div>
+        <div class="card">
+          <% about.history.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).forEach((p) => { %>
+            <p class="keep-lines"><%= p %></p>
+          <% }) %>
+        </div>
+      </section>
+    <% } %>
+
     <%# ---------- Officers preview ---------- %>
     <section class="section-gap" aria-labelledby="team-title">
       <div class="section-heading">

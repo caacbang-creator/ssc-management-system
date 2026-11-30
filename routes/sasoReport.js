@@ -1,4 +1,4 @@
-// SASO's semester report (FR-RPT-01/02). Mounted at /saso/report with requireRole('saso_admin').
+// SASO's semester report (FR-RPT-01/02). Mounted at /saso/report with sasoStaff (SASO head and moderators, C62).
 //   GET /saso/report      printable page
 //   GET /saso/report/csv  the same counts as a file (no personal data)
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD picks the period; without them, the current semester.
@@ -88,3 +88,4 @@ router.get('/csv', async (req, res, next) => {
 
 module.exports = router;
 module.exports.semesterOf = semesterOf;   // for the unit tests
+module.exports.csvCell = csvCell;   // shared with the statistics downloads (C70)

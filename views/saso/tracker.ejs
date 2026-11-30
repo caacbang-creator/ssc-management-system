@@ -1,0 +1,122 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%
+  const isAdmin = currentUser.role === 'saso_admin';
+  const STATUS = { draft: 'Draft (not sent)', submitted: 'Sent, waiting', under_review: 'Under review', returned: 'Returned', approved: 'Accredited', rejected: 'Rejected' };
+  const DETAIL = { missing: 'Missing', expired: 'Expired', expiring: 'Expires soon' };
+  const needAttention = rows.filter((r) => r.problems > 0).length;
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">School year <%= schoolYear %></p>
+      <h1>Accreditation tracker</h1>
+      <p class="page-lead">Every organization's documents: missing, expired, or expiring within <%= expiringDays %> days. Checked automatically each time this page opens.</p>
+    </div>
+    <a class="btn btn-secondary" href="/saso/accreditations">Applications</a>
+  </div>
+
+  <div class="card-grid">
+    <div class="card stat-card<%= needAttention > 0 ? ' stat-card-active' : '' %>">
+      <span class="stat-number"><%= needAttention %></span>
+      <span class="stat-label">Organizations needing attention</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-number"><%= rows.filter((r) => r.status === 'approved').length %> of <%= rows.length %></span>
+      <span class="stat-label">Accredited this school year</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-number"><%= rows.reduce((n, r) => n + r.expired, 0) %></span>
+      <span class="stat-label">Expired documents</span>
+    </div>
+    <div class="card stat-card">
+      <% if (deadline) { %>
+        <span class="stat-number"><%= deadline.days_left < 0 ? 'Passed' : deadline.days_left + ' days' %></span>
+        <span class="stat-label">To the deadline, <%= formatDate(deadline.due_date) %></span>
+      <% } else { %>
+        <span class="stat-number">None</span>
+        <span class="stat-label">Deadline not set</span>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (isAdmin) { %>
+    <form method="post" action="/saso/tracker/deadline" class="card inbox-filters section-gap" novalidate aria-labelledby="deadline-title">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <h2 id="deadline-title" class="visually-hidden">Set the deadline</h2>
+      <%- include('../partials/form-errors') %>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="due_date">Accreditation deadline for <%= schoolYear %></label>
+          <input type="date" id="due_date" name="due_date" value="<%= oldDeadline %>" required aria-describedby="due-hint">
+          <p class="hint" id="due-hint">Presidents who have not sent their application are reminded 7 days and 1 day before.</p>
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="submit" class="btn btn-primary">Save deadline</button>
+      </div>
+    </form>
+  <% } %>
+
+  <div class="card table-wrap section-gap">
+    <table>
+      <caption class="visually-hidden">Accreditation documents of every organization, the ones needing attention first</caption>
+      <thead>
+        <tr>
+          <th scope="col">Organization</th>
+          <th scope="col">Application</th>
+          <th scope="col" class="num">Uploaded</th>
+          <th scope="col" class="num">Accepted</th>
+          <th scope="col">Needs attention</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((r) => { %>
+          <tr>
+            <th scope="row"><a href="/saso/organizations/<%= r.org_id %>"><%= r.acronym %></a><span class="meta"> &middot; <%= r.name %></span></th>
+            <td>
+              <% if (r.accreditation_id && r.status !== 'draft') { %>
+                <a href="/saso/accreditations/<%= r.accreditation_id %>"><%= STATUS[r.status] %></a>
+              <% } else { %>
+                <%= r.accreditation_id ? STATUS.draft : 'Not started' %>
+              <% } %>
+            </td>
+            <td class="num"><%= r.uploaded %> / <%= r.total %></td>
+            <td class="num"><%= r.accepted %> / <%= r.total %></td>
+            <td>
+              <% if (r.problems === 0) { %>
+                <span class="doc-tag doc-tag-accepted">All in order</span>
+              <% } else if (!r.accreditation_id) { %>
+                <span class="doc-tag doc-tag-missing">No application yet</span>
+              <% } else { %>
+                <%# A short summary; the documents themselves fold open (details/summary, no JavaScript) %>
+                <div class="tracker-summary">
+                  <% if (r.missing > 0) { %><span class="doc-tag doc-tag-missing"><%= r.missing %> missing</span><% } %>
+                  <% if (r.expired > 0) { %><span class="doc-tag doc-tag-expired"><%= r.expired %> expired</span><% } %>
+                  <% if (r.expiring > 0) { %><span class="doc-tag doc-tag-expiring"><%= r.expiring %> expiring soon</span><% } %>
+                  <% if (r.details.length === 0 && r.status !== 'approved') { %><span class="doc-tag doc-tag-uploaded">Not approved yet</span><% } %>
+                </div>
+                <% if (r.details.length > 0) { %>
+                  <details class="tracker-details">
+                    <summary>Show which<span class="visually-hidden"> documents for <%= r.acronym %></span></summary>
+                    <ul class="tracker-list">
+                      <% r.details.forEach((d) => { %>
+                        <li><%= DETAIL[d.state] %>: <%= d.label %><% if (d.valid_until) { %><span class="meta"> (<%= formatDate(d.valid_until) %>)</span><% } %></li>
+                      <% }) %>
+                    </ul>
+                  </details>
+                <% } %>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (rows.length === 0) { %><div class="card empty-state"><p>No public organizations yet.</p></div><% } %>
+</main>
+
+<%- include('../partials/foot') %>

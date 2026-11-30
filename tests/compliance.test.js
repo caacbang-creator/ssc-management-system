@@ -15,7 +15,7 @@ function day(offset) {
 describe('venue double-booking (FR-ACT-01)', () => {
   let gym, seminar;
   beforeAll(async () => {
-    gym = await one("SELECT id FROM venues WHERE name = 'Gymnasium'");
+    gym = await one("SELECT id FROM venues WHERE name = 'CSPC Gymnasium'");
     seminar = await one("SELECT id, event_date, start_time, end_time FROM events WHERE title = 'Leadership Training Seminar'");
   });
   const form = (overrides) => ({

@@ -63,7 +63,10 @@ async function loadUser(req, res, next) {
 
     const current = officerOrgs.find((m) => m.org_id === req.session.orgId) || officerOrgs[0] || null;
     if (current) {
-      req.org = { id: current.org_id, name: current.org_name, acronym: current.org_acronym, position: current.position };
+      req.org = {
+        id: current.org_id, name: current.org_name, acronym: current.org_acronym, position: current.position,
+        status: current.org_status, statusReason: current.org_status_reason   // C66: suspended or not
+      };
       req.session.orgId = current.org_id;
     } else {
       delete req.session.orgId;
@@ -135,4 +138,19 @@ function viewerOf(req) {
   };
 }
 
-module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES };
+// C66: while SASO has suspended the active organization, its officers may look but not send:
+// every POST on the router is refused (403) except the paths in allowPattern (finishing an
+// activity that already happened, e.g. its post-activity report and photos).
+function refuseWhenSuspended(allowPattern = null) {
+  return (req, res, next) => {
+    if (req.method !== 'POST' || !req.org || req.org.status !== 'suspended') return next();
+    if (allowPattern && allowPattern.test(req.path)) return next();
+    return res.status(403).render('errors/403', {
+      title: 'Organization suspended',
+      reason: `SASO has suspended ${req.org.acronym}${req.org.statusReason ? `: ${req.org.statusReason}` : '.'} ` +
+        'You can still view your records and finish the reports of past activities, but nothing new can be created or sent until SASO lifts the suspension.'
+    });
+  };
+}
+
+module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES, refuseWhenSuspended };

@@ -1,0 +1,38 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const KIND_TAG = { warning: 'doc-tag-expiring', violation: 'doc-tag-missing', sanction: 'doc-tag-missing' }; %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %></p>
+      <h1>Warnings, violations and sanctions</h1>
+      <p class="page-lead">What SASO recorded about <%= activeOrg.acronym %>. Only you and SASO see this page. Questions? Talk to the SASO office.</p>
+    </div>
+  </div>
+
+  <% if (violations.length === 0) { %>
+    <div class="card empty-state"><p>Nothing recorded. Keep it that way!</p></div>
+  <% } else { %>
+    <ul class="doc-list card">
+      <% violations.forEach((v) => { %>
+        <li class="doc-row">
+          <div class="doc-head">
+            <span class="doc-tag <%= KIND_TAG[v.kind] %>"><%= kindLabels[v.kind] %></span>
+            <span class="doc-name"><%= v.title %></span>
+            <span class="doc-tag <%= v.status === 'open' ? 'doc-tag-missing' : 'doc-tag-accepted' %>"><%= v.status === 'open' ? 'Open' : 'Lifted' %></span>
+          </div>
+          <p class="keep-lines"><%= v.details %></p>
+          <p class="meta">
+            Happened <%= formatDate(v.incident_date) %>
+            <% if (v.sanction_until) { %>&middot; sanction until <%= formatDate(v.sanction_until) %><% } %>
+            <% if (v.status === 'lifted') { %>&middot; lifted <%= formatDate(v.lifted_at) %>: <%= v.lift_remarks %><% } %>
+          </p>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

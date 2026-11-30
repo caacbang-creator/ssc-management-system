@@ -94,8 +94,11 @@ function centredLinesPdf(lines) {
     drawing.push(grey ? '0.3 0.33 0.4 rg' : '0.04 0.18 0.35 rg');
     drawing.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y} Td (${escape(text)}) Tj ET`);
   }
-  const stream = drawing.join('\n');
+  return pdfFile(drawing.join('\n'));
+}
 
+// Wraps one page's drawing instructions into a complete PDF file (shared by every PDF here)
+function pdfFile(stream) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -118,4 +121,35 @@ function centredLinesPdf(lines) {
   return Buffer.from(out, 'latin1');
 }
 
-module.exports = { certificatePdf, permitPdf, toWinAnsi };
+// A one-page table (C70): a title, a subtitle, a header row and the rows, left-aligned in
+// columns. columns = [[header, x], ...]; each row is an array of cell texts in the same order.
+// A cell longer than its column is cut with "..."; rows that do not fit are left out with a note.
+function tablePdf(title, subtitle, columns, rows, footnote = '') {
+  const drawing = ['0.72 0.53 0.04 RG', '1 w', `40 ${PAGE_H - 92} m ${PAGE_W - 40} ${PAGE_H - 92} l S`];
+  const text = (raw, x, y, size, bold, grey) => {
+    drawing.push(grey ? '0.3 0.33 0.4 rg' : '0.04 0.18 0.35 rg');
+    drawing.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x} ${y} Td (${escape(toWinAnsi(raw))}) Tj ET`);
+  };
+  // Cuts a cell so it ends before the next column starts
+  const fit = (raw, width, size, bold) => {
+    let t = toWinAnsi(String(raw ?? ''));
+    if (lineWidth(t, size, bold) <= width) return t;
+    while (t.length > 1 && lineWidth(`${t}...`, size, bold) > width) t = t.slice(0, -1);
+    return `${t}...`;
+  };
+  const widthOf = (i) => (i + 1 < columns.length ? columns[i + 1][1] : PAGE_W - 40) - columns[i][1] - 6;
+  text(title, 40, PAGE_H - 60, 18, true, false);
+  text(subtitle, 40, PAGE_H - 80, 10, false, true);
+  const maxRows = 24;
+  let y = PAGE_H - 115;
+  columns.forEach(([header, x], i) => text(fit(header, widthOf(i), 9, true), x, y, 9, true, false));
+  rows.slice(0, maxRows).forEach((row) => {
+    y -= 18;
+    columns.forEach(([, x], i) => text(fit(row[i], widthOf(i), 9, false), x, y, 9, false, false));
+  });
+  if (rows.length > maxRows) text(`${rows.length - maxRows} more rows are in the CSV file.`, 40, y - 22, 9, false, true);
+  if (footnote) text(footnote, 40, 40, 8, false, true);
+  return pdfFile(drawing.join('\n'));
+}
+
+module.exports = { certificatePdf, permitPdf, tablePdf, toWinAnsi };

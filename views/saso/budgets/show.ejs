@@ -1,0 +1,75 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  const isAdmin = currentUser.role === 'saso_admin';
+  const LABEL = { submitted: 'Waiting for SASO', returned: 'Returned to the organization', approved: 'Approved' };
+  const TAG = { submitted: 'doc-tag-uploaded', returned: 'doc-tag-expiring', approved: 'doc-tag-accepted' };
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/budgets"><span aria-hidden="true">&larr;</span> Budget proposals</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Budget proposal &middot; <%= budget.school_year %></p>
+      <h1><%= budget.org_name %> (<%= budget.org_acronym %>)</h1>
+      <p class="page-lead">Sent <%= budget.submitted_at ? formatDate(budget.submitted_at) : '—' %><% if (budget.submitter_name) { %> by <%= budget.submitter_name %><% } %></p>
+    </div>
+    <span class="doc-tag <%= TAG[budget.status] %>"><%= LABEL[budget.status] %></span>
+  </div>
+
+  <div class="split">
+    <section class="card table-wrap" aria-labelledby="lines-title">
+      <h2 id="lines-title">Lines</h2>
+      <table>
+        <caption class="visually-hidden">Budget lines and their amounts</caption>
+        <thead><tr><th scope="col">Line</th><th scope="col" class="num">Amount</th></tr></thead>
+        <tbody>
+          <% items.forEach((i) => { %>
+            <tr><td><%= i.item %></td><td class="num"><%= formatMoney(i.amount) %></td></tr>
+          <% }) %>
+        </tbody>
+        <tfoot><tr><th scope="row">Total</th><td class="num"><strong><%= formatMoney(budget.amount) %></strong></td></tr></tfoot>
+      </table>
+      <% if (budget.saso_remarks) { %>
+        <div class="alert alert-warning section-gap-sm"><p><strong>SASO remarks:</strong> <%= budget.saso_remarks %></p></div>
+      <% } %>
+      <% if (budget.decider_name && budget.status !== 'submitted') { %>
+        <p class="meta"><%= budget.status === 'approved' ? 'Approved' : 'Returned' %> by <%= budget.decider_name %>, <%= formatDate(budget.decided_at) %></p>
+      <% } %>
+    </section>
+
+    <aside class="split-aside" aria-label="SASO decision">
+      <div class="card">
+        <h2>Next step</h2>
+        <% if (budget.status === 'submitted') { %>
+          <% if (isAdmin) { %>
+            <form method="post" action="/saso/budgets/<%= budget.org_id %>/<%= budget.school_year %>/approve">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary">Approve the budget <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            </form>
+          <% } else { %>
+            <p class="muted">Check the lines. If something must change, return it; the SASO head approves.</p>
+          <% } %>
+          <h3 class="section-gap">Needs changes?</h3>
+          <%- include('../../partials/form-errors') %>
+          <form method="post" action="/saso/budgets/<%= budget.org_id %>/<%= budget.school_year %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="remarks">Remarks to the organization</label>
+              <textarea id="remarks" name="remarks" rows="3" maxlength="500" required aria-describedby="remarks-hint"><%= oldRemarks %></textarea>
+              <p class="hint" id="remarks-hint">Required, up to 500 characters.</p>
+            </div>
+            <button type="submit" class="btn btn-secondary">Return with remarks</button>
+          </form>
+        <% } else if (budget.status === 'returned') { %>
+          <p class="muted">With the organization. It comes back when the President sends it again.</p>
+        <% } else { %>
+          <p class="muted">Approved. This is the official budget for <%= budget.school_year %>.</p>
+        <% } %>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

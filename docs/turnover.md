@@ -40,7 +40,7 @@ it; `docs/decisions.md` explains **why** it is built this way — read C28–C39
 ## 5. Known issues and unfinished work
 | Item | Notes |
 |---|---|
-| SASO interview | Every SASO rule is a proposal until confirmed (`docs/saso-interview.md`, C30, C35) |
+| SASO interview | Not held. The team confirmed the SASO rules itself (C62); they are assumptions, not SASO statements |
 | Password reset needs e-mail | Built (C42); it only works once the SMTP settings are filled in |
 | Uploaded files on free hosts | Many hosts erase files on redeploy; photos would disappear |
 | Login limiter in memory | Fine for one server; several servers would need a shared store (C39) |

@@ -105,3 +105,8 @@ Ask what they do **now** first, then show the idea. Do not ask "would you like..
 | Proposed requirements **struck out** | |
 | New requirements heard | |
 | Quotes worth keeping | |
+
+---
+
+> **2026-11-30:** this interview was not held. The team answered the key questions itself; see
+> `docs/decisions.md` C62.

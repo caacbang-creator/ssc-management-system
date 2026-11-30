@@ -1,0 +1,47 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<% const LABEL = { submitted: 'Waiting for SASO', returned: 'Returned', approved: 'Approved' }; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Finance</p>
+      <h1>Budget proposals</h1>
+      <p class="page-lead">Each organization proposes its budget for the school year. Return it with remarks, or (SASO head) approve it.</p>
+    </div>
+  </div>
+
+  <nav class="filter-links" aria-label="Filter by status">
+    <% Object.keys(LABEL).forEach((s) => { %>
+      <a href="/saso/budgets?status=<%= s %>"<% if (s === status) { %> aria-current="page"<% } %>><%= LABEL[s] %></a>
+    <% }) %>
+  </nav>
+
+  <% if (budgets.length === 0) { %>
+    <div class="card empty-state"><p>No budget proposals <%= LABEL[status].toLowerCase() %>.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <caption class="visually-hidden">Budget proposals: <%= LABEL[status] %></caption>
+        <thead>
+          <tr><th scope="col">Organization</th><th scope="col">School year</th><th scope="col" class="num">Lines</th><th scope="col" class="num">Total</th><th scope="col">Sent</th></tr>
+        </thead>
+        <tbody>
+          <% budgets.forEach((b) => { %>
+            <tr>
+              <td><a href="/saso/budgets/<%= b.org_id %>/<%= b.school_year %>"><%= b.org_acronym %></a><span class="meta"> &middot; <%= b.org_name %></span></td>
+              <td><%= b.school_year %></td>
+              <td class="num"><%= b.item_count %></td>
+              <td class="num"><%= formatMoney(b.amount) %></td>
+              <td><%= b.submitted_at ? formatDate(b.submitted_at) : '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>
