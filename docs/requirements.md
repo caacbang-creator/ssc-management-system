@@ -179,6 +179,15 @@ works and are confirmed or struck out with section G of `docs/saso-interview.md`
 | FR-PDF-01 | 22 | Certificates of participation (FR-ATT-02) and approved accreditations can be downloaded as PDF. **Needs a package approved first (C33).** Fallback: print-to-PDF from the browser using the print page. | Students, org President | Could | **Built (F3, C44)** |
 | FR-PWA-01 | 23 | The site can be installed on a phone and shows the last-loaded calendar and news while offline. **Needs a service worker (client-side JavaScript), approved first (C33).** | Students | Could | **Not built** (team decision, C44) |
 
+### 4.6 SASO gap features (C55–C60)
+
+Found missing or partly built when the system was compared with the SASO feature proposal (2026-11-30).
+Each row's behaviour is a **default; confirm with SASO** (see the decision named in the Status column).
+
+| ID | Requirement | Who | Priority | Status |
+|---|---|---|---|---|
+| FR-ANN-01 | When writing an announcement, the officer chooses its audience: **all students** or **members only**. A members-only post is shown only to logged-in **active** members of that organization (its officers included) and SASO staff; anyone else gets 404 by its URL and never sees it in a list. | Org PRO / President; students | Should | **Built (C55)** |
+
 ## 5. Non-functional requirements
 
 | ID | Requirement |

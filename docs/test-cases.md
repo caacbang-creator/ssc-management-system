@@ -89,3 +89,11 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-G9 | CCS-SC President opens "Freshmen Coding Orientation" (10 days ago) → file the report with attendance "many" | 422, typed text kept; with a number: completed | compliance | |
 | TC-G10 | SASO staff → Compliance; CCS-SC President → Menu → Compliance | SASO: every council, CCS-SC first with "1 overdue"; President: own organization only | compliance | |
 | TC-G11 | CCS-SC President → Members → year 2025-2026; back to this year → Carry over 2025-2026 members | Past year read-only; carry over adds the missing members once | compliance | |
+
+## J. SASO gap features (C55–C60)
+
+| ID | Steps | Expected | Auto | Result |
+|---|---|---|---|---|
+| TC-J1 | Logged out, open SSC News; then log in as Paolo (SSC member) | Logged out: "Members meeting: officer reports" is not listed. Paolo: listed, with a "Members only" tag | announcement-audience | |
+| TC-J2 | Log in as Aisha (not an SSC member) and type the members-only post's address `/announcements/<id>` | 404 page | announcement-audience | |
+| TC-J3 | SSC PRO → New announcement; change the audience value to `everyone` with the browser's developer tools and save | 422 "Choose who can read this post", nothing saved | announcement-audience | |

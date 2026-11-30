@@ -818,3 +818,27 @@ review. No new package, no client JavaScript.
   ends (2 hours idle) the site follows the computer's setting again.
 - Small dark-mode changes: faint white tints (2–6 % white) now come from three variables (`--tint`, `--tint-hover`,
   `--tint-strong`), so a few backgrounds moved by 1 % white. Not visible in practice.
+
+## C55 — Announcement audience: all students or members only
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO.**
+No new package.
+
+- `announcements.audience` ENUM('all', 'members'), default 'all', so every earlier post stays public.
+- The PRO or President chooses it on the announcement form (two radio tiles). The server checks it against an
+  **allow-list** (`AUDIENCES` in `announcementModel.js`); anything else is a **422** and nothing is saved.
+- **Who reads a members-only post:** logged-in users who are an **active** member of that organization this school
+  year (officers are active members), and SASO staff (`saso_moderator`, `saso_admin`). A pending or rejected
+  membership does not count. The superadmin does not read organization content (C32).
+- **How it is enforced:** `loadUser` already reads the user's memberships fresh on every request; it now also keeps
+  `req.memberOrgIds` (active ones). `viewerOf(req)` in `middleware/auth.js` turns that into `{ isSaso, memberOrgIds }`,
+  and `audienceFilter(viewer)` in the model adds `AND (a.audience = 'all' OR a.org_id IN (?))` to **every public
+  query** (news list, one post, the organization page, the dashboard). The organization ids are placeholder values,
+  never typed by the user. A post the viewer may not read is a **404**, exactly like a draft, so its title is not
+  revealed.
+- Officer pages (`/manage/announcements`) are unchanged: officers of the organization see all its posts.
+- **Known limit:** the poster image files are in `public/uploads/news/`, so someone who already knows a poster's
+  file name can open the image. The text, title and page are protected. Moving members-only posters behind a route
+  is a later change if SASO wants it.
+
+**Existing databases:** `ALTER TABLE announcements ADD COLUMN audience ENUM('all','members') NOT NULL DEFAULT 'all' AFTER category;`
