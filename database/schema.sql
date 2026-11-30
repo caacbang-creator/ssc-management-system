@@ -695,6 +695,7 @@ CREATE TABLE documents (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
+
 -- Office duty (C25): the weekly Officer of the Day (OOTD) schedule, the office code
 -- and the office check-in log. Replaces biometrics / QR scanning (outside Weeks 2-9).
 -- ---------------------------------------------------------------
@@ -1102,3 +1103,15 @@ CREATE TABLE president_nominations (
   CONSTRAINT fk_nominations_by FOREIGN KEY (nominated_by) REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_nominations_decider FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+=======
+-- sessions: login sessions (express-session), so a redeploy does
+-- not log everyone out. Managed by models/sessionModel.js.
+-- ---------------------------------------------------------------
+DROP TABLE IF EXISTS sessions;
+CREATE TABLE sessions (
+  session_id VARCHAR(128) NOT NULL PRIMARY KEY,
+  expires BIGINT UNSIGNED NOT NULL,   -- milliseconds since 1970 (Date.now())
+  data MEDIUMTEXT NOT NULL,
+  INDEX idx_sessions_expires (expires)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ main

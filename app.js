@@ -61,9 +61,12 @@ const sasoArchiveRoutes = require('./routes/sasoArchive');
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
 const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
+
 const orgMemberModel = require('./models/orgMemberModel');
 const organizationModel = require('./models/organizationModel');
 const { SSC_ORG_ID } = organizationModel;
+
+const MySQLSessionStore = require('./models/sessionModel'); main
 
 // A short secret can be guessed, and then anyone could sign a session cookie (W12)
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
@@ -218,19 +221,35 @@ app.use(express.urlencoded({ extended: false }));
 // Serve CSS and images from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
+
 // Sessions: the browser keeps only a signed cookie with a random id; the data stays on the server,
 // in the MySQL sessions table (C39), so a restart or a new deployment does not log everyone out
 app.use(session({
   name: 'ssc.sid',
   secret: process.env.SESSION_SECRET,
   store: new MySqlSessionStore(),
+
+// The host puts a proxy in front of the app that handles HTTPS. Trusting ONE proxy hop
+// lets Express see the original https request (needed for the secure cookie below).
+app.set('trust proxy', 1);
+
+// Sessions: the browser keeps only a signed cookie with a random id; the data stays in MySQL
+app.use(session({
+  name: 'ssc.sid',
+  secret: process.env.SESSION_SECRET,
+  store: new MySQLSessionStore(),
+ main
   resave: false,
   saveUninitialized: false,
   rolling: true,              // the 2 hours count from the LAST request, so only inactivity logs you out
   cookie: {
     httpOnly: true,           // JavaScript in the page cannot read the cookie
     sameSite: 'lax',          // not sent on form posts from other websites
+feat/saso-org-management
     secure: isProduction,     // deployed: the cookie travels only over HTTPS
+
+    secure: process.env.NODE_ENV === 'production', // cookie sent over HTTPS only when live
+main
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   }
 }));
