@@ -127,6 +127,8 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
     }
     const changed = await sasoReviewModel.approve(kind, id);
     if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record endorsed by a SASO moderator can be approved.');
+    // An approved activity gets its permit number now (C60), so numbers follow the order of approval
+    if (kind === 'events') await eventModel.assignPermitNo(id);
     const owner = await sasoReviewModel.findOwner(kind, id);
     await auditModel.record(req, `saso.${AUDIT_NAMES[kind]}.approve`, { targetType: AUDIT_NAMES[kind], targetId: id, orgId: owner.org_id });
     await reviewHistoryModel.record({ itemType: AUDIT_NAMES[kind], itemId: id, orgId: owner.org_id, reviewerId: req.user.id, stage: 'saso', action: 'approved' });

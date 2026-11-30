@@ -15,7 +15,10 @@
   </div>
 
   <% if (['published', 'completed', 'cancelled'].includes(event.status)) { %>
-    <p><a class="text-link" href="/events/<%= event.id %>">See the public page <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+    <p class="action-row">
+      <a class="text-link" href="/events/<%= event.id %>">See the public page <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      <a class="text-link" href="/events/<%= event.id %>/permit">Activity permit <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    </p>
   <% } %>
 
   <% if (registrants === null) { %>

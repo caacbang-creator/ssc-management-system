@@ -87,6 +87,14 @@
           <% } %>
         </div>
       <% } %>
+      <%# Activity permit (C60): once SASO approved the activity %>
+      <% if (['published', 'completed', 'cancelled'].includes(e.status)) { %>
+        <div class="card">
+          <h2 class="aside-title">Activity permit</h2>
+          <p class="hint">Approved by SASO. Print it or keep the PDF for the venue and the guards.</p>
+          <a class="text-link" href="/events/<%= e.id %>/permit">Open the permit <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </div>
+      <% } %>
       <% if (e.status === 'completed') { %>
         <div class="card">
           <h2>Evaluations</h2>

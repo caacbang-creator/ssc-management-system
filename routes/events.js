@@ -5,8 +5,9 @@ const eventPhotoModel = require('../models/eventPhotoModel');
 const eventVideoModel = require('../models/eventVideoModel');
 const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
-const { certificatePdf } = require('../pdf');
-const { requireLogin } = require('../middleware/auth');
+const { certificatePdf, permitPdf } = require('../pdf');
+const { requireLogin, SASO_ROLES } = require('../middleware/auth');
+const eventPartnerModel = require('../models/eventPartnerModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
 const waitlistModel = require('../models/waitlistModel');
 const { notify } = require('../notify');
@@ -203,6 +204,54 @@ router.get('/:id/certificate.pdf', requireLogin, async (req, res, next) => {
     if (!certificate) return notFound(res);
     res.set('Content-Disposition', `attachment; filename="certificate-${certificate.org_acronym}-${id}.pdf"`);
     res.type('application/pdf').send(certificatePdf(certificate, req.app.locals.formatDate));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Activity permit (C60) ----------
+// Who may see it: SASO staff, and the officers of the lead organization or of an organization that
+// accepted to co-host it. Anyone else, and any event SASO has not approved, gets 404: for them the
+// permit does not exist. officerOrgs is read fresh from the database by loadUser on every request.
+async function loadPermit(req, res) {
+  const id = parseId(req.params.id);
+  let permit = id ? await eventModel.findForPermit(id) : null;
+  if (!permit) {
+    notFound(res);
+    return null;
+  }
+  const isSaso = SASO_ROLES.includes(req.user.role);
+  const myOfficerOrgIds = (res.locals.officerOrgs || []).map((m) => m.org_id);
+  const allowed = isSaso || myOfficerOrgIds.includes(permit.org_id)
+    || await eventPartnerModel.isAcceptedPartnerOfAny(id, myOfficerOrgIds);
+  if (!allowed) {
+    notFound(res);
+    return null;
+  }
+  // An activity approved before permits existed gets its number the first time it is opened
+  if (!permit.permit_no) {
+    await eventModel.assignPermitNo(id);
+    permit = await eventModel.findForPermit(id);
+  }
+  return permit;
+}
+
+router.get('/:id/permit', requireLogin, async (req, res, next) => {
+  try {
+    const permit = await loadPermit(req, res);
+    if (!permit) return;
+    res.render('events/permit', { title: `Activity permit ${permit.permit_no}`, p: permit });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/permit.pdf', requireLogin, async (req, res, next) => {
+  try {
+    const permit = await loadPermit(req, res);
+    if (!permit) return;
+    res.set('Content-Disposition', `attachment; filename="activity-permit-${permit.permit_no}.pdf"`);
+    res.type('application/pdf').send(permitPdf(permit, req.app.locals.formatDate, req.app.locals.formatTime));
   } catch (err) {
     next(err);
   }
