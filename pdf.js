@@ -54,6 +54,33 @@ function certificatePdf(c, formatDate) {
     [`held on ${formatDate(c.event_date)}${c.venue ? ` at ${c.venue}` : ''}.`, 13, false, 220, true],
     [`Certificate no. ${c.org_acronym}-${c.event_id}`, 10, false, 120, true]
   ];
+  return centredLinesPdf(lines);
+}
+
+// The activity permit (C60): the same one-page layout, with the permit's own lines.
+// p comes from eventModel.findForPermit; formatDate / formatTime are the app's helpers.
+function permitPdf(p, formatDate, formatTime) {
+  const hosts = p.partner_label ? `${p.org_acronym} x ${p.partner_label}` : p.org_name;
+  const when = `${formatDate(p.event_date)}, ${formatTime(p.start_time)}${p.end_time ? ` to ${formatTime(p.end_time)}` : ''}`;
+  const lines = [
+    ['Student Affairs and Services Office', 14, true, 520, false],
+    ['Camarines Sur Polytechnic Colleges', 11, false, 500, true],
+    ['Activity Permit', 30, true, 445, false],
+    [`Permit no. ${p.permit_no}`, 15, true, 410, false],
+    ['This permits', 13, false, 370, true],
+    [hosts, 20, true, 340, false],
+    ['to hold the activity', 13, false, 305, true],
+    [p.title, 18, true, 272, false],
+    [`on ${when}`, 13, false, 240, true],
+    [`at ${p.venue || 'a venue to be announced'}.`, 13, false, 218, true],
+    [`Approved by the SASO office on ${formatDate(p.published_at)}${p.approver_name ? ` (${p.approver_name})` : ''}.`, 11, false, 150, true]
+  ];
+  if (p.status === 'cancelled') lines.push(['CANCELLED: this permit is no longer valid.', 16, true, 110, false]);
+  return centredLinesPdf(lines);
+}
+
+// One A4 landscape page with a gold double border and centred lines of text
+function centredLinesPdf(lines) {
   const drawing = [
     // A gold double border
     '0.72 0.53 0.04 RG', '3 w', `30 30 ${PAGE_W - 60} ${PAGE_H - 60} re S`, '1 w', `40 40 ${PAGE_W - 80} ${PAGE_H - 80} re S`
@@ -88,4 +115,4 @@ function certificatePdf(c, formatDate) {
   return Buffer.from(out, 'latin1');
 }
 
-module.exports = { certificatePdf, toWinAnsi };
+module.exports = { certificatePdf, permitPdf, toWinAnsi };
