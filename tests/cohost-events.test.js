@@ -93,27 +93,93 @@ describe('the invited organization', () => {
     expect((await one('SELECT status FROM event_partners WHERE id = ?', [invitation.id])).status).toBe('invited');
   });
 
-  it('accepts; then sees the registrations; answering twice changes nothing', async () => {
+  it('accepts; answering twice changes nothing; still no registrations until SASO verifies (C61)', async () => {
     const agent = await login('ctdePresident');
     const invitation = await one('SELECT id FROM event_partners WHERE event_id = ? AND org_id = ?', [eventId, ctde.id]);
     expect((await agent.get('/manage/partner-events')).text).toContain('Joint coding and teaching fair');
     expect((await post(agent, `/manage/partner-events/${invitation.id}/accept`)).status).toBe(303);
     expect((await post(agent, `/manage/partner-events/${invitation.id}/decline`)).status).toBe(303);
-    expect((await one('SELECT status FROM event_partners WHERE id = ?', [invitation.id])).status).toBe('accepted');
-    const page = await agent.get(`/manage/partner-events/events/${eventId}`);
-    expect(page.status).toBe(200);
-    expect(page.text).toContain('Led by CCS-SC');
+    expect(await one('SELECT status, saso_status FROM event_partners WHERE id = ?', [invitation.id]))
+      .toEqual({ status: 'accepted', saso_status: 'pending' });
+    expect((await agent.get(`/manage/partner-events/events/${eventId}`)).status).toBe(404);
+    expect((await agent.get('/manage/partner-events')).text).toContain('SASO will verify');
   });
 
   it('now the lead can send it to SASO', async () => {
+    // A second organization (the SSC) also accepted; SASO will reject it below
+    const inviter = await one('SELECT created_by FROM events WHERE id = ?', [eventId]);
+    await pool.query(
+      "INSERT INTO event_partners (event_id, org_id, partner_type, status, invited_by) VALUES (?, 1, 'co-host', 'accepted', ?)",
+      [eventId, inviter.created_by]
+    );
     expect((await post(await login('ccsPresident'), `/manage/events/${eventId}/approve`)).status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
   });
+});
 
-  it('once published, the event shows "CCS-SC x CTDE-SC x Rotaract…" and appears on CTDE-SC\'s events page', async () => {
-    await pool.query("UPDATE events SET status = 'published', published_at = NOW() WHERE id = ?", [eventId]);
+describe('SASO verifies every partner (C61)', () => {
+  const partnerId = async (where) => (await one(`SELECT id FROM event_partners WHERE event_id = ? AND ${where}`, [eventId])).id;
+
+  it('the SASO head cannot approve while a partner is still waiting for SASO', async () => {
+    expect((await post(await login('sasoModerator'), `/saso/reviews/events/${eventId}/endorse`)).status).toBe(303);
+    const res = await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`);
+    expect(res.status).toBe(303);
+    expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
+  });
+
+  it('organization officers cannot verify (403)', async () => {
+    const ctdeRow = await partnerId(`org_id = ${ctde.id}`);
+    for (const who of ['ccsPresident', 'ctdePresident']) {
+      expect((await post(await login(who), `/saso/reviews/events/${eventId}/partners/${ctdeRow}/verify`)).status).toBe(403);
+    }
+    expect((await one('SELECT saso_status FROM event_partners WHERE id = ?', [ctdeRow])).saso_status).toBe('pending');
+  });
+
+  it("a partner id of another event is a 404; an unknown decision is a 404", async () => {
+    const ctdeRow = await partnerId(`org_id = ${ctde.id}`);
+    const other = await one("SELECT id FROM events WHERE id <> ? AND status = 'saso_review' LIMIT 1", [eventId]);
+    const moderator = await login('sasoModerator');
+    expect((await post(moderator, `/saso/reviews/events/${other.id}/partners/${ctdeRow}/verify`)).status).toBe(404);
+    expect((await post(moderator, `/saso/reviews/events/${eventId}/partners/${ctdeRow}/approve-all`)).status).toBe(404);
+  });
+
+  it('rejecting needs remarks (422)', async () => {
+    const sscRow = await partnerId('org_id = 1');
+    const res = await post(await login('sasoModerator'), `/saso/reviews/events/${eventId}/partners/${sscRow}/reject`, { remarks: '' });
+    expect(res.status).toBe(422);
+    expect(res.text).toContain('Say why this partner is rejected');
+  });
+
+  it('verifies CTDE-SC and the outside group, rejects the SSC; each decision is in the review history', async () => {
+    const moderator = await login('sasoModerator');
+    expect((await post(moderator, `/saso/reviews/events/${eventId}/partners/${await partnerId(`org_id = ${ctde.id}`)}/verify`)).status).toBe(303);
+    expect((await post(moderator, `/saso/reviews/events/${eventId}/partners/${await partnerId("partner_name = 'Rotaract Club of Nabua'")}/verify`)).status).toBe(303);
+    expect((await post(moderator, `/saso/reviews/events/${eventId}/partners/${await partnerId('org_id = 1')}/reject`, { remarks: 'No SSC officer signed the letter.' })).status).toBe(303);
+    const [rows] = await pool.query(
+      "SELECT action FROM review_history WHERE item_type = 'event' AND item_id = ? AND stage = 'saso' AND action IN ('verified', 'rejected') ORDER BY id",
+      [eventId]
+    );
+    expect(rows.map((r) => r.action)).toEqual(['verified', 'verified', 'rejected']);
+  });
+
+  it('now the SASO head approves it; the permit and public pages name only the verified partners', async () => {
+    expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`, { conditions: 'Clean the venue by 6 PM.' })).status).toBe(303);
+    expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('published');
     const page = await request(app).get(`/events/${eventId}`);
     expect(page.text).toContain('CCS-SC x CTDE-SC x Rotaract Club of Nabua');
+    expect(page.text).not.toContain('x SSC');
     expect((await request(app).get(`/events?org=${ctde.id}`)).text).toContain('Joint coding and teaching fair');
+    expect((await request(app).get('/events?org=1')).text).not.toContain('Joint coding and teaching fair');
+    const permit = (await (await login('ccsPresident')).get(`/events/${eventId}/permit`)).text;
+    expect(permit).toContain('with CTDE-SC x Rotaract Club of Nabua (verified by SASO)');
+    expect(permit).toContain('Clean the venue by 6 PM.');
+    expect(permit).toContain('Valid only for the activity, date and venue stated above.');
+    expect(permit).toContain('SASO Administrator');
+  });
+
+  it('the verified co-host sees the registrations; the rejected one does not (404)', async () => {
+    expect((await (await login('ctdePresident')).get(`/manage/partner-events/events/${eventId}`)).status).toBe(200);
+    expect((await (await login('sscPresident')).get(`/manage/partner-events/events/${eventId}`)).status).toBe(404);
+    expect((await (await login('sscPresident')).get(`/events/${eventId}/permit`)).status).toBe(404);
   });
 });

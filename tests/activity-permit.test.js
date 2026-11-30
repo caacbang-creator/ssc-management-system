@@ -58,7 +58,7 @@ describe('activity permit', () => {
     expect(res.headers.location).toBe('/login');
   });
 
-  it('an organization that accepted to co-host can open it; one that is only invited cannot', async () => {
+  it('an organization that accepted AND was verified by SASO can open it; invited or only accepted cannot', async () => {
     const other = Object.keys(OFFICER_OF).find((acronym) => acronym !== lead);
     const otherOrg = await one('SELECT id FROM organizations WHERE acronym = ?', [other]);
     const inviter = await one('SELECT created_by FROM events WHERE id = ?', [event.id]);
@@ -69,9 +69,12 @@ describe('activity permit', () => {
     const agent = await login(OFFICER_OF[other]);
     expect((await agent.get(`/events/${event.id}/permit`)).status).toBe(404);
     await pool.query("UPDATE event_partners SET status = 'accepted' WHERE event_id = ? AND org_id = ?", [event.id, otherOrg.id]);
+    // Accepted is not enough: SASO must also have verified the partner (C61)
+    expect((await agent.get(`/events/${event.id}/permit`)).status).toBe(404);
+    await pool.query("UPDATE event_partners SET saso_status = 'verified' WHERE event_id = ? AND org_id = ?", [event.id, otherOrg.id]);
     const page = await agent.get(`/events/${event.id}/permit`);
     expect(page.status).toBe(200);
-    expect(page.text).toContain(`${lead} x ${other}`);
+    expect(page.text).toContain(`with ${other} (verified by SASO)`);
   });
 
   it('an activity approved before permits existed gets the next number when first opened; the number never changes', async () => {
