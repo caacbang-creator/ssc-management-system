@@ -26,6 +26,7 @@ const announcementRoutes = require('./routes/announcements');
 const manageAnnouncementRoutes = require('./routes/manageAnnouncements');
 const eventRoutes = require('./routes/events');
 const manageEventRoutes = require('./routes/manageEvents');
+const managePartnerEventRoutes = require('./routes/managePartnerEvents');
 const concernRoutes = require('./routes/concerns');
 const manageConcernRoutes = require('./routes/manageConcerns');
 const transactionRoutes = require('./routes/transactions');
@@ -289,6 +290,8 @@ app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitte
 app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
 app.use('/manage/announcements', requireOrgRole('pro', 'vp_internal', 'president'), manageAnnouncementRoutes);
 app.use('/manage/events', requireOrgRole('pro', 'vp_internal', 'president'), manageEventRoutes);
+// Events of other organizations that invited this one to co-host (C59); answering is VP / President inside
+app.use('/manage/partner-events', requireOrgRole('pro', 'vp_internal', 'president'), managePartnerEventRoutes);
 app.use('/manage/financial-reports', requireOrgRole('treasurer', 'vp_internal', 'president'), manageFinancialReportRoutes);
 app.use('/manage/resolutions', requireOrgRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
 app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDocumentRoutes);

@@ -1,0 +1,73 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  // Buttons are a convenience only: the server checks the position again (C59)
+  const canAnswer = ['vp_internal', 'president'].includes(orgPosition);
+  const statusText = { invited: 'Waiting for your answer', accepted: 'Accepted', declined: 'Declined' };
+%>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Officer tools</p>
+      <h1>Co-hosted events</h1>
+      <p class="page-lead">Events of other organizations that invited <%= activeOrg.acronym %> to co-host or partner.
+        The lead organization edits the event; you accept or decline, and co-hosts see the registrations.</p>
+    </div>
+  </div>
+
+  <% if (invitations.length === 0) { %>
+    <div class="card empty-state"><p>No invitations yet.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <caption class="visually-hidden">Invitations to co-host or partner</caption>
+        <thead>
+          <tr>
+            <th scope="col">Event</th>
+            <th scope="col">Lead</th>
+            <th scope="col">Date</th>
+            <th scope="col">Role</th>
+            <th scope="col">Answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% invitations.forEach((i) => { %>
+            <tr>
+              <td>
+                <% if (i.status === 'accepted') { %>
+                  <a href="/manage/partner-events/events/<%= i.event_id %>"><%= i.title %></a>
+                <% } else { %>
+                  <%= i.title %>
+                <% } %>
+              </td>
+              <td><%= i.lead_acronym %></td>
+              <td><%= formatDate(i.event_date) %>, <%= formatTime(i.start_time) %></td>
+              <td><%= i.partner_type %></td>
+              <td>
+                <% if (i.status === 'invited' && canAnswer) { %>
+                  <div class="action-row">
+                    <form method="post" action="/manage/partner-events/<%= i.id %>/accept" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-primary btn-sm">Accept<span class="visually-hidden"> <%= i.title %></span></button>
+                    </form>
+                    <form method="post" action="/manage/partner-events/<%= i.id %>/decline" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-secondary btn-sm">Decline<span class="visually-hidden"> <%= i.title %></span></button>
+                    </form>
+                  </div>
+                <% } else { %>
+                  <span class="tag"><%= statusText[i.status] %></span>
+                  <% if (i.status === 'invited') { %><span class="hint">The VP for Internal Affairs or the President answers.</span><% } %>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>
