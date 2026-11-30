@@ -821,7 +821,8 @@ review. No new package, no client JavaScript.
 
 ## C55 — Announcement audience: all students or members only
 
-**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO.**
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Confirmed by the team
+2026-11-30** (SASO staff read members-only posts).
 No new package.
 
 - `announcements.audience` ENUM('all', 'members'), default 'all', so every earlier post stays public.
@@ -915,8 +916,8 @@ which kinds belong in it. No new package, no new table.
 
 ## C59 — Co-hosted events
 
-**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
-(who answers an invitation, whether partners see registrations). No new package.
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Confirmed by the team
+2026-11-30: the invited council answers, and SASO verifies each partner (see C61).** No new package.
 
 - New table `event_partners` (event_id, org_id **or** partner_name, partner_type `co-host` / `partner`, status
   `invited` / `accepted` / `declined`, invited_by, responded_by, responded_at). `UNIQUE (event_id, org_id)` and
@@ -946,8 +947,9 @@ which kinds belong in it. No new package, no new table.
 
 ## C60 — Activity permit with a permit number
 
-**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
-the number format and what the paper permit must say. No new package (the PDF is written by `pdf.js`, C44).
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Decided by the team
+2026-11-30 (AI-recommended):** keep `AP-YYYY-NNNN`; the permit content is listed in C61. No new package (the PDF is
+written by `pdf.js`, C44).
 
 - `events.permit_no` VARCHAR(20) NULL with `UNIQUE KEY uq_events_permit`. Format `AP-YYYY-NNNN`, e.g. `AP-2026-0007`:
   the year of approval and the next number of that year.
@@ -966,3 +968,36 @@ the number format and what the paper permit must say. No new package (the PDF is
   cancelled (= never approved by SASO), gets **404**. A cancelled activity's permit says it is no longer valid.
 
 **Existing databases:** `ALTER TABLE events ADD COLUMN permit_no VARCHAR(20) NULL AFTER saso_endorsed_by, ADD UNIQUE KEY uq_events_permit (permit_no);`
+
+## C61 — SASO verifies co-hosts and partners; what the permit says
+
+**Date:** 2026-11-30 · **Status:** decided by the team ("the invited council answers, but it should be verified by
+SASO"); built with AI assistance (Claude Code). Changes C59 and completes C60. No new package.
+
+- `event_partners` gets `saso_status` ENUM('pending', 'verified', 'rejected') default 'pending', `saso_verified_by`,
+  `saso_verified_at` and `saso_remarks`. The invited council's VP Internal or President still accepts or declines (C59);
+  then **SASO verifies or rejects each accepted partner**, outside groups included.
+- **Where:** the SASO review page of the activity lists every partner with **Verify** and **Reject** (remarks required,
+  up to 400 characters). Both SASO roles may do it. `POST /saso/reviews/events/:id/partners/:partnerId/verify|reject`:
+  the decision word is allow-listed, the router is already limited to SASO roles (others get **403**), every form has
+  the CSRF token, and `sasoDecide()` has the partner id **and** the event id in its WHERE, so another event's partner
+  id is a **404**; it only changes an accepted partner still `pending`, of an event still with SASO (once).
+  Each decision adds an audit-log row, a review-history row (`verified` / `rejected`, stage `saso`) and a notification
+  to the lead's author and to the partner council's President and VP.
+- **SASO approval waits:** the SASO head cannot approve while any accepted partner is still `pending`: a message in the
+  route, and `AND NOT EXISTS (… saso_status = 'pending')` inside the approve SQL.
+- **Only accepted AND verified partners count** (`COUNTS` in `eventPartnerModel.js`): the "LEAD x PARTNER" label on
+  public pages and the calendar, the partner council's events page, the co-host registrations page and permit access.
+  A rejected partner stays in the history and on the SASO page, but is not shown publicly, not on the permit, and its
+  officers get 404 on the registrations and the permit.
+- **Permit content (C60):** permit number, activity title, lead organization, the verified co-hosts / partners, date and
+  time, venue, SASO's **conditions** (an optional field on the SASO head's approve form, `events.permit_conditions`,
+  up to 500 characters), "Valid only for the activity, date and venue stated above.", and who approved it, with their
+  SASO role, and when (from the review history, C57). The PDF has the same lines.
+- `review_history.action` gets the value `verified`.
+- C55 (SASO staff read members-only posts) is **confirmed** by the team, 2026-11-30.
+
+**Existing databases:**
+`ALTER TABLE event_partners ADD COLUMN saso_status ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending' AFTER responded_at, ADD COLUMN saso_verified_by INT UNSIGNED NULL AFTER saso_status, ADD COLUMN saso_verified_at DATETIME NULL AFTER saso_verified_by, ADD COLUMN saso_remarks VARCHAR(500) NULL AFTER saso_verified_at, ADD CONSTRAINT fk_event_partners_verifier FOREIGN KEY (saso_verified_by) REFERENCES users (id) ON DELETE SET NULL;`
+`ALTER TABLE events ADD COLUMN permit_conditions VARCHAR(500) NULL AFTER permit_no;`
+`ALTER TABLE review_history MODIFY action ENUM('approved','returned','endorsed','rejected','verified') NOT NULL;`

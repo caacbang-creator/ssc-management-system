@@ -114,3 +114,7 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J18 | SASO staff endorses an activity; SASO head approves it; the organization's President → event → *Activity permit* | Permit no. `AP-<year>-0001`; *Download PDF* gives a PDF; browser Print shows only the permit | activity-permit | |
 | TC-J19 | Aisha types `/events/<that id>/permit`; a CTDE-SC officer does the same | 404 for both | activity-permit | |
 | TC-J20 | The President types `/events/<a pending event id>/permit` | 404 (not approved by SASO) | activity-permit | |
+| TC-J21 | An activity with an accepted co-host reaches SASO; the SASO head presses *Approve* before anyone verified the co-host | Refused: "Verify or reject the 1 co-host / partner first."; still with SASO | cohost-events | |
+| TC-J22 | SASO staff → the activity → *Reject* a partner with empty remarks; then with remarks; *Verify* the other | 422 first; then the partner page shows "Rejected by SASO" with the remarks | cohost-events | |
+| TC-J23 | CCS-SC President types `/saso/reviews/events/<id>/partners/<pid>/verify` in a form post | 403 | cohost-events | |
+| TC-J24 | After approval: public event page, the permit, and the rejected council's *Co-hosted events* | Only verified partners named; the permit shows the conditions, the validity line and "SASO Administrator"; the rejected council gets 404 on the registrations | cohost-events, activity-permit | |
