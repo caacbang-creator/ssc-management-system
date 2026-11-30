@@ -784,3 +784,37 @@ Bars are plain CSS sized by a class (`pctClass`), so the CSP still needs no inli
 one hue (`--chart-1: #6E8BF5`, checked with the dataviz palette validator against the card colour: lightness band
 and 3:1 contrast pass). Every number is printed as text, and the month chart has a "Show as a table" view, so
 nothing depends on seeing the bars or their colour. Because there is no JavaScript, there are no hover tooltips.
+
+## C54 — Light theme and a light/dark button (Round 1 critique "no light mode")
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team; the team confirms in the PR
+review. No new package, no client JavaScript.
+
+- **Colours are variables.** `public/css/style.css` starts with two palettes. The **dark** palette (navy and gold)
+  stays the default look. The **light** palette changes only the variables: light page (`#F4F7FB`), white cards,
+  navy text. `--white` / `--silver` were renamed `--ink` (body text) and `--heading`, because in light mode body
+  text is not white. `--on-dark` is the white text on blue, red and navy fills, white in both themes.
+- **Gold on white.** The bright gold `#F2C14E` is only 1.7:1 on white, so it is never text in light mode. Gold
+  **text** uses `--gold-text`: `#8A6100` in light mode (5.5:1 on white, 5.2:1 on the page colour). The bright gold
+  stays for borders, underlines, fills and the focus ring (which keeps its navy inner ring).
+- **What stays navy.** The header, the footer, the home and photo heroes and the photo viewer stay navy in both
+  themes (they are listed with `:root` in the dark palette). So the logo PNG, which is made for a dark background,
+  is always on navy and no light logo file is needed.
+- **The button.** A small POST form in the header (`views/partials/theme-toggle.ejs`, also in the phone Menu) sends
+  `theme=light` or `theme=dark` with the CSRF token and the current address. `routes/theme.js` checks the value
+  against an **allow-list** (`light`, `dark`; anything else: **400**), saves it in `req.session.theme`, and redirects
+  **303** back to the same page (Post/Redirect/Get). The return address must be a path on this site, the same rule as
+  `/preferences/sidebar`; anything else (`//evil.example`, `https://…`) goes to `/`.
+- **On every page** a middleware in `app.js` puts the saved value in `res.locals.theme` (only `light`, `dark` or
+  `null`), and `head.ejs` writes `<html data-theme="…">`. With **no choice saved** there is no `data-theme`, and the CSS
+  follows the computer's own setting with `@media (prefers-color-scheme: light)`. CSS cannot share one block between
+  a selector and a media query, so the light palette is written twice; change both copies together.
+- Both buttons ("Light mode", "Dark mode") are in the page; the palette shows only the one that switches away from
+  the theme on screen (`--theme-to-light` / `--theme-to-dark`), so the label is right even when the theme came from
+  the computer's setting.
+- The choice lives in the session, so it works without logging in. Login and logout start a new session
+  (session fixation, W11); the theme value is copied into the new session, nothing else. It is not stored in the
+  `users` table: the session is enough for a display preference, and it needs no database change. After the session
+  ends (2 hours idle) the site follows the computer's setting again.
+- Small dark-mode changes: faint white tints (2–6 % white) now come from three variables (`--tint`, `--tint-hover`,
+  `--tint-strong`), so a few backgrounds moved by 1 % white. Not visible in practice.

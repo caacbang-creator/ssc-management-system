@@ -324,4 +324,4 @@ recorded in `docs/ai-log.md`.
 
 | Critique | Raised in Round 1 | Issue | What changed | Evidence (PR, test) |
 |---|---|---|---|---|
-| C-01 | | | | |
+| C-01 | No light mode: the site is dark only | *(team: open an issue)* | Light theme added beside the dark one (C54). Every colour is a CSS variable; a light palette replaces them under `data-theme="light"`, with a darker gold for text (5.5:1 on white). A header button (POST `/theme`, no JavaScript) saves light or dark in the session; with no choice the site follows the computer's setting (`prefers-color-scheme`). | Branch `feat/light-mode`; `tests/theme.test.js` (valid choice, invalid value 400, unsafe return address, CSRF) |
