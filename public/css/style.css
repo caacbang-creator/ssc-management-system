@@ -12,8 +12,9 @@
 /* ---------- Themes (C54) ----------
    Every colour on the site comes from the variables below. Two palettes:
    - DARK (the default look): navy and gold.
-   - LIGHT: a light page with navy text. The header, the footer, the hero bands and the photo
-     viewer stay navy in both themes, so they always use the dark palette (listed in the selector).
+   - LIGHT: a light page with navy text. The header, the footer, the hero bands, the navy cover of
+     a past event without photos and the photo viewer stay navy in both themes, so they always use
+     the dark palette (listed in the selector).
    Which palette is used:
    1. <html data-theme="light"> or <html data-theme="dark">: the visitor chose it with the theme
       button (POST /theme saves it in the session, views/partials/head.ejs writes it on <html>).
@@ -27,6 +28,7 @@
 .site-footer,
 .hero-band,
 .photo-hero,
+.event-cover,
 .lightbox {
   /* Background blues, from the bright centre of the banner to its dark edges */
   --royal-glow: #1A3AD6;
