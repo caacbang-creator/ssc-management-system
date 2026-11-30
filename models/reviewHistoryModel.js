@@ -5,7 +5,7 @@ const pool = require('../db');
 // The values allowed in each ENUM column (schema.sql). The routes pass only these constants.
 const ITEM_TYPES = ['announcement', 'event', 'financial_report', 'resolution', 'document', 'accreditation'];
 const STAGES = ['organization', 'saso'];
-const ACTIONS = ['approved', 'returned', 'endorsed', 'rejected'];
+const ACTIONS = ['approved', 'returned', 'endorsed', 'rejected', 'verified'];
 
 // Adds one row. Called by a route right AFTER its status change succeeded (affectedRows = 1),
 // so a refused or repeated action never leaves a history row.

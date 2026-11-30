@@ -375,7 +375,8 @@ async function listRegistrants(orgId, eventId) {
   return rows;
 }
 
-// Co-hosts (C59): an organization that ACCEPTED to co-host sees the event and its registrants.
+// Co-hosts (C59): an organization that ACCEPTED to co-host, and that SASO VERIFIED (C61), sees the
+// event and its registrants.
 // The event_partners JOIN is the check: any other organization gets no row (404).
 async function findForCoHost(orgId, eventId) {
   const [rows] = await pool.query(
@@ -383,7 +384,7 @@ async function findForCoHost(orgId, eventId) {
             ${ORG_COLUMNS}, ${REGISTERED_COUNT}, p.partner_type
      FROM events e
      JOIN organizations o ON o.id = e.org_id
-     JOIN event_partners p ON p.event_id = e.id AND p.org_id = ? AND p.status = 'accepted'
+     JOIN event_partners p ON p.event_id = e.id AND p.org_id = ? AND p.status = 'accepted' AND p.saso_status = 'verified'
      WHERE e.id = ?`,
     [orgId, eventId]
   );
@@ -396,7 +397,7 @@ async function listRegistrantsForCoHost(orgId, eventId) {
             EXISTS (SELECT 1 FROM event_attendance a WHERE a.event_id = r.event_id AND a.user_id = r.user_id) AS attended
      FROM event_registrations r
      JOIN users u ON u.id = r.user_id
-     JOIN event_partners p ON p.event_id = r.event_id AND p.org_id = ? AND p.status = 'accepted'
+     JOIN event_partners p ON p.event_id = r.event_id AND p.org_id = ? AND p.status = 'accepted' AND p.saso_status = 'verified'
      WHERE r.event_id = ?
      ORDER BY r.registered_at ASC`,
     [orgId, eventId]
@@ -433,18 +434,32 @@ async function assignPermitNo(eventId) {
   return 0;
 }
 
+// SASO's conditions for the permit (C61), saved with the approval. Only on an approved activity.
+async function setPermitConditions(eventId, conditions) {
+  await pool.query(
+    'UPDATE events SET permit_conditions = ? WHERE id = ? AND status IN (?)',
+    [conditions, eventId, PERMIT_STATUSES]
+  );
+}
+
 // Everything printed on the permit. approver_name = the SASO head who approved it (review history, C57).
 async function findForPermit(eventId) {
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.event_date, e.start_time, e.end_time, e.venue, e.status, e.permit_no,
-            e.published_at, e.capacity, ${ORG_COLUMNS}, ${PARTNER_LABEL_SQL},
+            e.permit_conditions, e.published_at, e.capacity, ${ORG_COLUMNS}, ${PARTNER_LABEL_SQL},
             CONCAT(en.first_name, ' ', en.last_name) AS endorser_name,
-            (SELECT CONCAT(u.first_name, ' ', u.last_name) FROM review_history h JOIN users u ON u.id = h.reviewer_id
-             WHERE h.item_type = 'event' AND h.item_id = e.id AND h.stage = 'saso' AND h.action = 'approved'
-             ORDER BY h.id DESC LIMIT 1) AS approver_name
+            ap.approver_name, ap.approver_role
      FROM events e
      JOIN organizations o ON o.id = e.org_id
      LEFT JOIN users en ON en.id = e.saso_endorsed_by
+     -- the SASO head who approved it, from the review history (C57)
+     LEFT JOIN (
+       SELECT h.item_id, CONCAT(u.first_name, ' ', u.last_name) AS approver_name, u.role AS approver_role
+       FROM review_history h JOIN users u ON u.id = h.reviewer_id
+       WHERE h.item_type = 'event' AND h.stage = 'saso' AND h.action = 'approved'
+         AND h.id = (SELECT MAX(h2.id) FROM review_history h2
+                     WHERE h2.item_type = 'event' AND h2.item_id = h.item_id AND h2.stage = 'saso' AND h2.action = 'approved')
+     ) ap ON ap.item_id = e.id
      WHERE e.id = ? AND e.status IN (?)`,
     [eventId, PERMIT_STATUSES]
   );
@@ -478,6 +493,7 @@ async function markReminded(registrationId) {
 module.exports = {
   PERMIT_STATUSES,
   assignPermitNo,
+  setPermitConditions,
   findForPermit,
   findForCoHost,
   listRegistrantsForCoHost,

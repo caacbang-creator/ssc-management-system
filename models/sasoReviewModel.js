@@ -10,6 +10,13 @@ const { notClosed } = require('./archiveModel');
 // A closed school year's financial reports are read-only (FR-ARC-01); events have no school_year column
 const closedGuard = (kind) => (kind === 'financial-reports' ? `AND ${notClosed(KINDS[kind].table)}` : '');
 
+// An activity cannot be approved while an accepted co-host or partner is not yet verified or rejected
+// by SASO (C61). Also checked by the route, with a message; this keeps it true inside the SQL itself.
+const partnersGuard = (kind) => (kind === 'events'
+  ? `AND NOT EXISTS (SELECT 1 FROM event_partners p
+       WHERE p.event_id = events.id AND p.status = 'accepted' AND p.saso_status = 'pending')`
+  : '');
+
 // The two kinds of record SASO reviews. The table name comes from THIS list, never from the URL,
 // so it is safe to write it into the SQL text.
 const KINDS = {
@@ -63,7 +70,7 @@ async function approve(kind, id) {
   const { table } = KINDS[kind];
   const [result] = await pool.query(
     `UPDATE ${table} SET status = 'published', published_at = NOW(), review_remarks = NULL
-     WHERE id = ? AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL ${closedGuard(kind)}`,
+     WHERE id = ? AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL ${closedGuard(kind)} ${partnersGuard(kind)}`,
     [id]
   );
   return result.affectedRows;

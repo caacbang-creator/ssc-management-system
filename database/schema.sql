@@ -285,6 +285,7 @@ CREATE TABLE events (
   saso_endorsed_by INT UNSIGNED NULL,    -- the SASO moderator who checked it; the SASO admin approves after
   -- activity permit (C60): 'AP-2026-0001', given when SASO approves; UNIQUE so no number is used twice
   permit_no VARCHAR(20) NULL,
+  permit_conditions VARCHAR(500) NULL,     -- SASO's conditions printed on the permit (optional, C61)
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -319,6 +320,12 @@ CREATE TABLE event_partners (
   invited_by INT UNSIGNED NOT NULL,
   responded_by INT UNSIGNED NULL,
   responded_at DATETIME NULL,
+  -- SASO verifies every accepted partner (C61) before it approves the activity. Only accepted AND
+  -- verified partners are named on public pages and the permit, and only they see registrations.
+  saso_status ENUM('pending', 'verified', 'rejected') NOT NULL DEFAULT 'pending',
+  saso_verified_by INT UNSIGNED NULL,      -- the SASO staff member who verified or rejected it
+  saso_verified_at DATETIME NULL,
+  saso_remarks VARCHAR(500) NULL,          -- why SASO rejected it
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_event_partner_org (event_id, org_id),         -- the same organization once per event
   UNIQUE KEY uq_event_partner_name (event_id, partner_name),  -- the same outside group once per event
@@ -331,6 +338,8 @@ CREATE TABLE event_partners (
   CONSTRAINT fk_event_partners_inviter FOREIGN KEY (invited_by)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_event_partners_responder FOREIGN KEY (responded_by)
+    REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_event_partners_verifier FOREIGN KEY (saso_verified_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -740,7 +749,7 @@ CREATE TABLE review_history (
   org_id INT UNSIGNED NOT NULL,
   reviewer_id INT UNSIGNED NULL,           -- NULL only if the account is later deleted
   stage ENUM('organization', 'saso') NOT NULL,   -- who decided: the organization's reviewer or SASO
-  action ENUM('approved', 'returned', 'endorsed', 'rejected') NOT NULL,
+  action ENUM('approved', 'returned', 'endorsed', 'rejected', 'verified') NOT NULL,   -- verified: a co-host (C61)
   remarks VARCHAR(500) NULL,               -- required for returned and rejected
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_review_history_item (item_type, item_id, created_at),
