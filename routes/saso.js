@@ -5,6 +5,7 @@ const nominationModel = require('../models/nominationModel');
 const reportModel = require('../models/reportModel');
 const complianceModel = require('../models/complianceModel');
 const sasoReviewModel = require('../models/sasoReviewModel');
+const sasoInboxModel = require('../models/sasoInboxModel');
 const auditModel = require('../models/auditModel');
 const eventModel = require('../models/eventModel');
 const evaluationModel = require('../models/evaluationModel');
@@ -13,13 +14,37 @@ const { requireRole } = require('../middleware/auth');
 const router = express.Router();
 const PAGE_SIZE = 50;
 
+// Where each kind of inbox item is opened (C58). Built here from the kind and the id only.
+const INBOX_LINKS = {
+  accreditation: (item) => `/saso/accreditations/${item.id}`,
+  event: (item) => `/saso/reviews/events/${item.id}`,
+  financial_report: (item) => `/saso/reviews/financial-reports/${item.id}`,
+  organization: (item) => `/saso/organizations/${item.id}`,
+  nomination: (item) => `/saso/organizations/${item.org_id}#handover`
+};
+
+// The inbox filters (C58). Every value is checked against an allow-list; an unknown value is
+// ignored (the whole inbox is shown), never an error, so an old bookmark still works.
+function readInboxFilters(query, organizations) {
+  const kind = Object.prototype.hasOwnProperty.call(sasoInboxModel.KINDS, query.type) ? query.type : '';
+  const orgId = /^[1-9]\d*$/.test(String(query.org ?? '')) && organizations.some((o) => o.id === Number(query.org))
+    ? Number(query.org) : null;
+  const q = String(query.q ?? '').trim().slice(0, 80);
+  const sort = Object.prototype.hasOwnProperty.call(sasoInboxModel.SORTS, query.sort) ? query.sort : 'oldest';
+  return { kind, orgId, q, sort };
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const counts = await sasoReviewModel.getCounts();
     const nominations = await nominationModel.listPending();   // handovers (C51)
     const schoolYear = req.app.locals.schoolYearOf();
+    const inboxOrgs = await sasoInboxModel.listOrganizations();
+    const filters = readInboxFilters(req.query, inboxOrgs);
+    const inbox = (await sasoInboxModel.list(filters)).map((item) => ({ ...item, link: INBOX_LINKS[item.kind](item) }));
     res.render('saso/index', {
       title: 'SASO office', counts, nominations, schoolYear,
+      inbox, inboxOrgs, filters, inboxKinds: sasoInboxModel.KINDS, inboxMax: sasoInboxModel.MAX_ROWS,
       monthBars: await eventMonthBars(schoolYear),
       complianceBars: await complianceBars(schoolYear)
     });
