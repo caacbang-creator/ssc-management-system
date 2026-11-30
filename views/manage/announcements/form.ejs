@@ -46,6 +46,15 @@
           <p class="hint" id="news-date-hint">Shown on the post, e.g. the day it was announced. Not in the future.</p>
         </div>
       </div>
+      <%# Scheduled publishing (C56): optional. Shown as 'YYYY-MM-DDTHH:MM', the format of datetime-local. %>
+      <div class="form-field">
+        <label for="publish_at">Publish on <span class="optional">(optional)</span></label>
+        <input type="datetime-local" id="publish_at" name="publish_at"
+          value="<%= old.publish_at ? String(old.publish_at).slice(0, 16).replace(' ', 'T') : '' %>"
+          aria-describedby="publish-at-hint">
+        <p class="hint" id="publish-at-hint">Leave empty to publish as soon as it is approved. If you pick a date and
+          time, the approved post stays hidden until then.</p>
+      </div>
       <%# Who can read it (C55). The server accepts only these two values. %>
       <fieldset class="tile-picker">
         <legend>Who can read it</legend>

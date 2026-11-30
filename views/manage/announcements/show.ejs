@@ -22,6 +22,14 @@
 
   <div class="split">
     <div>
+      <%# Scheduled publishing (C56): is_scheduled is worked out by the database clock %>
+      <% if (a.publish_at) { %>
+        <div class="alert alert-info" role="note">
+          <p><strong><%= a.status === 'published' && a.is_scheduled ? 'Scheduled' : 'Publishing date' %>:</strong>
+            <%= a.is_scheduled ? 'appears' : 'set for' %> on <%= formatDate(a.publish_at) %> at <%= formatTime(String(a.publish_at).slice(11)) %>.
+            <% if (a.status === 'published' && a.is_scheduled) { %>Approved, and hidden from students until then.<% } %></p>
+        </div>
+      <% } %>
       <% if (a.review_remarks) { %>
         <div class="alert alert-info">
           <p><strong>Notes from the reviewer:</strong></p>

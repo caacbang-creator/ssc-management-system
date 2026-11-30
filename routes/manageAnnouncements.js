@@ -44,21 +44,53 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function validate(body) {
+// Now as 'YYYY-MM-DD HH:MM:SS' in local time (the same clock as the database on one server)
+function nowText() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${today()} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+}
+
+// The "Publish on" field (C56) comes from <input type="datetime-local">: 'YYYY-MM-DDTHH:MM'.
+// Returns the database form 'YYYY-MM-DD HH:MM:00', '' when left empty, or null when it is not a real time.
+function readPublishAt(value) {
+  if (value === '') return '';
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!m || !isValidDate(m[1]) || Number(m[2]) > 23 || Number(m[3]) > 59) return null;
+  return `${m[1]} ${m[2]}:${m[3]}:00`;
+}
+
+// savedPublishAt: the post's current publish_at when editing, so an unchanged time that has
+// already passed (the post is live) is not refused
+function validate(body, savedPublishAt = null) {
   const old = {
     title: String(body.title ?? '').trim(),
     category: String(body.category ?? '').trim(),
     audience: String(body.audience ?? '').trim(),
     body: String(body.body ?? '').trim(),
-    news_date: String(body.news_date ?? '').trim()
+    news_date: String(body.news_date ?? '').trim(),
+    publish_at: String(body.publish_at ?? '').trim()
   };
   const errors = [];
-  // The date shown on the post (C24): when the news came out, not when it was approved here
+  // Scheduled publishing (C56): optional; when given it must be a real date and time in the future
+  const publishAt = readPublishAt(old.publish_at);
+  if (publishAt === null) {
+    errors.push('Enter the publishing date and time in full, or leave it empty to publish as soon as it is approved.');
+  } else if (publishAt !== '' && publishAt <= nowText() && publishAt !== savedPublishAt) {
+    errors.push('The publishing date and time must be in the future.');
+  }
+  // The date shown on the post (C24): when the news came out, not when it was approved here.
+  // A scheduled post may carry its own publishing day as the news date.
+  const latestNewsDate = publishAt ? publishAt.slice(0, 10) : today();
   if (!isValidDate(old.news_date)) {
     errors.push('Enter the date of the news.');
-  } else if (old.news_date > today()) {
-    errors.push('The news date cannot be in the future.');
+  } else if (old.news_date > latestNewsDate) {
+    errors.push(publishAt
+      ? 'The news date cannot be after the publishing date.'
+      : 'The news date cannot be in the future.');
   }
+  // What the model saves: NULL = publish as soon as it is approved
+  old.publishAt = publishAt || null;
   if (old.title === '' || old.title.length > 150) {
     errors.push('Title is required (up to 150 characters).');
   }
@@ -168,7 +200,7 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     if (!EDITABLE.includes(existing.status)) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     const live = existing.status === 'published';
 
-    const { old, errors } = validate(req.body);
+    const { old, errors } = validate(req.body, existing.publish_at);
     if (errors.length > 0) {
       return res.status(422).render('manage/announcements/form', {
         title: 'Edit announcement', action: `/manage/announcements/${id}`, categories: CATEGORIES,
@@ -231,8 +263,12 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     const changed = await announcementModel.approve(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending announcements can be approved.');
     const decided = await announcementModel.findById(req.org.id, id);
-    if (decided) await notifyAuthor(req, decided.created_by, `Your announcement "${decided.title}" was approved and published.`, `/manage/announcements/${decided.id}`);
-    req.session.flash = { type: 'success', message: 'Announcement approved and published.' };
+    // A scheduled post (C56) is approved now but appears later: say when
+    const when = decided && decided.is_scheduled
+      ? ` It appears on ${res.app.locals.formatDate(decided.publish_at)} at ${res.app.locals.formatTime(String(decided.publish_at).slice(11))}.`
+      : '';
+    if (decided) await notifyAuthor(req, decided.created_by, `Your announcement "${decided.title}" was approved${when ? ' and scheduled' : ' and published'}.`, `/manage/announcements/${decided.id}`);
+    req.session.flash = { type: 'success', message: when ? `Announcement approved.${when}` : 'Announcement approved and published.' };
     res.redirect(303, `/manage/announcements/${id}`);
   } catch (err) {
     next(err);
