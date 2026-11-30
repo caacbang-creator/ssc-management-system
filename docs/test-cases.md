@@ -102,3 +102,7 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J6 | SSC VP returns "Call for student volunteers" with "add the date"; PRO sends it again; VP returns it with "add the venue" | The post's page shows *Review history* with both remarks, oldest first | review-history | |
 | TC-J7 | CCS-SC President types `/manage/announcements/<that id>` | 404; no remarks shown | review-history | |
 | TC-J8 | SASO staff returns an activity proposal with remarks; the organization's President opens the event | *Review history* shows "SASO: returned" with the remarks | review-history | |
+| TC-J9 | SASO staff opens the SASO office page | *Inbox* lists the waiting activity proposal, accreditation, reports and pending organizations, oldest first, each with days waiting and a link | saso-inbox | |
+| TC-J10 | Inbox: Type = Activity proposal, Organization = CCS-SC; then search `zzzz` | Only CCS-SC proposals; then "Nothing waiting matches these filters." | saso-inbox | |
+| TC-J11 | Type `/saso?type=passwords&org=abc` | The whole inbox (unknown filters ignored), no error | saso-inbox | |
+| TC-J12 | Log in as Aisha and type `/saso` | 403 | saso-inbox | |

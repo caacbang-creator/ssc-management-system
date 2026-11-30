@@ -890,3 +890,25 @@ No new package, no timer or background job.
   Membership decisions, transactions and nominations are not included: they have no return-with-remarks loop.
 
 **Existing databases:** run the `CREATE TABLE review_history …` statement from `database/schema.sql`.
+
+## C58 — SASO inbox: one list of everything waiting
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
+which kinds belong in it. No new package, no new table.
+
+- `GET /saso` keeps its counts as a summary and adds an **Inbox** table: type, organization, title, stage, date sent,
+  days waiting, link. Default order: waiting longest first.
+- Sources (`models/sasoInboxModel.js`): accreditations `submitted` / `under_review`, events and financial reports in
+  `saso_review` (stage "To check" or "Endorsed, for the SASO head"), organizations `pending`, presidency nominations
+  `pending`. Five SELECTs with the **same columns** joined by `UNION ALL`, then filtered and sorted in an outer SELECT.
+  Days waiting is `DATEDIFF(NOW(), sent_at)` on the database clock.
+- "Sent" is `submitted_at` for accreditations and `created_at` for organizations and nominations. Events and reports
+  have no "sent to SASO" time, so their `updated_at` is used (an endorsement also updates it). A `sent_to_saso_at`
+  column would make it exact; left out to keep the change small.
+- **Filters** (GET, bookmarkable): `type` must be a key of `KINDS`, `org` must be the id of a listed organization,
+  `sort` must be a key of `SORTS` (each maps to a fixed ORDER BY written in the model), `q` is a placeholder value
+  of at most 80 characters. An unknown value is **ignored** (the whole inbox shows), so nothing typed in the URL reaches
+  the SQL text and an old bookmark never breaks the page.
+- The link of each row is built in the route from the kind and the id; every target page checks the SASO role again.
+- **Access:** the route was already mounted with `requireRole('saso_moderator', 'saso_admin')`; students, officers and
+  the superadmin get 403. At most 200 rows are shown, with a note to use the filters.
