@@ -18,6 +18,10 @@
   <div class="page-heading">
     <div>
       <h1><%= event.title %></h1>
+      <%# Co-hosted events (C59): the lead first, then the organizations and groups that accepted %>
+      <% if (event.partner_label) { %>
+        <p class="page-lead"><%= event.org_acronym %> x <%= event.partner_label %></p>
+      <% } %>
     </div>
     <% if (event.status !== 'published') { %>
       <%- include('../partials/status-pill', { status: event.status }) %>

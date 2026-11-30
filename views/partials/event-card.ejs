@@ -13,7 +13,7 @@
   </span>
   <div class="event-card-body">
     <h3><%= e.title %></h3>
-    <span class="meta"><% if (e.org_acronym) { %><span class="tag"><%= e.org_acronym %></span> <% } %><%= formatDate(e.event_date) %> &middot; <%= formatTime(e.start_time) %> &middot; <%= e.venue || 'Venue to be announced' %></span>
+    <span class="meta"><% if (e.org_acronym) { %><span class="tag"><%= e.org_acronym %><%= e.partner_label ? ' x ' + e.partner_label : '' %></span> <% } %><%= formatDate(e.event_date) %> &middot; <%= formatTime(e.start_time) %> &middot; <%= e.venue || 'Venue to be announced' %></span>
     <% if (e.status === 'cancelled') { %>
       <span><%- include('status-pill', { status: 'cancelled' }) %></span>
     <% } else if (unlimited) { %>

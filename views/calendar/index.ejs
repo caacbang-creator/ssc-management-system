@@ -63,7 +63,7 @@
                     <a class="calendar-event<%= e.status === 'cancelled' ? ' calendar-cancelled' : '' %>" href="/events/<%= e.id %>">
                       <span class="calendar-time"><%= formatTime(e.start_time) %></span>
                       <%= e.title %>
-                      <span class="calendar-org"><%= e.org_acronym %><%= e.status === 'cancelled' ? ' · Cancelled' : '' %></span>
+                      <span class="calendar-org"><%= e.org_acronym %><%= e.partner_label ? ' x ' + e.partner_label : '' %><%= e.status === 'cancelled' ? ' · Cancelled' : '' %></span>
                     </a>
                   <% }) %>
                 <% } %>
@@ -85,7 +85,7 @@
           <li>
             <strong><%= formatDate(e.event_date) %></strong>, <%= formatTime(e.start_time) %> &middot;
             <a href="/events/<%= e.id %>"><%= e.title %></a>
-            <span class="meta"> &middot; <%= e.org_acronym %><%= e.status === 'cancelled' ? ' · Cancelled' : '' %></span>
+            <span class="meta"> &middot; <%= e.org_acronym %><%= e.partner_label ? ' x ' + e.partner_label : '' %><%= e.status === 'cancelled' ? ' · Cancelled' : '' %></span>
           </li>
         <% }) %>
       </ul>
