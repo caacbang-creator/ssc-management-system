@@ -4,7 +4,7 @@
 <main id="main" class="container error-wrap">
   <section class="card error-card">
     <img class="logo-img" src="/img/SSC.png" alt="" width="75" height="96">
-    <p class="eyebrow">Error 403</p>
+    <p class="eyebrow">Error <%= locals.status || 403 %></p>
     <h1><%= locals.reason ? 'This form could not be sent' : "This page isn't for your account" %></h1>
     <p><%= locals.reason || "It's only open to certain officers or office staff. If you think that's a mistake, contact the SASO office." %></p>
     <div class="action-row">

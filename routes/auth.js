@@ -170,12 +170,14 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
     loginLimiter.succeed(req, old.email);
 
     // New session id on login prevents session fixation. regenerate() empties the session,
-    // so the page to return to is read first.
+    // so the page to return to (and the light/dark choice, C54) is read first.
     const returnTo = safeReturnTo(req.session.returnTo);
+    const theme = req.session.theme;
     req.session.regenerate(async (err) => {
       if (err) return next(err);
       try {
         req.session.userId = user.id;
+        if (theme) req.session.theme = theme;   // a display preference only, not a secret
         req.session.flash = { type: 'success', message: 'You are now logged in.' };
         await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
         // A marker only (no id, no secret): if it is still here when the session is gone, the
@@ -202,9 +204,12 @@ router.post('/logout', async (req, res, next) => {
       return next(err);
     }
   }
-  // regenerate() destroys the old session (userId, CSRF token, everything) and starts an empty one
+  // regenerate() destroys the old session (userId, CSRF token, everything) and starts an empty one.
+  // Only the light/dark choice (C54) is carried over, so the page does not change colour on logout.
+  const theme = req.session.theme;
   req.session.regenerate((err) => {
     if (err) return next(err);
+    if (theme) req.session.theme = theme;
     res.clearCookie('ssc.seen');   // logged out on purpose: no "session expired" message later
     req.session.flash = { type: 'success', message: 'You have been logged out.' };
     res.redirect(303, '/');

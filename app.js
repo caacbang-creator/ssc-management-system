@@ -51,6 +51,7 @@ const formRoutes = require('./routes/forms');
 const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
+const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
 const organizationModel = require('./models/organizationModel');
@@ -214,6 +215,9 @@ app.use((req, res, next) => {
   res.locals.currentUrl = req.originalUrl;   // path + query, so the Menu button returns to the same view
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
+  // Light or dark theme (C54): only a saved, allowed value; null = nothing chosen, so the CSS
+  // follows the computer's own setting (prefers-color-scheme)
+  res.locals.theme = themeRoutes.THEMES.includes(req.session.theme) ? req.session.theme : null;
   next();
 });
 
@@ -248,6 +252,9 @@ app.use('/', authRoutes);
 
 // Privacy notice (RA 10173 right to be informed, FR-PRV-01)
 app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy notice' }));
+
+// The header's light / dark button (C54). Works with or without login.
+app.use('/theme', themeRoutes.router);
 
 // Public pages (no login)
 app.use('/about', aboutRoutes);
