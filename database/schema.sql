@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS review_history;
 DROP TABLE IF EXISTS president_nominations;
 DROP TABLE IF EXISTS event_waitlist;
 DROP TABLE IF EXISTS sessions;
@@ -691,6 +692,28 @@ CREATE TABLE accreditation_items (
   CONSTRAINT fk_accreditation_items_app FOREIGN KEY (accreditation_id)
     REFERENCES accreditations (id) ON DELETE CASCADE,
   CONSTRAINT fk_accreditation_items_receiver FOREIGN KEY (received_by)
+    REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- Review history (C57): every approve, return, endorse or reject of a record, one row each,
+-- so earlier remarks are kept (the record's own review_remarks column holds only the latest).
+-- item_id points into the table named by item_type, so it has no FOREIGN KEY; org_id does,
+-- and every read has "AND org_id = ?", so one organization never sees another's trail.
+CREATE TABLE review_history (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  item_type ENUM('announcement', 'event', 'financial_report', 'resolution', 'document', 'accreditation') NOT NULL,
+  item_id INT UNSIGNED NOT NULL,
+  org_id INT UNSIGNED NOT NULL,
+  reviewer_id INT UNSIGNED NULL,           -- NULL only if the account is later deleted
+  stage ENUM('organization', 'saso') NOT NULL,   -- who decided: the organization's reviewer or SASO
+  action ENUM('approved', 'returned', 'endorsed', 'rejected') NOT NULL,
+  remarks VARCHAR(500) NULL,               -- required for returned and rejected
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_review_history_item (item_type, item_id, created_at),
+  CONSTRAINT fk_review_history_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_review_history_reviewer FOREIGN KEY (reviewer_id)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
