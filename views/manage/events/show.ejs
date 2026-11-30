@@ -183,6 +183,65 @@
         <% } %>
       </div>
 
+      <%# Co-hosts and partners (C59). This organization is the LEAD: only it edits the event.
+          An invited organization accepts or declines on its own Co-hosted events page. %>
+      <% const partners = locals.partners || []; %>
+      <div class="card">
+        <h2 class="aside-title" id="partners-title">Co-hosts and partners</h2>
+        <% if (partners.length === 0) { %>
+          <p class="muted">Only <%= activeOrg.acronym %> runs this event.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% partners.forEach((p) => { %>
+              <li>
+                <strong><%= p.org_acronym || p.partner_name %></strong>
+                <span class="meta"><%= p.partner_type %><%= p.org_id ? '' : ' · outside group' %></span>
+                <span class="tag"><%= p.status === 'invited' ? 'Waiting for an answer' : (p.status === 'accepted' ? 'Accepted' : 'Declined') %></span>
+                <% if (locals.partnersOpen && canWrite) { %>
+                  <form method="post" action="/manage/events/<%= e.id %>/partners/<%= p.id %>/delete" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="link-button text-link">Remove<span class="visually-hidden"> <%= p.org_acronym || p.partner_name %></span></button>
+                  </form>
+                <% } %>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (partners.some((p) => p.status === 'invited')) { %>
+            <p class="hint">It goes to SASO only after every invited organization has answered.</p>
+          <% } %>
+        <% } %>
+
+        <% if (locals.partnersOpen && canWrite) { %>
+          <% const op = locals.oldPartner || {}; %>
+          <%- include('../../partials/form-errors', { errors: locals.partnerErrors || [] }) %>
+          <form method="post" action="/manage/events/<%= e.id %>/partners" novalidate class="section-gap-sm">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="partner_org">Invite an organization</label>
+              <select id="partner_org" name="partner_org">
+                <option value="">None (outside group below)</option>
+                <% (locals.partnerOrgs || []).forEach((o) => { %>
+                  <option value="<%= o.id %>"<% if (String(op.partner_org) === String(o.id)) { %> selected<% } %>><%= o.acronym %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="partner_name">Or an outside group <span class="optional">(optional)</span></label>
+              <input type="text" id="partner_name" name="partner_name" maxlength="150" value="<%= op.partner_name || '' %>" aria-describedby="partner-name-hint">
+              <p class="hint" id="partner-name-hint">A group not in this system, shown by name only.</p>
+            </div>
+            <div class="form-field">
+              <label for="partner_type">Role</label>
+              <select id="partner_type" name="partner_type">
+                <option value="co-host"<% if (op.partner_type !== 'partner') { %> selected<% } %>>Co-host (sees the registrations)</option>
+                <option value="partner"<% if (op.partner_type === 'partner') { %> selected<% } %>>Partner (named on the event)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm">Add</button>
+          </form>
+        <% } %>
+      </div>
+
       <%# President only (C23): leads to a confirmation page, nothing is deleted yet %>
       <% if (orgPosition === 'president' && ['published', 'completed', 'cancelled'].includes(e.status)) { %>
         <div class="card">

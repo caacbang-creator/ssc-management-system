@@ -4,9 +4,11 @@
 //   writers (PRO, President): create, edit, delete drafts, submit, complete, documentation
 //   reviewers (VP Internal, President): approve, return with remarks, cancel
 const express = require('express');
-const { notifyAuthor } = require('../notify');
+const { notify, notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
 const reviewHistoryModel = require('../models/reviewHistoryModel');
+const eventPartnerModel = require('../models/eventPartnerModel');
+const organizationModel = require('../models/organizationModel');
 const venueModel = require('../models/venueModel');
 const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
@@ -208,18 +210,31 @@ router.post('/', writersOnly, async (req, res, next) => {
   }
 });
 
+// The lead's event page. extra: { partnerErrors, oldPartner } after a refused partner form (C59).
+async function renderEventPage(req, res, status, event, extra = {}) {
+  // The attendance code is shown only here, to the organization's own officers
+  const attendanceCode = await attendanceModel.findCode(req.org.id, event.id);
+  // Organizations that can be invited: every public one except this organization itself
+  const partnerOrgs = (await organizationModel.listPublic()).filter((o) => o.id !== req.org.id);
+  res.status(status).render('manage/events/show', {
+    title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode,
+    reviewTrail: await reviewHistoryModel.listFor('event', event.id, req.org.id),
+    partners: await eventPartnerModel.listForEvent(event.id),
+    partnerOrgs,
+    partnerTypes: eventPartnerModel.TYPES,
+    partnersOpen: eventPartnerModel.OPEN_STATUSES.includes(event.status),
+    partnerErrors: extra.partnerErrors || [],
+    oldPartner: extra.oldPartner || { partner_type: 'co-host' }
+  });
+}
+
 // ---------- View one ----------
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
-    // The attendance code is shown only here, to the organization's own officers
-    const attendanceCode = await attendanceModel.findCode(req.org.id, id);
-    res.render('manage/events/show', {
-      title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode,
-      reviewTrail: await reviewHistoryModel.listFor('event', id, req.org.id)
-    });
+    await renderEventPage(req, res, 200, event);
   } catch (err) {
     next(err);
   }
@@ -328,6 +343,15 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
     if (taken) {
       req.session.flash = { type: 'error', message: taken };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    // Co-hosts (C59): SASO gets the proposal only after every invited organization answered
+    const unanswered = await eventPartnerModel.countUnanswered(id);
+    if (unanswered > 0) {
+      req.session.flash = {
+        type: 'error',
+        message: `${unanswered} invited organization${unanswered === 1 ? ' has' : 's have'} not answered yet. Wait for the answer, or remove the invitation, before sending it to SASO.`
+      };
       return res.redirect(303, `/manage/events/${id}`);
     }
     const changed = await eventModel.approve(req.org.id, id, req.user.id);
@@ -503,6 +527,93 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
     const changed = await eventModel.saveDocumentation(req.org.id, id, old.documentation);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Documentation can only be added to completed events.');
     req.session.flash = { type: 'success', message: 'Documentation saved. It is shown on the public event page.' };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Co-hosts and partners (C59): the LEAD organization's PRO / President ----------
+// The event must be this organization's own (findById with req.org.id): a co-host's officers get 404.
+// Partners change only while the event is a draft or waiting for the organization's approval.
+const PARTNER_CLOSED = 'Partners can only be changed while the event is a draft or waiting for approval.';
+
+router.post('/:id/partners', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event) return notFound(res);
+    if (!eventPartnerModel.OPEN_STATUSES.includes(event.status)) {
+      req.session.flash = { type: 'error', message: PARTNER_CLOSED };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    const old = {
+      partner_org: String(req.body.partner_org ?? '').trim(),
+      partner_name: String(req.body.partner_name ?? '').trim(),
+      partner_type: String(req.body.partner_type ?? '').trim()
+    };
+    const errors = [];
+    if (!eventPartnerModel.TYPES.includes(old.partner_type)) errors.push('Choose co-host or partner.');
+    const orgId = /^[1-9]\d*$/.test(old.partner_org) ? Number(old.partner_org) : null;
+    let invited = null;
+    if (old.partner_org !== '' && old.partner_name !== '') {
+      errors.push('Choose an organization OR type the name of an outside group, not both.');
+    } else if (old.partner_org !== '') {
+      if (orgId === req.org.id) {
+        errors.push('An organization cannot invite itself.');
+      } else {
+        // Allow-list: only an organization the public can see (accredited, not inactive)
+        invited = (await organizationModel.listPublic()).find((o) => o.id === orgId) || null;
+        if (!invited) errors.push('Choose an organization from the list.');
+      }
+    } else if (old.partner_name === '' || old.partner_name.length > 150) {
+      errors.push('Choose an organization, or type the name of an outside group (up to 150 characters).');
+    }
+    if (errors.length > 0) return renderEventPage(req, res, 422, event, { partnerErrors: errors, oldPartner: old });
+
+    try {
+      if (invited) await eventPartnerModel.inviteOrg(id, invited.id, old.partner_type, req.user.id);
+      else await eventPartnerModel.addOutside(id, old.partner_name, old.partner_type, req.user.id);
+    } catch (err) {
+      // UNIQUE (event_id, org_id) / (event_id, partner_name): the same partner twice
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      return renderEventPage(req, res, 422, event, {
+        partnerErrors: ['That organization or group is already a partner of this event.'], oldPartner: old
+      });
+    }
+    if (invited) {
+      // The invited organization's President and VP for Internal Affairs answer it
+      const answerers = await eventPartnerModel.listAnswerers(invited.id, req.app.locals.schoolYearOf());
+      for (const userId of answerers) {
+        await notify(userId, `${req.org.acronym} invited ${invited.acronym} to ${old.partner_type === 'co-host' ? 'co-host' : 'partner in'} "${event.title}".`,
+          '/manage/partner-events', ['Open Co-hosted events to accept or decline.']);
+      }
+    }
+    req.session.flash = {
+      type: 'success',
+      message: invited ? `${invited.acronym} was invited. It must accept or decline before the event goes to SASO.` : `${old.partner_name} was added as a ${old.partner_type}.`
+    };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/partners/:partnerId/delete', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const partnerId = parseId(req.params.partnerId);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event || !partnerId) return notFound(res);
+    const changed = await eventPartnerModel.remove(req.org.id, id, partnerId);
+    if (changed === 0) {
+      if (!eventPartnerModel.OPEN_STATUSES.includes(event.status)) {
+        req.session.flash = { type: 'error', message: PARTNER_CLOSED };
+        return res.redirect(303, `/manage/events/${id}`);
+      }
+      return notFound(res);
+    }
+    req.session.flash = { type: 'success', message: 'Partner removed.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
     next(err);
