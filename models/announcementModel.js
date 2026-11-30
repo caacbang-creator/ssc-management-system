@@ -21,6 +21,10 @@ function audienceFilter(viewer = {}) {
   return { sql: " AND (a.audience = 'all' OR a.org_id IN (?))", params: [orgIds] };
 }
 
+// Scheduled publishing (C56): an approved post with a future publish_at is still hidden.
+// NOW() is the database clock, so every page agrees on the moment it appears.
+const LIVE_NOW = ' AND (a.publish_at IS NULL OR a.publish_at <= NOW())';
+
 // ---------- Public (published only, from organizations the public may see) ----------
 // cover_path = the first poster (NULL when there is none); photo_count > 1 means a carousel.
 // orgId is optional: one organization's news, or every organization's (newest first).
@@ -30,7 +34,7 @@ function audienceFilter(viewer = {}) {
 async function listPublished(orgId = null, { q = '', limit = null, offset = 0, viewer = {} } = {}) {
   const audience = audienceFilter(viewer);
   const params = [PUBLIC_STATUSES, ...audience.params];
-  let where = `WHERE a.status = 'published' AND o.status IN (?)${audience.sql}`;
+  let where = `WHERE a.status = 'published' AND o.status IN (?)${LIVE_NOW}${audience.sql}`;
   if (orgId) {
     where += ' AND a.org_id = ?';
     params.push(orgId);
@@ -62,7 +66,8 @@ async function listPublished(orgId = null, { q = '', limit = null, offset = 0, v
   return rows;
 }
 
-// A members-only post that this viewer may not read is "not found" (404), like a draft (C55)
+// A members-only post that this viewer may not read (C55), or a post scheduled for later (C56),
+// is "not found" (404), like a draft
 async function findPublishedById(id, viewer = {}) {
   const audience = audienceFilter(viewer);
   const [rows] = await pool.query(
@@ -70,7 +75,7 @@ async function findPublishedById(id, viewer = {}) {
             a.org_id, o.acronym AS org_acronym, o.name AS org_name
      FROM announcements a
      JOIN organizations o ON o.id = a.org_id
-     WHERE a.id = ? AND a.status = 'published' AND o.status IN (?)${audience.sql}`,
+     WHERE a.id = ? AND a.status = 'published' AND o.status IN (?)${LIVE_NOW}${audience.sql}`,
     [id, PUBLIC_STATUSES, ...audience.params]
   );
   return rows[0] || null;
@@ -86,7 +91,8 @@ async function listForManage(orgId, status) {
     params.push(status);
   }
   const [rows] = await pool.query(
-    `SELECT a.id, a.title, a.category, a.audience, a.status, a.updated_at,
+    `SELECT a.id, a.title, a.category, a.audience, a.status, a.updated_at, a.publish_at,
+            (a.publish_at IS NOT NULL AND a.publish_at > NOW()) AS is_scheduled,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name
      FROM announcements a
      JOIN users u ON u.id = a.created_by
@@ -100,7 +106,8 @@ async function listForManage(orgId, status) {
 async function findById(orgId, id) {
   const [rows] = await pool.query(
     `SELECT a.id, a.org_id, a.created_by, a.title, a.category, a.audience, a.body, a.status, a.review_remarks,
-            a.news_date, a.published_at, a.created_at, a.updated_at,
+            a.news_date, a.published_at, a.publish_at, a.created_at, a.updated_at,
+            (a.publish_at IS NOT NULL AND a.publish_at > NOW()) AS is_scheduled,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name
      FROM announcements a
@@ -114,10 +121,10 @@ async function findById(orgId, id) {
 
 async function create(orgId, announcement, userId) {
   const [result] = await pool.query(
-    `INSERT INTO announcements (org_id, title, category, audience, body, news_date, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    `INSERT INTO announcements (org_id, title, category, audience, body, news_date, publish_at, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
     [orgId, announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, userId]
+      announcement.news_date, announcement.publishAt, userId]
   );
   return result.insertId;
 }
@@ -125,10 +132,10 @@ async function create(orgId, announcement, userId) {
 // Only drafts can be edited
 async function updateDraft(orgId, id, announcement) {
   const [result] = await pool.query(
-    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?
+    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?
      WHERE id = ? AND org_id = ? AND status = 'draft'`,
     [announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, id, orgId]
+      announcement.news_date, announcement.publishAt, id, orgId]
   );
   return result.affectedRows;
 }
@@ -137,11 +144,11 @@ async function updateDraft(orgId, id, announcement) {
 // status change happen in ONE query, so the public never sees unapproved text.
 async function updatePublished(orgId, id, announcement) {
   const [result] = await pool.query(
-    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?,
+    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?,
             status = 'pending', review_remarks = NULL
      WHERE id = ? AND org_id = ? AND status = 'published'`,
     [announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, id, orgId]
+      announcement.news_date, announcement.publishAt, id, orgId]
   );
   return result.affectedRows;
 }

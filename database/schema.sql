@@ -217,6 +217,8 @@ CREATE TABLE announcements (
   created_by INT UNSIGNED NOT NULL,
   reviewed_by INT UNSIGNED NULL,
   published_at DATETIME NULL,
+  -- scheduled publishing (C56): an approved post stays hidden until this moment; NULL = at once
+  publish_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_announcements_status (status, published_at),
