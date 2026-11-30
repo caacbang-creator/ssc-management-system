@@ -99,3 +99,6 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J3 | SSC PRO → New announcement; change the audience value to `everyone` with the browser's developer tools and save | 422 "Choose who can read this post", nothing saved | announcement-audience | |
 | TC-J4 | SSC PRO → New announcement with *Publish on* = tomorrow 09:00 → send; SSC President approves; open SSC News logged out | Officer page says "Scheduled … hidden from students until then"; News does not list it; its address is 404 | scheduled-publishing | |
 | TC-J5 | The same with *Publish on* = yesterday | 422 "must be in the future" | scheduled-publishing | |
+| TC-J6 | SSC VP returns "Call for student volunteers" with "add the date"; PRO sends it again; VP returns it with "add the venue" | The post's page shows *Review history* with both remarks, oldest first | review-history | |
+| TC-J7 | CCS-SC President types `/manage/announcements/<that id>` | 404; no remarks shown | review-history | |
+| TC-J8 | SASO staff returns an activity proposal with remarks; the organization's President opens the event | *Review history* shows "SASO: returned" with the remarks | review-history | |

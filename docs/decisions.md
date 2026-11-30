@@ -865,3 +865,28 @@ No new package, no timer or background job.
   a hidden-until time there would touch registration, the calendar and the venue check. Proposed only if SASO asks.
 
 **Existing databases:** `ALTER TABLE announcements ADD COLUMN publish_at DATETIME NULL AFTER published_at;`
+
+## C57 — Review history: every decision kept, not only the latest remark
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. No new package.
+
+- New table `review_history` (item_type, item_id, org_id, reviewer_id, stage, action, remarks, created_at).
+  - `item_type`: announcement, event, financial_report, resolution, document, accreditation.
+  - `stage`: `organization` (the VP Internal / President inside the organization) or `saso`.
+  - `action`: approved, returned, endorsed (SASO moderator), rejected (accreditation).
+- A route writes the row **right after its status change succeeded** (`affectedRows = 1`), so a refused action
+  (approving twice, returning a draft) never adds a row. Where: announcements, events, financial reports, resolutions
+  and documents (approve / publish / send to SASO, return), SASO reviews of events and financial reports (endorse,
+  approve, return) and accreditations (return, approve, reject). The audit log (C36) is unchanged; it records who did
+  what, this table keeps the **remarks** for the people working on the record.
+- The record's own `review_remarks` / `saso_remarks` columns still hold the latest remark, so nothing that reads them
+  changed.
+- **Shown** as "Review history" (oldest first) on the officer page of each record, on the SASO review page and on the
+  organization's accreditation page (`views/partials/review-history.ejs`, variable `reviewTrail`).
+- **Access:** `listFor(type, id, orgId)` always has `AND org_id = ?`. Officer pages pass `req.org.id` and already answer
+  404 for another organization's record; SASO pages pass the record's own `org_id`. `item_id` has no FOREIGN KEY
+  because it points into a different table for each type; `org_id` and `reviewer_id` have one.
+- Deleting a draft leaves its history rows (they are only read through the record, so they are never shown again).
+  Membership decisions, transactions and nominations are not included: they have no return-with-remarks loop.
+
+**Existing databases:** run the `CREATE TABLE review_history …` statement from `database/schema.sql`.

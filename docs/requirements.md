@@ -188,6 +188,7 @@ Each row's behaviour is a **default; confirm with SASO** (see the decision named
 |---|---|---|---|---|
 | FR-ANN-01 | When writing an announcement, the officer chooses its audience: **all students** or **members only**. A members-only post is shown only to logged-in **active** members of that organization (its officers included) and SASO staff; anyone else gets 404 by its URL and never sees it in a list. | Org PRO / President; students | Should | **Built (C55)** |
 | FR-ANN-02 | An announcement may have an optional **publish date and time** in the future. Once approved it stays hidden (not listed, 404 by URL) until that moment, then appears without anyone acting; officers see it marked "Scheduled". A time in the past is refused (422). | Org PRO / President | Should | **Built (C56)** |
+| FR-REV-01 | Every approve, return (with remarks), SASO endorse and reject of an announcement, event, financial report, resolution, document or accreditation is kept as its own row with who, when and the remarks. The record's page (officer and SASO) shows the whole trail, oldest first; another organization never sees it. | Org reviewers, SASO | Should | **Built (C57)** |
 
 ## 5. Non-functional requirements
 
