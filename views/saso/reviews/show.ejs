@@ -52,6 +52,44 @@
           <section class="card section-gap"><h2>Notes</h2><p class="keep-lines"><%= r.notes %></p></section>
         <% } %>
       <% } %>
+      <%# Co-hosts and partners (C61): the invited organization accepted; SASO verifies each one.
+          The activity can be approved only when none is still waiting for SASO. %>
+      <% if (kind === 'events' && (locals.partners || []).length > 0) { %>
+        <section class="card section-gap" aria-labelledby="partners-title">
+          <h2 id="partners-title">Co-hosts and partners</h2>
+          <%- include('../../partials/form-errors', { errors: locals.partnerErrors || [] }) %>
+          <ul class="plain-list">
+            <% partners.forEach((p) => { %>
+              <% const name = p.org_acronym || p.partner_name; %>
+              <li>
+                <p><strong><%= name %></strong> <span class="meta"><%= p.partner_type %><%= p.org_id ? '' : ' · outside group' %></span>
+                  <span class="tag"><%= p.status === 'invited' ? 'Not answered' : (p.status === 'declined' ? 'Declined' : 'Accepted') %></span>
+                  <% if (p.status === 'accepted') { %>
+                    <span class="tag"><%= p.saso_status === 'verified' ? 'Verified by SASO' : (p.saso_status === 'rejected' ? 'Rejected by SASO' : 'Waiting for SASO') %></span>
+                  <% } %>
+                </p>
+                <% if (p.saso_status === 'rejected' && p.saso_remarks) { %><p class="keep-lines meta"><%= p.saso_remarks %></p><% } %>
+                <% if (waiting && p.status === 'accepted' && p.saso_status === 'pending') { %>
+                  <div class="action-row">
+                    <form method="post" action="/saso/reviews/events/<%= r.id %>/partners/<%= p.id %>/verify" class="inline-form">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-secondary btn-sm">Verify<span class="visually-hidden"> <%= name %></span></button>
+                    </form>
+                  </div>
+                  <form method="post" action="/saso/reviews/events/<%= r.id %>/partners/<%= p.id %>/reject" novalidate class="section-gap-sm">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="form-field">
+                      <label for="partner-remarks-<%= p.id %>">Why reject <%= name %>?</label>
+                      <textarea id="partner-remarks-<%= p.id %>" name="remarks" rows="2" maxlength="400"><%= locals.partnerId === p.id ? partnerRemarks : '' %></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-sm">Reject<span class="visually-hidden"> <%= name %></span></button>
+                  </form>
+                <% } %>
+              </li>
+            <% }) %>
+          </ul>
+        </section>
+      <% } %>
       <p class="meta">
         Prepared by <%= r.author_name %><% if (r.reviewer_name) { %> &middot; approved in the organization by <%= r.reviewer_name %><% } %>
       </p>
@@ -76,8 +114,17 @@
             </form>
           <% } %>
           <% if (isAdmin && endorsed) { %>
-            <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/approve">
+            <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/approve" novalidate>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <% if (kind === 'events') { %>
+                <%# Optional conditions printed on the activity permit (C61) %>
+                <%- include('../../partials/form-errors', { errors: locals.approveErrors || [] }) %>
+                <div class="form-field">
+                  <label for="conditions">Conditions on the permit <span class="optional">(optional)</span></label>
+                  <textarea id="conditions" name="conditions" rows="2" maxlength="500" aria-describedby="conditions-hint"><%= locals.oldConditions || '' %></textarea>
+                  <p class="hint" id="conditions-hint">E.g. "Clean the venue by 6 PM." Printed on the permit.</p>
+                </div>
+              <% } %>
               <button type="submit" class="btn btn-primary"><%= kind === 'events' ? 'Approve and publish' : 'Acknowledge and publish' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
           <% } else if (isAdmin) { %>
