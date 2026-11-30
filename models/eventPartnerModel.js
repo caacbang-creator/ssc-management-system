@@ -120,6 +120,16 @@ async function isAcceptedPartner(orgId, eventId) {
   return rows.length > 0;
 }
 
+// True when ANY of these organizations accepted to co-host or partner this event (activity permit, C60)
+async function isAcceptedPartnerOfAny(eventId, orgIds) {
+  if (!orgIds || orgIds.length === 0) return false;
+  const [rows] = await pool.query(
+    "SELECT 1 FROM event_partners WHERE event_id = ? AND org_id IN (?) AND status = 'accepted' LIMIT 1",
+    [eventId, orgIds]
+  );
+  return rows.length > 0;
+}
+
 // The officers who answer for an organization: its active President and VP for Internal Affairs
 async function listAnswerers(orgId, schoolYear) {
   const [rows] = await pool.query(
@@ -133,5 +143,5 @@ async function listAnswerers(orgId, schoolYear) {
 module.exports = {
   TYPES, OPEN_STATUSES, PARTNER_LABEL_SQL, HOSTED_BY_SQL,
   listForEvent, inviteOrg, addOutside, remove, countUnanswered,
-  listForPartnerOrg, respond, findForPartnerOrg, isAcceptedPartner, listAnswerers
+  listForPartnerOrg, respond, findForPartnerOrg, isAcceptedPartner, isAcceptedPartnerOfAny, listAnswerers
 };

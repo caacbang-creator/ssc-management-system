@@ -283,12 +283,15 @@ CREATE TABLE events (
   created_by INT UNSIGNED NOT NULL,
   reviewed_by INT UNSIGNED NULL,
   saso_endorsed_by INT UNSIGNED NULL,    -- the SASO moderator who checked it; the SASO admin approves after
+  -- activity permit (C60): 'AP-2026-0001', given when SASO approves; UNIQUE so no number is used twice
+  permit_no VARCHAR(20) NULL,
   published_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_events_status_date (status, event_date),
   INDEX idx_events_org (org_id, status),
   INDEX idx_events_venue_date (venue_id, event_date),   -- venue conflict check (FR-ACT-01)
+  UNIQUE KEY uq_events_permit (permit_no),
   CONSTRAINT fk_events_org FOREIGN KEY (org_id)
     REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT chk_events_capacity CHECK (capacity IS NULL OR capacity > 0),

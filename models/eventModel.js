@@ -404,6 +404,53 @@ async function listRegistrantsForCoHost(orgId, eventId) {
   return rows;
 }
 
+// ---------- Activity permit (C60) ----------
+// An activity SASO approved has a permit: published and completed events, and cancelled ones
+// (the permit then says it is not valid). Drafts, pending and saso_review events have none.
+const PERMIT_STATUSES = ['published', 'completed', 'cancelled'];
+
+// Gives the event the next permit number of this year, e.g. 'AP-2026-0007', if it has none yet.
+// The number is the highest of the year + 1. If two approvals pick the same number at the same
+// moment, UNIQUE (permit_no) refuses the second (ER_DUP_ENTRY) and it simply tries again.
+async function assignPermitNo(eventId) {
+  const prefix = `AP-${new Date().getFullYear()}-`;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const [rows] = await pool.query(
+      'SELECT MAX(CAST(SUBSTRING(permit_no, 9) AS UNSIGNED)) AS last FROM events WHERE permit_no LIKE ?',
+      [`${prefix}%`]
+    );
+    const permitNo = `${prefix}${String(Number(rows[0].last || 0) + 1).padStart(4, '0')}`;
+    try {
+      const [result] = await pool.query(
+        'UPDATE events SET permit_no = ? WHERE id = ? AND permit_no IS NULL AND status IN (?)',
+        [permitNo, eventId, PERMIT_STATUSES]
+      );
+      return result.affectedRows;
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY' || attempt === 3) throw err;
+    }
+  }
+  return 0;
+}
+
+// Everything printed on the permit. approver_name = the SASO head who approved it (review history, C57).
+async function findForPermit(eventId) {
+  const [rows] = await pool.query(
+    `SELECT e.id, e.title, e.event_date, e.start_time, e.end_time, e.venue, e.status, e.permit_no,
+            e.published_at, e.capacity, ${ORG_COLUMNS}, ${PARTNER_LABEL_SQL},
+            CONCAT(en.first_name, ' ', en.last_name) AS endorser_name,
+            (SELECT CONCAT(u.first_name, ' ', u.last_name) FROM review_history h JOIN users u ON u.id = h.reviewer_id
+             WHERE h.item_type = 'event' AND h.item_id = e.id AND h.stage = 'saso' AND h.action = 'approved'
+             ORDER BY h.id DESC LIMIT 1) AS approver_name
+     FROM events e
+     JOIN organizations o ON o.id = e.org_id
+     LEFT JOIN users en ON en.id = e.saso_endorsed_by
+     WHERE e.id = ? AND e.status IN (?)`,
+    [eventId, PERMIT_STATUSES]
+  );
+  return rows[0] || null;
+}
+
 // ---------- Day-before reminders (C49) ----------
 // Registrations for a published event happening TOMORROW whose reminder was not sent yet
 async function listDueReminders() {
@@ -429,6 +476,9 @@ async function markReminded(registrationId) {
 }
 
 module.exports = {
+  PERMIT_STATUSES,
+  assignPermitNo,
+  findForPermit,
   findForCoHost,
   listRegistrantsForCoHost,
   listDueReminders,
