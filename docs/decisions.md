@@ -912,3 +912,34 @@ which kinds belong in it. No new package, no new table.
 - The link of each row is built in the route from the kind and the id; every target page checks the SASO role again.
 - **Access:** the route was already mounted with `requireRole('saso_moderator', 'saso_admin')`; students, officers and
   the superadmin get 403. At most 200 rows are shown, with a note to use the filters.
+
+## C59 — Co-hosted events
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
+(who answers an invitation, whether partners see registrations). No new package.
+
+- New table `event_partners` (event_id, org_id **or** partner_name, partner_type `co-host` / `partner`, status
+  `invited` / `accepted` / `declined`, invited_by, responded_by, responded_at). `UNIQUE (event_id, org_id)` and
+  `UNIQUE (event_id, partner_name)` stop duplicates; a CHECK makes sure exactly one of org_id / partner_name is set.
+- **Lead organization** = the event's own `org_id`. Nothing about the event's ownership changed: every existing
+  `/manage/events` query still has `AND org_id = ?`, so **only the lead edits** and a co-host gets **404** on the lead's
+  edit, approve or delete URLs.
+- **Inviting** (lead PRO / President, on the event page, while the event is draft or pending): an organization from
+  the public list (allow-list; itself refused, 422) or an outside group by name (text only, default E10-a: nobody can
+  answer for it, so it is accepted at once). A duplicate is caught from `ER_DUP_ENTRY` → 422. The invited
+  organization's President and VP Internal get a notification.
+- **Answering** (`/manage/partner-events`, invited organization's VP Internal or President): `respond()` has
+  `org_id = ?` and `status = 'invited'` in its WHERE, so another organization's invitation is a 404 and answering twice
+  changes nothing.
+- **SASO waits:** the lead's "Approve and send to SASO" is refused while any invitation is `invited` (a message
+  says how many). The same rule is inside the SQL of `eventModel.approve` (`AND NOT EXISTS (… status = 'invited')`),
+  so it holds even if an invitation is added at the same moment.
+- **Co-hosts** see the event and its registrants (read only) at `/manage/partner-events/events/:id`;
+  `findForCoHost` JOINs `event_partners` with the organization and `status = 'accepted'`, so anyone else gets 404.
+  A `partner` is named on the event but does not see the registrants.
+- **Public:** `PARTNER_LABEL_SQL` adds the accepted partners to every public event query; cards, the calendar and the
+  event page show "CCS-SC x CTDE-SC". An organization's events page and calendar filter include the events it
+  accepted to co-host.
+- SASO's review, the venue check and registration are unchanged (they use the lead's event row).
+
+**Existing databases:** run the `CREATE TABLE event_partners …` statement from `database/schema.sql`.

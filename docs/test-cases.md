@@ -106,3 +106,8 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J10 | Inbox: Type = Activity proposal, Organization = CCS-SC; then search `zzzz` | Only CCS-SC proposals; then "Nothing waiting matches these filters." | saso-inbox | |
 | TC-J11 | Type `/saso?type=passwords&org=abc` | The whole inbox (unknown filters ignored), no error | saso-inbox | |
 | TC-J12 | Log in as Aisha and type `/saso` | 403 | saso-inbox | |
+| TC-J13 | CCS-SC President → a pending event → *Co-hosts and partners*: choose CCS-SC itself; then CTDE-SC twice | 422 "cannot invite itself"; CTDE-SC invited once; the second time 422 "already a partner" | cohost-events | |
+| TC-J14 | CCS-SC President → *Approve and send to SASO* while CTDE-SC has not answered | Stays pending; message "1 invited organization has not answered yet" | cohost-events | |
+| TC-J15 | CTDE-SC President types `/manage/events/<that id>/edit` | 404 | cohost-events | |
+| TC-J16 | CTDE-SC President → Menu → *Co-hosted events* → Accept; open the event | Registrations table; the lead can now send it to SASO | cohost-events | |
+| TC-J17 | After SASO approves it, open the public event page and CTDE-SC's events page | "CCS-SC x CTDE-SC" under the title; listed on CTDE-SC's events | cohost-events | |
