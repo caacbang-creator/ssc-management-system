@@ -5,6 +5,7 @@ const announcementModel = require('../models/announcementModel');
 const announcementPhotoModel = require('../models/announcementPhotoModel');
 const announcementVideoModel = require('../models/announcementVideoModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
+const { viewerOf } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -20,7 +21,7 @@ function readListQuery(query) {
 router.get('/', publicOrg, async (req, res, next) => {
   try {
     const { q, page, limit, offset } = readListQuery(req.query);
-    const rows = await announcementModel.listPublished(req.publicOrg.id, { q, limit, offset });
+    const rows = await announcementModel.listPublished(req.publicOrg.id, { q, limit, offset, viewer: viewerOf(req) });
     res.render('announcements/index', {
       title: `${req.publicOrg.acronym} news`, announcements: rows.slice(0, PAGE_SIZE), q, page, hasNext: rows.length > PAGE_SIZE
     });
@@ -32,8 +33,9 @@ router.get('/', publicOrg, async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const id = /^[1-9]\d*$/.test(req.params.id) ? Number(req.params.id) : null;
-    // Drafts and pending announcements are "not found" to the public
-    const announcement = id ? await announcementModel.findPublishedById(id) : null;
+    // Drafts, pending announcements and members-only posts of an organization the viewer is not an
+    // active member of (C55) are all "not found": the page does not even admit the post exists
+    const announcement = id ? await announcementModel.findPublishedById(id, viewerOf(req)) : null;
     if (!announcement) {
       return res.status(404).render('errors/404', { title: 'Page not found' });
     }

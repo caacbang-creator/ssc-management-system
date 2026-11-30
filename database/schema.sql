@@ -207,6 +207,9 @@ CREATE TABLE announcements (
   org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   category ENUM('general', 'academic', 'advisory', 'opportunity') NOT NULL DEFAULT 'general',
+  -- who may read it once published (C55): everyone, or only the organization's active members
+  -- (its officers and SASO staff can always read it)
+  audience ENUM('all', 'members') NOT NULL DEFAULT 'all',
   body TEXT NOT NULL,
   news_date DATE NOT NULL,                -- the date shown on the post, set by the PRO (C24)
   status ENUM('draft', 'pending', 'published') NOT NULL DEFAULT 'draft',

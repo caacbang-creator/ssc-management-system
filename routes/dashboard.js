@@ -11,6 +11,7 @@ const duesModel = require('../models/duesModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 const organizationModel = require('../models/organizationModel');
+const { viewerOf } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -109,7 +110,8 @@ router.get('/dashboard', async (req, res, next) => {
     // Only the student's own organizations (C46): the SSC (every student's council) and the ones they are an active member of
     const myOrgIds = new Set([organizationModel.SSC_ORG_ID,
       ...(res.locals.memberships || []).filter((m) => m.status === 'active').map((m) => m.org_id)]);
-    const announcements = (await announcementModel.listPublished()).filter((a) => myOrgIds.has(a.org_id)).slice(0, 3);
+    const announcements = (await announcementModel.listPublished(null, { viewer: viewerOf(req) }))
+      .filter((a) => myOrgIds.has(a.org_id)).slice(0, 3);
     const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published' && myOrgIds.has(e.org_id));
 
     // The soonest event gets a spotlight card; is this user already registered?
@@ -180,7 +182,7 @@ router.get('/my-organizations', async (req, res, next) => {
     for (const m of res.locals.memberships || []) {
       const org = await organizationModel.findPublicById(m.org_id);
       if (!org) continue;   // a pending (not yet accredited) organization has no public page
-      const news = m.status === 'active' ? (await announcementModel.listPublished(org.id, { limit: 2 })) : [];
+      const news = m.status === 'active' ? (await announcementModel.listPublished(org.id, { limit: 2, viewer: viewerOf(req) })) : [];
       organizations.push({ org, membership: m, news });
     }
     res.render('dashboard/my-organizations', { title: 'My organizations', organizations });

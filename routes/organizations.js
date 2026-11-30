@@ -6,7 +6,7 @@ const orgMemberModel = require('../models/orgMemberModel');
 const officerModel = require('../models/officerModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
-const { requireLogin } = require('../middleware/auth');
+const { requireLogin, viewerOf } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -42,7 +42,7 @@ router.get('/:id', async (req, res, next) => {
     res.locals.publicOrg = org;   // shows this organization's menu bar (nav.ejs)
 
     const officers = await officerModel.listAll(org.id);
-    const announcements = (await announcementModel.listPublished(org.id)).slice(0, 3);
+    const announcements = (await announcementModel.listPublished(org.id, { viewer: viewerOf(req) })).slice(0, 3);
     const events = (await eventModel.listUpcoming(org.id)).slice(0, 3);
     // The visitor's own membership this year, if any (shown instead of the Join button)
     const membership = (res.locals.memberships || []).find((m) => m.org_id === org.id) || null;

@@ -40,6 +40,7 @@ async function loadUser(req, res, next) {
   req.user = null;
   req.org = null;
   req.sscPosition = null;
+  req.memberOrgIds = [];   // organizations where the user is an ACTIVE member (C55)
   res.locals.currentUser = null;
   res.locals.memberships = [];
   res.locals.officerOrgs = [];
@@ -69,6 +70,7 @@ async function loadUser(req, res, next) {
     }
     const ssc = active.find((m) => m.org_id === SSC_ORG_ID);
     req.sscPosition = ssc ? ssc.position : null;
+    req.memberOrgIds = active.map((m) => m.org_id);
 
     req.user = user;
     res.locals.currentUser = user;
@@ -122,4 +124,15 @@ function requireSscRole(...positions) {
 // Any SSC officer (office check-in, C25): members, students, SASO and superadmin are refused.
 const requireOfficer = requireSscRole(...orgMemberModel.OFFICER_POSITIONS);
 
-module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer };
+const SASO_ROLES = ['saso_moderator', 'saso_admin'];
+
+// Who is looking at members-only content (C55). Read fresh on every request by loadUser,
+// never from a form or URL. A visitor who is not logged in is a member of nothing.
+function viewerOf(req) {
+  return {
+    isSaso: Boolean(req.user && SASO_ROLES.includes(req.user.role)),
+    memberOrgIds: req.memberOrgIds || []
+  };
+}
+
+module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES };

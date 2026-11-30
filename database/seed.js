@@ -269,6 +269,13 @@ async function main() {
         );
       }
     }
+    // A members-only post (C55): only active SSC members, its officers and SASO can read it
+    await conn.query(
+      `INSERT INTO announcements (org_id, title, category, audience, body, news_date, status, created_by, reviewed_by, published_at)
+       VALUES (?, ?, 'general', 'members', ?, ?, 'published', ?, ?, NOW())`,
+      [SSC, 'Members meeting: officer reports', 'Fake demo text. All SSC members: the officers report on the first semester.',
+        dayFromToday(-60), pro, vpInternal]
+    );
     await conn.query(
       `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by)
        VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
