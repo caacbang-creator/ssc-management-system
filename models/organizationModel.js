@@ -12,7 +12,7 @@ const STATUSES = ['pending', 'active', 'probation', 'suspended', 'inactive'];
 const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];
 
 const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.status_reason, o.status_changed_at, o.description,
-  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.created_at, o.updated_at`;
+  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.semester_dues, o.created_at, o.updated_at`;
 
 // Public directory, with an optional category (already allow-listed) and name search
 async function listPublic(category = '', search = '') {

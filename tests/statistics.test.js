@@ -46,7 +46,7 @@ describe('statistics and ranking pages (C70)', () => {
     const mod = await login('sasoModerator');
     const stats = await mod.get('/saso/statistics');
     expect(stats.status).toBe(200);
-    expect(stats.text).toContain('CCS-SC');
+    expect(stats.text).toContain('CCS-CSC');
     const ranking = await mod.get('/saso/statistics/ranking');
     expect(ranking.status).toBe(200);
     expect(ranking.text).toContain('How the score is counted');
@@ -85,11 +85,11 @@ describe('statistics and ranking pages (C70)', () => {
     const head = await login('sasoAdmin');
     const compliance = async () => {
       const csv = (await head.get('/saso/statistics/ranking/csv')).text;
-      const line = csv.split('\r\n').find((l) => l.includes('"CCS-SC"'));
+      const line = csv.split('\r\n').find((l) => l.includes('"CCS-CSC"'));
       return Number(line.split(',')[4].replace(/"/g, ''));
     };
     const before = await compliance();
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     await post(head, '/saso/violations', {
       org_id: String(ccs.id), kind: 'violation', title: 'Unapproved activity', details: 'Held without a permit.',
       incident_date: new Date().toISOString().slice(0, 10), sanction_until: ''

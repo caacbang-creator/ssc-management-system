@@ -21,7 +21,7 @@ describe('organization profile', () => {
       description: 'Computing students building useful things together.', adviserName: 'Sample Adviser', adviserEmail: 'adviser.ccs.demo@cspc.edu.ph'
     });
     expect(res.status).toBe(303);
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     expect((await request(app).get(`/orgs/${ccs.id}`)).text).toContain('Computing students building useful things together.');
   });
   it('a bad adviser e-mail is 422 and keeps what was typed', async () => {
@@ -32,8 +32,8 @@ describe('organization profile', () => {
   it('only the President, of their own organization: the name and acronym are never changed here', async () => {
     expect((await (await login('ccsTreasurer')).get('/manage/org-profile')).status).toBe(403);
     await post(await login('ccsPresident'), '/manage/org-profile', { description: 'x', name: 'Hacked Name', acronym: 'HACK', org_id: '1' });
-    const ccs = await one("SELECT name, acronym FROM organizations WHERE acronym = 'CCS-SC'");
-    expect(ccs.name).toBe('College of Computer Studies Student Council');
+    const ccs = await one("SELECT name, acronym FROM organizations WHERE acronym = 'CCS-CSC'");
+    expect(ccs.name).toBe('College of Computer Studies - College Student Council');
     const ssc = await one('SELECT description FROM organizations WHERE id = 1');
     expect(ssc.description).not.toBe('x');
   });
@@ -45,7 +45,7 @@ describe('logo', () => {
     const res = await mika.post('/manage/org-profile/logo').field('_csrf', mika.csrf)
       .attach('photo', PNG, { filename: 'logo.png', contentType: 'image/png' });
     expect(res.status).toBe(303);
-    const ccs = await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-CSC'");
     expect(ccs.logo_path).toMatch(/^\/uploads\/logos\/\d+-[0-9a-f]{12}\.png$/);
     expect((await request(app).get('/orgs')).text).toContain(ccs.logo_path);
   });
@@ -67,9 +67,9 @@ describe('logo', () => {
     expect(res.status).toBe(403);
   });
   it('removing the logo shows the acronym again and deletes the file', async () => {
-    const before = (await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-SC'")).logo_path;
+    const before = (await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-CSC'")).logo_path;
     await post(await login('ccsPresident'), '/manage/org-profile/logo/remove');
-    expect((await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-SC'")).logo_path).toBeNull();
+    expect((await one("SELECT logo_path FROM organizations WHERE acronym = 'CCS-CSC'")).logo_path).toBeNull();
     await new Promise((ok) => setTimeout(ok, 200));
     expect(fs.existsSync(path.join(__dirname, '..', 'public', before))).toBe(false);
   });

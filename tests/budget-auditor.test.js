@@ -20,7 +20,7 @@ async function pendingReport(orgId, title, createdBy) {
 const status = async (id) => one('SELECT status, audited_at, audit_remarks FROM financial_reports WHERE id = ?', [id]);
 
 beforeAll(async () => {
-  ccs = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'")).id;
+  ccs = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'")).id;
   ssc = (await one("SELECT id FROM organizations WHERE acronym = 'SSC'")).id;
   mika = (await one("SELECT id FROM users WHERE email = 'mika.delapena@my.cspc.edu.ph'")).id;
   paolo = (await one("SELECT id FROM users WHERE email = 'paolo.reyes@my.cspc.edu.ph'")).id;
@@ -35,7 +35,7 @@ describe('the Auditor position (C69)', () => {
     reportId = await pendingReport(ccs, 'Sports Fest Liquidation', mika);
   });
   it('the Auditor reads reports but cannot create, send or return them (403)', async () => {
-    const auditor = await login('member');   // Paolo, now CCS-SC Auditor
+    const auditor = await login('member');   // Paolo, now CCS-CSC Auditor
     await post(auditor, '/preferences/organization', { orgId: String(ccs) });
     expect((await auditor.get('/manage/financial-reports')).status).toBe(200);
     expect((await post(auditor, '/manage/financial-reports', { title: 'x' })).status).toBe(403);
@@ -123,14 +123,14 @@ describe('budget proposals (C69)', () => {
   });
   it('SASO: a moderator cannot approve (403); returning needs remarks (422)', async () => {
     const mod = await login('sasoModerator');
-    expect((await mod.get('/saso/budgets')).text).toContain('CCS-SC');
+    expect((await mod.get('/saso/budgets')).text).toContain('CCS-CSC');
     expect((await post(mod, `/saso/budgets/${ccs}/${year}/approve`)).status).toBe(403);
     expect((await post(mod, `/saso/budgets/${ccs}/${year}/return`, { remarks: '' })).status).toBe(422);
   });
   it('returned with remarks: the President is told and can change it and send it again', async () => {
     await post(await login('sasoModerator'), `/saso/budgets/${ccs}/${year}/return`, { remarks: 'Add a line for the general assembly.' });
     expect(await budget(ccs)).toMatchObject({ status: 'returned', saso_remarks: 'Add a line for the general assembly.' });
-    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO returned the CCS-SC budget proposal%'", [mika]);
+    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO returned the CCS-CSC budget proposal%'", [mika]);
     expect(Number(n.n)).toBe(1);
     await post(await login('ccsTreasurer'), '/manage/financial-reports/budget/items', { item: 'General assembly', amount: '5000' });
     await post(await login('ccsPresident'), '/manage/financial-reports/budget/submit');

@@ -37,7 +37,7 @@
               <thead><tr><th scope="col">Name</th><th scope="col">Student number</th><th scope="col">Position</th></tr></thead>
               <tbody>
                 <% members.forEach((m) => { %>
-                  <tr><td><%= m.first_name %> <%= m.last_name %></td><td><%= m.student_no %></td><td><%= positionLabels[m.position] %></td></tr>
+                  <tr><td><%= m.first_name %> <%= m.last_name %></td><td><%= m.student_no %></td><td><%= positionTitle(m.position, org) %></td></tr>
                 <% }) %>
               </tbody>
             </table>

@@ -8,13 +8,13 @@ afterAll(() => pool.end());
 describe('memos (FR-MEM-01/02)', () => {
   let memoId, ccsId;
   beforeAll(async () => {
-    ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'")).id;
+    ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'")).id;
   });
   it('a memo needs a title, text and at least one organization (422)', async () => {
     const res = await post(await login('sasoModerator'), '/saso/memos', { title: '', body: '', audience: 'selected' });
     expect(res.status).toBe(422);
   });
-  it('SASO staff sends a memo to CCS-SC only; an unknown organization id in the form is ignored', async () => {
+  it('SASO staff sends a memo to CCS-CSC only; an unknown organization id in the form is ignored', async () => {
     const res = await post(await login('sasoModerator'), '/saso/memos', {
       title: 'Submit your plan of activities', body: 'Please send your plan by Friday.', audience: 'selected', orgIds: [String(ccsId), '99999']
     });
@@ -23,7 +23,7 @@ describe('memos (FR-MEM-01/02)', () => {
     const recipients = (await pool.query('SELECT org_id FROM memo_recipients WHERE memo_id = ?', [memoId]))[0];
     expect(recipients.map((r) => r.org_id)).toEqual([ccsId]);
   });
-  it('the CCS-SC President is notified and acknowledges once', async () => {
+  it('the CCS-CSC President is notified and acknowledges once', async () => {
     const mika = await login('ccsPresident');
     expect((await mika.get('/notifications')).text).toContain('Submit your plan of activities');
     expect((await post(mika, `/manage/memos/${memoId}/acknowledge`)).status).toBe(303);
@@ -69,7 +69,7 @@ describe('semester report (FR-RPT-01/02)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toContain('attachment');
-    expect(res.text).toContain('College of Computer Studies Student Council');
+    expect(res.text).toContain('College of Computer Studies - College Student Council');
     expect(res.text).not.toMatch(/@|Reyes|Dela Pe/);
   });
 });

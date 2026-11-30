@@ -102,7 +102,7 @@ describe('accreditation (C35)', () => {
 
 describe('registry and accounts: invalid forms re-render with 422', () => {
   it('a new organization with a used acronym', async () => {
-    const res = await post(await login('sasoAdmin'), '/saso/organizations', { name: 'Another Name', acronym: 'CCS-SC', category: 'academic' });
+    const res = await post(await login('sasoAdmin'), '/saso/organizations', { name: 'Another Name', acronym: 'CCS-CSC', category: 'academic' });
     expect(res.status).toBe(422);
     expect(res.text).toContain('already used');
   });

@@ -35,7 +35,7 @@
     <div>
       <h1><%= hello %>, <%= currentUser.first_name %></h1>
       <p class="meta">
-        <% if (activeOrg) { %><%= positionLabels[activeOrg.position] %>, <%= activeOrg.acronym %><% } else { %><%= roleLabels[currentUser.role] %><% } %>
+        <% if (activeOrg) { %><%= positionTitle(activeOrg.position, activeOrg) %>, <%= activeOrg.acronym %><% } else { %><%= roleLabels[currentUser.role] %><% } %>
         &middot; <%= todayText %>
       </p>
     </div>

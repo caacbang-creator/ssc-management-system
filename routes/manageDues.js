@@ -2,6 +2,7 @@
 // Mounted in app.js with requireOrgRole('treasurer', 'president'). Every query uses req.org.id.
 const express = require('express');
 const duesModel = require('../models/duesModel');
+const organizationModel = require('../models/organizationModel');
 const auditModel = require('../models/auditModel');
 
 const router = express.Router();
@@ -27,8 +28,11 @@ async function renderPage(req, res, status, errors, old = {}) {
   const members = await duesModel.listForOrg(req.org.id, schoolYear);
   const paid = members.filter((m) => m.amount !== null);
   const total = paid.reduce((sum, m) => sum + Number(m.amount), 0);
+  // C71: the fee set in the council's Constitution and By-Laws, if known (pre-fills each amount)
+  const org = await organizationModel.findById(req.org.id);
+  const fee = org && org.semester_dues !== null ? Number(org.semester_dues) : null;
   res.status(status).render('manage/dues/index', {
-    title: `${req.org.acronym} membership dues`, members, schoolYear, paidCount: paid.length, total, errors, old, today: today()
+    title: `${req.org.acronym} membership dues`, members, schoolYear, paidCount: paid.length, total, errors, old, today: today(), fee
   });
 }
 

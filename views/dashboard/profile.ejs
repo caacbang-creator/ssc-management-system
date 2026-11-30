@@ -28,7 +28,7 @@
         <% memberships.forEach((m) => { %>
           <li>
             <a href="/orgs/<%= m.org_id %>"><%= m.org_name %> (<%= m.org_acronym %>)</a>
-            &middot; <%= positionLabels[m.position] || m.position %>
+            &middot; <%= positionTitle(m.position, m) %>
             <%- include('../partials/status-pill', { status: m.status }) %>
             <% if (m.status === 'active') { %>
               <% const paid = (locals.dues || []).find((d) => d.org_id === m.org_id); %>

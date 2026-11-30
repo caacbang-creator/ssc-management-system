@@ -4,7 +4,7 @@ const { pool, login, post, one, resetDatabase } = require('./helpers');
 let ccsId, ccsConcernId;
 beforeAll(async () => {
   await resetDatabase();
-  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'")).id;
+  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'")).id;
 });
 afterAll(() => pool.end());
 
@@ -15,7 +15,7 @@ describe('sending a concern to a council', () => {
     const res = await (await login('student')).get(`/concerns/new?org=${ccsId}`);
     expect(res.text).toMatch(new RegExp(`<option value="${ccsId}" selected>`));
   });
-  it('a student sends one to CCS-SC', async () => {
+  it('a student sends one to CCS-CSC', async () => {
     const res = await post(await login('student'), '/concerns', concern(ccsId, 'Lab 3 aircon is broken'));
     expect(res.status).toBe(303);
     const row = await one("SELECT id, org_id FROM concerns WHERE subject = 'Lab 3 aircon is broken'");
@@ -32,7 +32,7 @@ describe('sending a concern to a council', () => {
 });
 
 describe('each council sees only its own', () => {
-  it('the CCS-SC President sees it; the SSC officers do not', async () => {
+  it('the CCS-CSC President sees it; the SSC officers do not', async () => {
     const mika = await login('ccsPresident');
     expect((await mika.get('/manage/concerns')).text).toContain('Lab 3 aircon is broken');
     const sscPro = await login('sscPro');
@@ -41,14 +41,14 @@ describe('each council sees only its own', () => {
     await post(sscPro, `/manage/concerns/${ccsConcernId}/review`);
     expect((await one('SELECT status FROM concerns WHERE id = ?', [ccsConcernId])).status).toBe('submitted');
   });
-  it('the CCS-SC President moves it through the steps and the student is told who answered', async () => {
+  it('the CCS-CSC President moves it through the steps and the student is told who answered', async () => {
     const mika = await login('ccsPresident');
     await post(mika, `/manage/concerns/${ccsConcernId}/review`);
     await post(mika, `/manage/concerns/${ccsConcernId}/respond`, { response: 'A technician is coming on Monday.' });
     expect((await one('SELECT status FROM concerns WHERE id = ?', [ccsConcernId])).status).toBe('responded');
     const aisha = await one("SELECT id FROM users WHERE email = 'aisha.mamalinta@my.cspc.edu.ph'");
     const note = await one('SELECT message FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1', [aisha.id]);
-    expect(note.message).toBe(`CCS-SC answered your concern ${(await one('SELECT reference_no FROM concerns WHERE id = ?', [ccsConcernId])).reference_no}.`);
+    expect(note.message).toBe(`CCS-CSC answered your concern ${(await one('SELECT reference_no FROM concerns WHERE id = ?', [ccsConcernId])).reference_no}.`);
   });
   it('a treasurer is refused (403) and the old SSC concerns still belong to the SSC', async () => {
     expect((await (await login('ccsTreasurer')).get('/manage/concerns')).status).toBe(403);

@@ -100,6 +100,7 @@ CREATE TABLE organizations (
   adviser_email VARCHAR(120) NULL,
   logo_path VARCHAR(255) NULL,             -- directory logo (FR-DIR-01); NULL = acronym badge
   cover_path VARCHAR(255) NULL,            -- C66: wide cover photo on the organization page; NULL = none
+  semester_dues DECIMAL(10, 2) NULL,       -- C71: membership fee per semester from its constitution; NULL = not set
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_organizations_name (name),

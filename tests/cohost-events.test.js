@@ -9,7 +9,7 @@ let eventId;
 
 beforeAll(async () => {
   await resetDatabase();
-  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
   ctde = await one("SELECT id FROM organizations WHERE acronym = 'CTDE-SC'");
   const author = await one("SELECT user_id FROM org_members WHERE org_id = ? AND position = 'president' LIMIT 1", [ccs.id]);
   const [r] = await pool.query(
@@ -166,7 +166,7 @@ describe('SASO verifies every partner (C61)', () => {
     expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`, { conditions: 'Clean the venue by 6 PM.' })).status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('published');
     const page = await request(app).get(`/events/${eventId}`);
-    expect(page.text).toContain('CCS-SC x CTDE-SC x Rotaract Club of Nabua');
+    expect(page.text).toContain('CCS-CSC x CTDE-SC x Rotaract Club of Nabua');
     expect(page.text).not.toContain('x SSC');
     expect((await request(app).get(`/events?org=${ctde.id}`)).text).toContain('Joint coding and teaching fair');
     expect((await request(app).get('/events?org=1')).text).not.toContain('Joint coding and teaching fair');

@@ -6,7 +6,7 @@ const year = () => app.locals.schoolYearOf();
 
 beforeAll(async () => {
   await resetDatabase();
-  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'")).id;
+  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'")).id;
   rafaelId = (await one("SELECT id FROM users WHERE email = 'rafael.odicta@my.cspc.edu.ph'")).id;
   mikaId = (await one("SELECT id FROM users WHERE email = 'mika.delapena@my.cspc.edu.ph'")).id;
   rafaelMemberId = (await one('SELECT id FROM org_members WHERE org_id = ? AND user_id = ? AND school_year = ?', [ccsId, rafaelId, year()])).id;
@@ -73,7 +73,7 @@ describe('the SASO head decides', () => {
     expect(await positionOf(mikaId)).toBe('member');
     expect((await post(head, `/saso/organizations/${ccsId}/nominations/${id}/approve`)).status).toBe(404);
     const note = await one('SELECT message FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1', [rafaelId]);
-    expect(note.message).toContain('new President of CCS-SC');
+    expect(note.message).toContain('new President of CCS-CSC');
   });
   it('the old President can no longer open the members page (403)', async () => {
     expect((await (await login('ccsPresident')).get('/manage/members')).status).toBe(403);

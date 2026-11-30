@@ -94,7 +94,7 @@ describe('compliance (FR-CMP-01/02, FR-ACT-04)', () => {
   it('SASO sees every organization and the overdue report', async () => {
     const res = await (await login('sasoModerator')).get('/saso/compliance');
     expect(res.status).toBe(200);
-    expect(res.text).toContain('College of Computer Studies Student Council');
+    expect(res.text).toContain('College of Computer Studies - College Student Council');
     expect(res.text).toContain('Freshmen Coding Orientation');
   });
   it('a President sees only their own organization', async () => {
@@ -124,7 +124,7 @@ describe('officer terms (FR-TRM-01)', () => {
   });
   it('carry over adds last year\'s active members once, as plain members', async () => {
     const agent = await login('ccsPresident');
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const aisha = await one("SELECT id FROM users WHERE email = 'aisha.mamalinta@my.cspc.edu.ph'");
     await post(agent, '/manage/members/carry-over');
     await post(agent, '/manage/members/carry-over');   // a second click adds nobody
@@ -138,12 +138,12 @@ describe('officer terms (FR-TRM-01)', () => {
     expect(mika.position).toBe('president');   // the current President is not touched
   });
   it('earlier years are never changed', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const n = await one("SELECT COUNT(*) AS n FROM org_members WHERE org_id = ? AND school_year = '2025-2026'", [ccs.id]);
     expect(Number(n.n)).toBe(3);
   });
   it('SASO can view an earlier roster too', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const res = await (await login('sasoModerator')).get(`/saso/organizations/${ccs.id}?year=2025-2026`);
     expect(res.text).toContain('Roster 2025-2026');
   });

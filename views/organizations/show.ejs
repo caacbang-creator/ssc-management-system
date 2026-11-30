@@ -13,22 +13,28 @@
     </div>
   <% } %>
 
-  <div class="page-heading">
-    <div>
-      <p class="eyebrow"><%= orgCategoryLabels[org.category] || org.category %> &middot; <%= orgStatusLabels[org.status] || org.status %></p>
-      <div class="org-title">
-        <%- include('../partials/org-badge', { o: org }) %>
-        <h1><%= org.name %> (<%= org.acronym %>)</h1>
-      </div>
-      <% if (org.description) { %><p class="page-lead"><%= org.description %></p><% } %>
+  <%# Header (C71): logo | name and description | join. The name is the heading, so the logo is decorative. %>
+  <header class="card org-hero">
+    <div class="org-hero-logo">
+      <% if (org.logo_path) { %>
+        <img src="<%= org.logo_path %>" alt="" width="120" height="120">
+      <% } else { %>
+        <span class="org-hero-acronym" aria-hidden="true"><%= org.acronym %></span>
+      <% } %>
     </div>
+    <div class="org-hero-text">
+      <p class="eyebrow"><span class="org-hero-code"><%= org.acronym %></span> <%= orgCategoryLabels[org.category] || org.category %> &middot; <%= orgStatusLabels[org.status] || org.status %></p>
+      <h1 class="org-hero-name"><%= org.name %></h1>
+      <% if (org.description) { %><p class="org-hero-lead"><%= org.description %></p><% } %>
+    </div>
+    <div class="org-hero-action">
 
     <%# Join: students only; the server checks again (requireLogin, role, UNIQUE per school year) %>
     <% if (membership) { %>
       <p class="card org-membership">
         Your membership this school year:
         <%- include('../partials/status-pill', { status: membership.status }) %>
-        <% if (membership.status === 'active') { %> &middot; <%= positionLabels[membership.position] || membership.position %><% } %>
+        <% if (membership.status === 'active') { %> &middot; <%= positionTitle(membership.position, org) %><% } %>
       </p>
     <% } else if (org.status === 'suspended') { %>
       <p class="card org-membership">Not taking new members while suspended.</p>
@@ -40,7 +46,35 @@
         <button type="submit" class="btn btn-primary">Ask to join</button>
       </form>
     <% } %>
-  </div>
+    </div>
+  </header>
+
+  <%# ---------- Mission, vision and key facts from its Constitution and By-Laws (C71) ---------- %>
+  <% if (about) { %>
+    <div class="overview-intro section-gap">
+      <section class="card mv-card" aria-labelledby="mission-title">
+        <span class="icon-tile"><%- include('../partials/icon', { name: 'target' }) %></span>
+        <h2 id="mission-title">Mission</h2>
+        <p class="mv-text keep-lines"><%= about.mission %></p>
+      </section>
+      <section class="card mv-card" aria-labelledby="vision-title">
+        <span class="icon-tile"><%- include('../partials/icon', { name: 'eye' }) %></span>
+        <h2 id="vision-title">Vision</h2>
+        <p class="mv-text keep-lines"><%= about.vision %></p>
+      </section>
+      <aside class="card facts-card" aria-labelledby="facts-title">
+        <h2 id="facts-title">At a glance</h2>
+        <dl class="details">
+          <div><dt>Type</dt><dd><%= orgCategoryLabels[org.category] || org.category %></dd></div>
+          <% if (org.adviser_name) { %><div><dt>Adviser</dt><dd><%= org.adviser_name %></dd></div><% } %>
+          <% if (org.semester_dues !== null && org.semester_dues !== undefined) { %><div><dt>Membership fee</dt><dd><%= formatMoney(org.semester_dues) %> per semester</dd></div><% } %>
+          <div><dt>Officers</dt><dd><%= officerCount %></dd></div>
+          <div><dt>Goals</dt><dd><%= about.goals.split('\n').filter((g) => g.trim()).length %> in its constitution</dd></div>
+        </dl>
+        <a class="text-link" href="/about?org=<%= org.id %>">Goals, history and more <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      </aside>
+    </div>
+  <% } %>
 
   <%# This organization's menu (About, News, Events, Officers, Documents) is the bar under the header (org-nav.ejs) %>
   <div class="card-grid-2 section-gap">
@@ -71,25 +105,35 @@
     </section>
   </div>
 
+  <%# ---------- Officers as cards, the same as the About page; the first 8 by directory order ---------- %>
   <section class="section-gap" aria-labelledby="officers-title">
-    <div class="section-heading"><h2 id="officers-title">Officers</h2></div>
+    <div class="section-heading">
+      <h2 id="officers-title">Officers</h2>
+      <% if (officerCount > 0) { %>
+        <a class="text-link" href="/officers?org=<%= org.id %>"><%= officerCount > officers.length ? `All ${officerCount} officers` : 'Officer directory' %> <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      <% } %>
+    </div>
     <% if (officers.length === 0) { %>
       <div class="card empty-state"><p>The officers will be listed here soon.</p></div>
     <% } else { %>
-      <div class="card table-wrap">
-        <table>
-          <thead><tr><th scope="col">Name</th><th scope="col">Position</th><th scope="col">Term</th></tr></thead>
-          <tbody>
-            <% officers.forEach((o) => { %>
-              <tr><td><%= o.full_name %></td><td><%= o.position %></td><td><%= o.term %></td></tr>
-            <% }) %>
-          </tbody>
-        </table>
-      </div>
+      <ul class="team-grid">
+        <% officers.forEach((o) => { %>
+          <li class="card team-card">
+            <% if (o.photo_path) { %>
+              <img class="team-avatar" src="<%= o.photo_path %>" alt="" loading="lazy" width="72" height="72">
+            <% } else { %>
+              <span class="team-avatar" aria-hidden="true"><%= initials(o.full_name) %></span>
+            <% } %>
+            <span class="team-name"><%= o.full_name %></span>
+            <span class="team-position"><%= o.position %></span>
+            <span class="meta"><%= o.term %></span>
+          </li>
+        <% }) %>
+      </ul>
     <% } %>
   </section>
 
-  <% if (org.adviser_name) { %>
+  <% if (org.adviser_name && !about) { %>
     <p class="section-gap meta">Adviser: <%= org.adviser_name %></p>
   <% } %>
 </main>

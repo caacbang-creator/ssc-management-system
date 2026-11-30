@@ -26,7 +26,7 @@
               <h2><a href="/orgs/<%= org.id %>"><%= org.name %></a></h2>
               <p class="meta">
                 <%- include('../partials/status-pill', { status: membership.status }) %>
-                <% if (membership.status === 'active') { %>&middot; <%= positionLabels[membership.position] || membership.position %><% } %>
+                <% if (membership.status === 'active') { %>&middot; <%= positionTitle(membership.position, membership) %><% } %>
               </p>
             </div>
           </div>

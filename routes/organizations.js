@@ -4,6 +4,7 @@ const express = require('express');
 const organizationModel = require('../models/organizationModel');
 const orgMemberModel = require('../models/orgMemberModel');
 const officerModel = require('../models/officerModel');
+const aboutModel = require('../models/aboutModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 const { requireLogin, viewerOf } = require('../middleware/auth');
@@ -42,6 +43,7 @@ router.get('/:id', async (req, res, next) => {
     res.locals.publicOrg = org;   // shows this organization's menu bar (nav.ejs)
 
     const officers = await officerModel.listAll(org.id);
+    const about = await aboutModel.get(org.id);   // mission and vision from its constitution (C71)
     const announcements = (await announcementModel.listPublished(org.id, { viewer: viewerOf(req) })).slice(0, 3);
     const events = (await eventModel.listUpcoming(org.id)).slice(0, 3);
     // The visitor's own membership this year, if any (shown instead of the Join button)
@@ -49,7 +51,9 @@ router.get('/:id', async (req, res, next) => {
     res.render('organizations/show', {
       title: org.acronym,
       org,
-      officers,
+      officers: officers.slice(0, 8),        // a preview; the Officers page lists everyone
+      officerCount: officers.length,
+      about,
       announcements,
       events,
       membership

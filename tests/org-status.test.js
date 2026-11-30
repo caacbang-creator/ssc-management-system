@@ -8,7 +8,7 @@ afterAll(() => pool.end());
 
 let ccs;
 beforeAll(async () => {
-  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
 });
 
 describe('suspending an organization (C66)', () => {
@@ -26,7 +26,7 @@ describe('suspending an organization (C66)', () => {
     const org = await one('SELECT status, status_reason FROM organizations WHERE id = ?', [ccs.id]);
     expect(org).toMatchObject({ status: 'suspended', status_reason: 'Unliquidated funds from the last activity.' });
     const mika = await one('SELECT id FROM users WHERE email = ?', ['mika.delapena@my.cspc.edu.ph']);
-    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO suspended CCS-SC%'", [mika.id]);
+    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO suspended CCS-CSC%'", [mika.id]);
     expect(Number(n.n)).toBe(1);
   });
   it('the public page stays, says it is suspended, and offers no Join button', async () => {
@@ -36,7 +36,7 @@ describe('suspending an organization (C66)', () => {
     expect(res.text).not.toContain('Log in to join');
   });
   it('a student cannot join while it is suspended', async () => {
-    // Liza has no CCS-SC membership in the demo data, so any new row would come from this request
+    // Liza has no CCS-CSC membership in the demo data, so any new row would come from this request
     const liza = await one('SELECT id FROM users WHERE email = ?', ['liza.ramos@my.cspc.edu.ph']);
     const count = async () => Number((await one('SELECT COUNT(*) AS n FROM org_members WHERE org_id = ? AND user_id = ?', [ccs.id, liza.id])).n);
     const before = await count();
@@ -66,7 +66,7 @@ describe('suspending an organization (C66)', () => {
     await post(await login('sasoAdmin'), `/saso/organizations/${ccs.id}/status`, { status: 'active' });
     const org = await one('SELECT status, status_reason FROM organizations WHERE id = ?', [ccs.id]);
     expect(org).toMatchObject({ status: 'active', status_reason: null });
-    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE message LIKE 'SASO lifted the suspension of CCS-SC%'");
+    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE message LIKE 'SASO lifted the suspension of CCS-CSC%'");
     expect(Number(n.n)).toBe(1);
     expect((await post(await login('ccsPresident'), '/manage/announcements', { title: '', body: '' })).status).toBe(422);
   });

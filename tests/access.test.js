@@ -59,7 +59,7 @@ describe('positions inside an organization (wrong position -> 403)', () => {
     expect((await agent.get('/manage/announcements')).status).toBe(403);
     expect((await agent.get('/manage/members')).status).toBe(403);
   });
-  it('SSC services need an SSC position: a CCS-SC officer is refused (concerns are per council, C52)', async () => {
+  it('SSC services need an SSC position: a CCS-CSC officer is refused (concerns are per council, C52)', async () => {
     const agent = await login('ccsPresident');
     for (const url of ['/manage/transactions', '/manage/items', '/manage/duty', '/office/check-in']) {
       expect((await agent.get(url)).status).toBe(403);
@@ -74,21 +74,21 @@ describe('positions inside an organization (wrong position -> 403)', () => {
 });
 
 describe('another organization\'s record -> 404 (C28, C34)', () => {
-  it('a CCS-SC treasurer cannot open or delete an SSC financial report', async () => {
+  it('a CCS-CSC treasurer cannot open or delete an SSC financial report', async () => {
     const report = await one('SELECT id FROM financial_reports WHERE org_id = 1 ORDER BY id LIMIT 1');
     const agent = await login('ccsTreasurer');
     expect((await agent.get(`/manage/financial-reports/${report.id}`)).status).toBe(404);
     expect((await post(agent, `/manage/financial-reports/${report.id}/delete`)).status).toBe(404);
     expect(await one('SELECT id FROM financial_reports WHERE id = ?', [report.id])).toBeTruthy();
   });
-  it('a CCS-SC President cannot open SSC announcements or events', async () => {
+  it('a CCS-CSC President cannot open SSC announcements or events', async () => {
     const announcement = await one('SELECT id FROM announcements WHERE org_id = 1 LIMIT 1');
     const event = await one('SELECT id FROM events WHERE org_id = 1 LIMIT 1');
     const agent = await login('ccsPresident');
     expect((await agent.get(`/manage/announcements/${announcement.id}`)).status).toBe(404);
     expect((await agent.get(`/manage/events/${event.id}`)).status).toBe(404);
   });
-  it('a CCS-SC President does not see SSC members, and cannot approve an SSC request', async () => {
+  it('a CCS-CSC President does not see SSC members, and cannot approve an SSC request', async () => {
     const sscRequest = await one("SELECT id FROM org_members WHERE org_id = 1 AND status = 'pending' LIMIT 1");
     const agent = await login('ccsPresident');
     expect((await agent.get('/manage/members')).text).not.toContain('Sumpay');
@@ -96,13 +96,13 @@ describe('another organization\'s record -> 404 (C28, C34)', () => {
     expect((await one('SELECT status FROM org_members WHERE id = ?', [sscRequest.id])).status).toBe('pending');
   });
   it('the organization switcher refuses an organization where the user is not an officer', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const agent = await login('sscPresident');
     expect((await post(agent, '/preferences/organization', { orgId: String(ccs.id) })).status).toBe(403);
   });
   it('an ordinary member of two organizations is an officer of neither (switcher refused)', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
-    const agent = await login('member');   // Paolo: member of the SSC and of CCS-SC
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
+    const agent = await login('member');   // Paolo: member of the SSC and of CCS-CSC
     expect((await post(agent, '/preferences/organization', { orgId: '1' })).status).toBe(403);
     expect((await post(agent, '/preferences/organization', { orgId: String(ccs.id) })).status).toBe(403);
   });

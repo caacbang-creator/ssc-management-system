@@ -7,12 +7,7 @@
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   const goalIcons = ['users', 'shield', 'chat', 'calendar'];
 
-  // "Jester Carl SJ. Sumpay" -> "JS": first letter of the first and the last word
-  const initials = (name) => {
-    const words = name.split(' ').filter(Boolean);
-    return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
-  };
-
+  // initials(name) is a shared helper (app.js)
   // The newest photo is the header background; the next five fill the photo strip
   const heroPhoto = photos.length > 0 ? photos[0] : null;
   const stripPhotos = photos.slice(1, 6);

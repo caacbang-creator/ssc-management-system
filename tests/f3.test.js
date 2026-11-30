@@ -31,13 +31,13 @@ describe('session-expiry message (FR-SES-01)', () => {
 
 describe('SASO notes (FR-NTE-01)', () => {
   it('SASO staff add a note; it shows on the SASO page', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const staff = await login('sasoModerator');
     expect((await post(staff, `/saso/organizations/${ccs.id}/notes`, { body: 'Second warning about the report.' })).status).toBe(303);
     expect((await staff.get(`/saso/organizations/${ccs.id}`)).text).toContain('Second warning about the report.');
   });
   it('nobody outside SASO can add or read notes', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     expect((await post(await login('ccsPresident'), `/saso/organizations/${ccs.id}/notes`, { body: 'x' })).status).toBe(403);
     expect((await (await login('superadmin')).get(`/saso/organizations/${ccs.id}`)).status).toBe(403);
     expect((await (await login('ccsPresident')).get(`/orgs/${ccs.id}`)).text).not.toContain('Reminded the President');
@@ -88,7 +88,7 @@ describe('membership dues (FR-DUE-01)', () => {
     expect((await post(treasurer, `/manage/dues/${paolo.id}`, { amount: '75.50', paid_on: '2026-11-01' })).status).toBe(303);
     const profile = await (await login('member')).get('/profile');
     expect(profile.text).toContain('₱75.50');
-    // Aisha's request to CCS-SC is still pending: she is not an active member, so nothing is recorded
+    // Aisha's request to CCS-CSC is still pending: she is not an active member, so nothing is recorded
     expect((await post(treasurer, `/manage/dues/${aisha.id}`, { amount: '50', paid_on: '2026-11-01' })).status).toBe(404);
   });
   it('bad amounts and future dates are 422', async () => {
@@ -112,7 +112,7 @@ describe('archive (FR-ARC-01)', () => {
     expect(isPastYear('2025-2027', '2026-2027')).toBe(false);
   });
   it('closing a year makes its reports read-only, even inside the SQL', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const treasurer = await one("SELECT id FROM users WHERE email = 'rafael.odicta@my.cspc.edu.ph'");
     const [old] = await pool.query(
       "INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, status, created_by) VALUES (?, 'Last year draft', '2025-2026', '2026-03-01', '2026-03-31', 'draft', ?)",

@@ -6439,3 +6439,51 @@ img.team-avatar {
 .formula div:first-child { border-top: 0; }
 .formula dt { font-weight: 600; color: var(--heading); }
 .formula dd { margin: 0.15rem 0 0; color: var(--muted); }
+
+/* Organization Overview (C71): mission and vision side by side, key facts beside them */
+.overview-intro { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 900px) { .overview-intro { grid-template-columns: 1fr 1fr 0.8fr; } }
+.overview-intro .mv-card h2, .facts-card h2 { margin-top: 0.5rem; font-size: var(--text-lg); }
+.facts-card .details { margin: 0 0 0.75rem; }
+.facts-card .details div { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.facts-card .details div:first-child { border-top: 0; }
+.facts-card dt { color: var(--muted); }
+.facts-card dd { margin: 0; text-align: right; font-weight: 600; color: var(--heading); }
+/* Overview: shorter mission/vision text than the About page; facts as plain rows; nothing wider than the screen */
+.overview-intro > * { min-width: 0; }
+.overview-intro .mv-text { font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.6; color: var(--ink); }
+.facts-card .details { display: block; }
+.facts-card dd { overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Organization header (C71): logo | name + description | join. Stacks on phones.
+   ========================================================================== */
+.org-hero { display: grid; grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 1rem; padding: 1.5rem; margin-top: 0.75rem; border-top: 3px solid var(--gold); }
+.org-hero-logo img { display: block; width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25)); }
+.org-hero-acronym { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: var(--navy); color: var(--gold); font-weight: 700; font-size: 1.1rem; text-align: center; padding: 0.5rem; overflow-wrap: anywhere; }
+.org-hero-text { min-width: 0; }
+.org-hero-text .eyebrow { margin: 0 0 0.35rem; }
+.org-hero-code { display: inline-block; margin-right: 0.35rem; padding: 0.05rem 0.5rem; border: 1px solid var(--gold); border-radius: 999px; letter-spacing: 0.04em; }
+.org-hero-name { margin: 0; font-size: clamp(1.45rem, 1.05rem + 1.5vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
+.org-hero-lead { margin: 0.6rem 0 0; color: var(--muted); max-width: 62ch; }
+.org-hero-action .org-membership { margin: 0; }
+@media (min-width: 760px) {
+  .org-hero { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; text-align: left; align-items: center; gap: 1.5rem; padding: 1.75rem 2rem; }
+  .org-hero-lead { margin-left: 0; }
+}
+
+/* Keyword search with ONE field (News, Events; partials/list-search.ejs): input and a normal-size
+   button on the same line, the button level with the input (not with the hint below it).
+   Filters with two or more fields keep the ".org-search" grid above. */
+.org-search:not(:has(> .form-field ~ .form-field)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+}
+.org-search:not(:has(> .form-field ~ .form-field)) > .form-field { flex: 1 1 18rem; margin-bottom: 0; }
+.org-search:not(:has(> .form-field ~ .form-field)) > .btn { flex: none; width: auto; margin-top: 1.9rem; }
+.org-search:not(:has(> .form-field ~ .form-field)) > .text-link { align-self: center; margin-top: 1.9rem; }
+@media (max-width: 599px) {
+  .org-search:not(:has(> .form-field ~ .form-field)) > .btn { margin-top: 0; }
+}

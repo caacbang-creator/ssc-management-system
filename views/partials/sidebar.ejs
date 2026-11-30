@@ -73,7 +73,7 @@
       <span class="side-nav-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
       <span class="side-nav-label">
         <strong><%= user.first_name %></strong>
-        <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionLabels[org.position] || org.position %> &middot; <%= org.acronym %><% } else { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } %></span>
+        <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionTitle(org.position, org) %> &middot; <%= org.acronym %><% } else { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } %></span>
       </span>
     </p>
     <% if (officerOrgs.length > 1) { %>

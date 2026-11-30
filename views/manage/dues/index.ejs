@@ -7,6 +7,7 @@
       <p class="eyebrow">Treasurer and President &middot; <%= activeOrg.acronym %> &middot; School year <%= schoolYear %></p>
       <h1>Membership dues</h1>
       <p class="page-lead">A record of who paid, entered after you receive the money. No payment happens here.</p>
+      <% if (locals.fee) { %><p class="meta">Membership fee: <strong><%= formatMoney(fee) %> per semester</strong> (Constitution and By-Laws).</p><% } %>
     </div>
   </div>
 
@@ -47,7 +48,7 @@
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <label for="amount-<%= m.user_id %>" class="visually-hidden">Amount paid by <%= m.first_name %> <%= m.last_name %></label>
                   <input type="text" id="amount-<%= m.user_id %>" name="amount" inputmode="decimal" placeholder="Amount"
-                    value="<%= mine ? old.amount : (m.amount !== null ? Number(m.amount).toFixed(2) : '') %>">
+                    value="<%= mine ? old.amount : (m.amount !== null ? Number(m.amount).toFixed(2) : (locals.fee ? fee.toFixed(2) : '')) %>">
                   <label for="paid-<%= m.user_id %>" class="visually-hidden">Date paid by <%= m.first_name %> <%= m.last_name %></label>
                   <input type="date" id="paid-<%= m.user_id %>" name="paid_on" max="<%= today %>"
                     value="<%= mine ? old.paid_on : (m.paid_on ? String(m.paid_on).slice(0, 10) : today) %>">

@@ -123,6 +123,25 @@ app.locals.positionLabels = {
   auditor: 'Auditor'
 };
 
+// C71: college student councils call their head "Governor" (their Constitutions and By-Laws). Same
+// permissions underneath; only the displayed title changes. org = any row with id / org_id and
+// category / org_category. The SSC and every other kind of organization keep the labels above.
+// "Jester Carl SJ. Sumpay" -> "JS": first letter of the first and the last word (officer cards)
+app.locals.initials = (name) => {
+  const words = String(name).split(' ').filter(Boolean);
+  return words.length === 0 ? '?' : (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+};
+
+const GOVERNOR_TITLES = { president: 'Governor', vp_internal: 'Vice-Governor for Internal Affairs' };
+app.locals.positionTitle = (position, org) => {
+  const id = org ? (org.org_id ?? org.id) : null;
+  const category = org ? (org.org_category ?? org.category) : null;
+  if (id && id !== SSC_ORG_ID && category === 'student_government' && GOVERNOR_TITLES[position]) {
+    return GOVERNOR_TITLES[position];
+  }
+  return app.locals.positionLabels[position] || position;
+};
+
 // Organization labels (keys match the organizations ENUMs)
 app.locals.orgCategoryLabels = {
   student_government: 'Student government',

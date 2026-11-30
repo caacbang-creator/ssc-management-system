@@ -3,8 +3,8 @@ const { pool, request, app, login, one, resetDatabase } = require('./helpers');
 
 beforeAll(async () => {
   await resetDatabase();
-  // A fake published CCS-SC announcement, to check it never shows on the SSC's pages
-  const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  // A fake published CCS-CSC announcement, to check it never shows on the SSC's pages
+  const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
   const author = await one("SELECT user_id FROM org_members WHERE org_id = ? AND position = 'president' LIMIT 1", [ccs.id]);
   await pool.query(
     `INSERT INTO announcements (org_id, title, category, body, news_date, status, created_by, published_at)
@@ -27,8 +27,8 @@ describe('one organization at a time', () => {
     expect(res.text).toContain('Enrollment advisory for the second semester');
     expect(res.text).not.toContain('CCS sample hackathon news');
   });
-  it('the CCS-SC news page shows only CCS-SC news', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  it('the CCS-CSC news page shows only CCS-CSC news', async () => {
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const res = await request(app).get(`/announcements?org=${ccs.id}`);
     expect(res.text).toContain('CCS sample hackathon news');
     expect(res.text).not.toContain('Enrollment advisory for the second semester');
@@ -53,7 +53,7 @@ describe('menus', () => {
     expect(res.text).not.toContain('Enrollment advisory for the second semester');   // no mixed news feed
   });
   it('an organization page shows its own bar; every bar sends concerns to that council; only the SSC has Services', async () => {
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     const ccsPage = (await request(app).get(`/orgs/${ccs.id}`)).text;
     expect(ccsPage).toContain(`href="/announcements?org=${ccs.id}"`);
     expect(ccsPage).toContain(`href="/concerns/new?org=${ccs.id}"`);

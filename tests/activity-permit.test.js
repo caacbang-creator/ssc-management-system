@@ -2,7 +2,7 @@
 // page and PDF, visible only to the lead organization's officers, accepted co-hosts and SASO.
 const { pool, request, app, login, post, one, resetDatabase } = require('./helpers');
 
-const OFFICER_OF = { SSC: 'sscPresident', 'CCS-SC': 'ccsPresident', 'CTDE-SC': 'ctdePresident' };
+const OFFICER_OF = { SSC: 'sscPresident', 'CCS-CSC': 'ccsPresident', 'CTDE-SC': 'ctdePresident' };
 const year = new Date().getFullYear();
 let event;   // the activity SASO approves in these tests
 let lead;    // its organization's acronym

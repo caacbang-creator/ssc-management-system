@@ -65,7 +65,8 @@ async function loadUser(req, res, next) {
     if (current) {
       req.org = {
         id: current.org_id, name: current.org_name, acronym: current.org_acronym, position: current.position,
-        status: current.org_status, statusReason: current.org_status_reason   // C66: suspended or not
+        status: current.org_status, statusReason: current.org_status_reason,   // C66: suspended or not
+        category: current.org_category   // C71: college councils show "Governor"
       };
       req.session.orgId = current.org_id;
     } else {

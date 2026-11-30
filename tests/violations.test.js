@@ -12,7 +12,7 @@ function day(offset) {
 
 let ccs, ctde, recordId;
 beforeAll(async () => {
-  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+  ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
   ctde = await one("SELECT id FROM organizations WHERE acronym = 'CTDE-SC'");
 });
 const form = (overrides) => ({
@@ -38,7 +38,7 @@ describe('recording (C67)', () => {
     expect(res.status).toBe(303);
     recordId = (await one('SELECT id FROM org_violations WHERE org_id = ? AND title = ?', [ccs.id, 'Late post-activity report'])).id;
     const mika = await one('SELECT id FROM users WHERE email = ?', ['mika.delapena@my.cspc.edu.ph']);
-    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO recorded a warning against CCS-SC%'", [mika.id]);
+    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'SASO recorded a warning against CCS-CSC%'", [mika.id]);
     expect(Number(n.n)).toBe(1);
   });
   it('a sanction with an end date is fine', async () => {
@@ -93,7 +93,7 @@ describe('lifting (SASO head only)', () => {
     expect(row).toMatchObject({ status: 'lifted', lift_remarks: 'The report was filed.' });
     await post(head, `/saso/violations/${recordId}/lift`, { remarks: 'Again.' });
     expect((await one('SELECT lift_remarks FROM org_violations WHERE id = ?', [recordId])).lift_remarks).toBe('The report was filed.');
-    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE message LIKE 'SASO lifted the warning against CCS-SC%'");
+    const n = await one("SELECT COUNT(*) AS n FROM notifications WHERE message LIKE 'SASO lifted the warning against CCS-CSC%'");
     expect(Number(n.n)).toBe(1);
     expect((await (await login('ccsPresident')).get('/manage/violations')).text).toContain('The report was filed.');
   });

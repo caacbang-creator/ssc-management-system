@@ -31,7 +31,7 @@ describe('calendar (FR-CAL-01)', () => {
   });
   it('the organization filter shows only that organization; an unknown id is ignored', async () => {
     const e = await one("SELECT DATE_FORMAT(event_date, '%Y-%m') AS m FROM events WHERE title = 'Leadership Training Seminar'");
-    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'");
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
     expect((await request(app).get(`/calendar?month=${e.m}&org=${ccs.id}`)).text).not.toContain('Leadership Training Seminar');
     expect((await request(app).get(`/calendar?month=${e.m}&org=99999`)).text).toContain('Leadership Training Seminar');
   });

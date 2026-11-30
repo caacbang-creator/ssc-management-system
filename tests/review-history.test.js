@@ -60,7 +60,7 @@ describe('review history', () => {
     expect(row).toEqual({ stage: 'saso', action: 'returned', remarks: 'Attach the program flow.' });
     // The organization's own officer page shows it, marked as SASO's decision
     const org = await one('SELECT acronym FROM organizations WHERE id = ?', [event.org_id]);
-    const officer = await login({ SSC: 'sscPresident', 'CCS-SC': 'ccsPresident', 'CTDE-SC': 'ctdePresident' }[org.acronym]);
+    const officer = await login({ SSC: 'sscPresident', 'CCS-CSC': 'ccsPresident', 'CTDE-SC': 'ctdePresident' }[org.acronym]);
     const page = await officer.get(`/manage/events/${event.id}`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('SASO: returned');

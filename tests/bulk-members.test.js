@@ -4,7 +4,7 @@ const { pool, app, login, post, one, resetDatabase } = require('./helpers');
 let ccsId;
 beforeAll(async () => {
   await resetDatabase();
-  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-SC'")).id;
+  ccsId = (await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'")).id;
 });
 afterAll(() => pool.end());
 
@@ -29,7 +29,7 @@ describe('bulk member invite', () => {
   it('each added student is notified', async () => {
     const aisha = await one("SELECT id FROM users WHERE student_no = '2025-10010'");
     const note = await one('SELECT message FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1', [aisha.id]);
-    expect(note.message).toContain('You were added to CCS-SC');
+    expect(note.message).toContain('You were added to CCS-CSC');
   });
   it('an empty list, a bad number or more than 100 is 422 and keeps the text', async () => {
     const mika = await login('ccsPresident');

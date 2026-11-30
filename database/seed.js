@@ -146,12 +146,16 @@ async function main() {
         council('College of Engineering and Architecture'), null, null],
       ['College of Arts and Sciences Student Council', 'CAS-SC', 'student_government', 'active',
         council('College of Arts and Sciences'), null, null],
-      ['College of Computer Studies Student Council', 'CCS-SC', 'student_government', 'active',
-        council('College of Computer Studies'), null, null],
+      // C71: CCS-CSC and CTHBM-CSC descriptions come from their 2026 Constitutions and By-Laws
+      ['College of Computer Studies - College Student Council', 'CCS-CSC', 'student_government', 'active',
+        'The highest student government organization of the College of Computer Studies, representing every ' +
+          'BSIT, BSCS, BLIS and BSIS student of Camarines Sur Polytechnic Colleges.', null, null],
       ['College of Health Sciences Student Council', 'CHS-SC', 'student_government', 'active',
         council('College of Health Sciences'), null, null],
-      ['College of Tourism, Hospitality and Business Management Student Council', 'CTHBM-SC', 'student_government', 'active',
-        council('College of Tourism, Hospitality and Business Management'), null, null],
+      ['College of Tourism, Hospitality, and Business Management - College Student Council', 'CTHBM-CSC', 'student_government', 'active',
+        'The official voice of the students of the College of Tourism, Hospitality, and Business Management, ' +
+          'representing every BSHM, BSTM, BSEntrep, BSOA and BSBA-FM student of Camarines Sur Polytechnic Colleges.',
+        'Lalaine M. Lastrollo, Ph.D.', null],
       ['Buhi Campus Student Council', 'BUHI-SC', 'student_government', 'active',
         'The student council of the Buhi Campus of Camarines Sur Polytechnic Colleges.', null, null],
       ['College of Technological and Developmental Education Student Council', 'CTDE-SC', 'student_government', 'active',
@@ -186,10 +190,10 @@ async function main() {
       ['SSC', 'paolo', 'member', 'active'],
       ['SSC', 'liza', 'member', 'pending'],
       // The people below are FAKE demo accounts, not the councils' real officers
-      ['CCS-SC', 'mika', 'president', 'active'],
-      ['CCS-SC', 'rafael', 'treasurer', 'active'],
-      ['CCS-SC', 'paolo', 'member', 'active'],       // one student, two organizations
-      ['CCS-SC', 'aisha', 'member', 'pending'],
+      ['CCS-CSC', 'mika', 'president', 'active'],
+      ['CCS-CSC', 'rafael', 'treasurer', 'active'],
+      ['CCS-CSC', 'paolo', 'member', 'active'],       // one student, two organizations
+      ['CCS-CSC', 'aisha', 'member', 'pending'],
       ['CTDE-SC', 'joshua', 'president', 'active']
     ];
     for (const [org, userKey, position, status] of members) {
@@ -276,6 +280,122 @@ async function main() {
         `INSERT INTO officers (org_id, full_name, position, committee_id, term, photo_path, sort_order, user_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [SSC, fullName, position, committeeId, term, `/img/officers/${photo}`, sortOrder, userId]
+      );
+    }
+
+    // ---------- C71: college councils from their 2026 Constitutions and By-Laws ----------
+    // Mission, vision and goals are the councils' own text. Membership fee per semester: CCS-CSC
+    // Article III Sec. 2 (PHP 75.00), CTHBM-CSC Article IV Sec. 2 (PHP 50.00).
+    const councilAbout = [
+      ['CCS-CSC', 75.00, {
+        overview: 'The College of Computer Studies – College Student Council (CCS-CSC) is the highest student ' +
+          'government organization of the bona fide students of the College of Computer Studies. It covers all ' +
+          'programs and levels of the College: Bachelor of Science in Information Technology (BSIT), Computer ' +
+          'Science (BSCS), Information Systems (BSIS), and Bachelor of Library and Information Science (BLIS). ' +
+          'Its office is at the CSPC Main Campus.',
+        mission: 'In the enjoyment of academic freedom, the CCS-CSC commits to create programs and activities, ' +
+          'and take necessary action to attain growth of the College of Computer Studies’ studentry.',
+        vision: 'The interest and welfare of the students of the College of Computer Studies shall be the primary ' +
+          'concern of the CCS-CSC, and with due objectives, fairness and justice shall always be observed.',
+        goals: [
+          'To foster unity and camaraderie among the students of the College of Computer Studies;',
+          'To promote good governance within the College of Computer Studies by upholding transparency and ' +
+            'accountability through all the organization’s actions;',
+          'To provide the students of the College of Computer Studies with seminars, workshops, and other ' +
+            'activities that promote digital literacy among other organizations and schools in the Philippines;',
+          'To address matters affecting the interests, welfare, and affairs of the students of the College of ' +
+            'Computer Studies in coordination with the college administration; and',
+          'To pursue the continual development of its services in the best interest of the College of Computer ' +
+            'Studies’ studentry.'
+        ],
+        history: 'The CCS-CSC is a democratic and autonomous organization: sovereignty resides in the students, ' +
+          'and the student government emanates from them. Every College Student Council is under the Supreme ' +
+          'Student Council, and coordinates with the Student Affairs and Services Office (SASO) on student matters.' +
+          '\n\nIts Constitution and By-Laws was adopted in 2026.'
+      }],
+      ['CTHBM-CSC', 50.00, {
+        overview: 'The College of Tourism, Hospitality, and Business Management – College Student Council ' +
+          '(CTHBM-CSC) serves as the official voice of the student body of the College. It represents all bona fide ' +
+          'students enrolled in Hospitality Management (BSHM), Tourism Management (BSTM), Entrepreneurship ' +
+          '(BSEntrep), Office Administration (BSOA), and Business Administration major in Financial Management ' +
+          '(BSBA-FM), and coordinates student activities with the associations under the College.',
+        mission: 'The CTHBM – College Student Council is committed to representing and serving the interests, ' +
+          'rights, and welfare of all students through responsible, inclusive, transparent, and accountable student ' +
+          'governance. It seeks to provide responsive programs and services, strengthen student participation and ' +
+          'representation, promote academic and personal development, foster collaboration among CTHBM programs ' +
+          'and organizations, and create meaningful opportunities for students to lead, contribute, and serve.',
+        vision: 'The CTHBM - College Student Council envisions a united, empowered, and progressive student ' +
+          'community where every student is heard, represented, and given meaningful opportunities to learn, lead, ' +
+          'participate, and serve. It aspires to foster a culture of integrity, inclusivity, excellence, ' +
+          'accountability, and active student participation that contributes to the continuous growth and ' +
+          'development of the College.',
+        goals: [
+          'Strengthened Student Representation and Governance: to ensure responsive, inclusive, and accountable ' +
+            'representation by providing accessible channels for student consultation, participation, and decision-making.',
+          'Enhanced Student Welfare and Development: to promote programs and services that support the academic, ' +
+            'personal, social, and professional development of CTHBM students.',
+          'Active Student Leadership and Participation: to develop responsible student leaders and encourage ' +
+            'active participation in college activities, organizations, and initiatives.',
+          'Stronger CTHBM Collaboration and Unity: to foster cooperation among students, programs, organizations, ' +
+            'faculty, and administration in advancing shared interests and strengthening the College community.',
+          'Transparent and Sustainable Student Service: to uphold integrity, transparency, accountability, and ' +
+            'responsible resource management while implementing relevant and sustainable programs responsive to student needs.'
+        ],
+        history: 'The CTHBM-CSC Constitution and By-Laws was revised on 21 August 2026 at Camarines Sur Polytechnic ' +
+          'Colleges, Nabua, Camarines Sur.\n\nThe revision adds a Legislative Secretary, two Program Representatives ' +
+          'per academic program forming the Legislative Council, and an Assistant Auditor, all beginning Academic ' +
+          'Year 2027–2028.'
+      }]
+    ];
+    for (const [acronym, dues, about] of councilAbout) {
+      // The council's logo, taken from the cover of its Constitution and By-Laws
+      await conn.query('UPDATE organizations SET semester_dues = ?, logo_path = ? WHERE id = ?',
+        [dues, `/img/orgs/${acronym.toLowerCase()}.png`, orgIds[acronym]]);
+      await conn.query(
+        'INSERT INTO org_about (org_id, overview, mission, vision, goals, history, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [orgIds[acronym], about.overview, about.mission, about.vision, about.goals.join('\n'), about.history, president]
+      );
+    }
+
+    // CTHBM-CSC officers SY 2026-2027, as signed in its Constitution and By-Laws (21 August 2026).
+    // Real names, published by the council itself; directory entries only, no login accounts (C71).
+    const cthbmOfficers = [
+      ['Kurt Q. Olleres', 'Governor'],
+      ['Romel N. Bitara', 'Vice Governor for Internal Affairs'],
+      ['Ken Jonathan L. Felices', 'Vice Governor for External Affairs'],
+      ['Monica O. Abing', 'Executive Secretary'],
+      ['Ilonah Kyle S. Tan', 'Secretary General'],
+      ['Exequiel S. Paraguison', 'Executive Financial Officer'],
+      ['Necole Ashley L. Tuppil', 'Assistant Financial Officer'],
+      ['Joana Mae R. Herrera', 'Auditor'],
+      ['Julius Clyde A. Follosco', 'Business Manager 1'],
+      ['Joshua Earl A. Sazon', 'Business Manager 2'],
+      ['Sofia M. Ramos', 'Public Relations Officer'],
+      ['Ma. Luisa D. Galvez', 'Deputy Ethical Standards Officer'],
+      ['Michael D. Orbita Jr.', 'Sports Coordinator'],
+      ['Ma. Fatima A. Villadares', 'Assistant Coordinator'],
+      ['Shon Marion M. Padua', 'External Linkages Coordinator'],
+      ['Dekembe A. Cornelio', 'Cultural Coordinator'],
+      ['Kurt Daniel H. Nueca', 'Special Needs Coordinator'],
+      ['Karl Joseph C. Matubis', 'Gender and Development Coordinator'],
+      ['Julius C. Aballa', 'Human Rights Coordinator'],
+      ['Ma. Kyla Rhiz Aguila', 'Multimedia Coordinator 1'],
+      ['Leah P. Armillos', 'Multimedia Coordinator 2'],
+      ['Irish Alexis D. Aychoco', 'Technical Coordinator'],
+      ['Mary France G. Mimay', 'Ways and Means Coordinator'],
+      ['James Allen B. Lopez', 'Photographer'],
+      ['Juriel Marie B. Bataller', 'BS-ENTREP Board Member'],
+      ['Jake B. Fuensalida', 'BSHM Board Member'],
+      ['Myra Mae T. Vargas', 'BSOA Board Member'],
+      ['Hanna Nicole A. Dondonilla', 'BSBA-FM Board Member'],
+      ['Cesna Althea H. Sorne', 'BSTM Board Member'],
+      ['Mari Justine A. Papares', 'Student Adviser']
+    ];
+    for (const [i, [fullName, position]] of cthbmOfficers.entries()) {
+      await conn.query(
+        `INSERT INTO officers (org_id, full_name, position, committee_id, term, photo_path, sort_order, user_id)
+         VALUES (?, ?, ?, NULL, ?, NULL, ?, NULL)`,
+        [orgIds['CTHBM-CSC'], fullName, position, term, i + 1]
       );
     }
 
@@ -665,8 +785,8 @@ async function main() {
       }
     }
 
-    // ---------- SASO review demo (C30): fake CCS-SC and CTDE-SC records waiting for SASO ----------
-    const CCS = orgIds['CCS-SC'];
+    // ---------- SASO review demo (C30): fake CCS-CSC and CTDE-SC records waiting for SASO ----------
+    const CCS = orgIds['CCS-CSC'];
     await conn.query(
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
          status, created_by, reviewed_by)
@@ -700,7 +820,7 @@ async function main() {
       );
     }
 
-    // Accreditation SY 2026-2027: CCS-SC approved (all documents in), CTDE-SC sent and waiting
+    // Accreditation SY 2026-2027: CCS-CSC approved (all documents in), CTDE-SC sent and waiting
     // The same keys as accreditationModel.ITEMS. C65: every demo document is a small FAKE PDF in
     // uploads-private/accreditation/ (git-ignored), so the SASO pages have files to open.
     // The reset deleted every accreditation row, so the old files in that folder belong to nothing: remove them.
@@ -722,7 +842,7 @@ async function main() {
         `INSERT INTO accreditation_items (accreditation_id, item_key, file_name, file_type, uploaded_by, uploaded_at,
            is_received, received_by, received_at)
          VALUES (?, ?, ?, 'pdf', ?, ?, 1, ?, ?)`,
-        [ccsAccr.insertId, key, samplePdf(`CCS-SC ${key}`), ids.mika, dayFromToday(-41), ids.sasoModerator, dayFromToday(-37)]
+        [ccsAccr.insertId, key, samplePdf(`CCS-CSC ${key}`), ids.mika, dayFromToday(-41), ids.sasoModerator, dayFromToday(-37)]
       );
       await conn.query(
         `INSERT INTO accreditation_items (accreditation_id, item_key, file_name, file_type, uploaded_by, uploaded_at)
@@ -743,7 +863,7 @@ async function main() {
         [venueName, title]
       );
     }
-    // A CCS-SC event 10 days ago that was never reported: overdue on the compliance page (FR-ACT-04)
+    // A CCS-CSC event 10 days ago that was never reported: overdue on the compliance page (FR-ACT-04)
     await conn.query(
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, capacity,
          status, created_by, reviewed_by, saso_endorsed_by, published_at)
@@ -764,7 +884,7 @@ async function main() {
         [sscAccr.insertId, key, ids.sasoModerator, dayFromToday(-57)]
       );
     }
-    // CCS-SC's roster last school year (FR-TRM-01): Aisha was a member then, so "carry over" adds her
+    // CCS-CSC's roster last school year (FR-TRM-01): Aisha was a member then, so "carry over" adds her
     for (const [userKey, position] of [['mika', 'secretary'], ['rafael', 'member'], ['aisha', 'member']]) {
       await conn.query(
         `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
@@ -820,7 +940,7 @@ async function main() {
       [SSC, paolo, schoolYear, dayFromToday(-20), treasurer]
     );
 
-    // ---------- C47 / C52 demo (fake): a full event with a waitlist, and a concern sent to CCS-SC ----------
+    // ---------- C47 / C52 demo (fake): a full event with a waitlist, and a concern sent to CCS-CSC ----------
     const [fullEvent] = await conn.query(
       `INSERT INTO events (org_id, title, description, venue, event_date, start_time, end_time, capacity,
          status, created_by, reviewed_by, saso_endorsed_by, published_at)

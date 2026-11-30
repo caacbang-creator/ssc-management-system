@@ -20,7 +20,7 @@ function schoolYearOf(date = new Date()) {
 async function listForUser(userId, schoolYear) {
   const [rows] = await pool.query(
     `SELECT m.id, m.org_id, m.position, m.status, o.name AS org_name, o.acronym AS org_acronym,
-            o.status AS org_status, o.status_reason AS org_status_reason
+            o.status AS org_status, o.status_reason AS org_status_reason, o.category AS org_category
      FROM org_members m
      JOIN organizations o ON o.id = m.org_id
      WHERE m.user_id = ? AND m.school_year = ? AND o.status <> 'inactive'

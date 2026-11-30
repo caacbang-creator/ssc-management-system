@@ -1278,3 +1278,26 @@ the gaps are built in six slices, one at a time, each tested and reviewed before
   violations scope, verified report lock, audit rule, budget visibility, violation penalty), 23 in all.
 
 **Assisted-by:** Claude Code; reviewed by the team.
+
+## C71 — College council content from their Constitutions and By-Laws (CCS-CSC, CTHBM-CSC)
+
+**Date:** 2026-11-30. **Sources:** CCS-CSC Constitution and By-Laws (2026); CTHBM-CSC Constitution and By-Laws
+(revised 21 August 2026). The other five councils keep their placeholder text until their documents arrive.
+
+**Team answers:**
+
+| Question | Answer |
+|---|---|
+| Names | Official names and acronyms: **CCS-CSC** (College of Computer Studies - College Student Council) and **CTHBM-CSC** (College of Tourism, Hospitality, and Business Management - College Student Council). Seed, code and tests renamed; earlier decisions in this file keep the old names as history. |
+| Titles | College student councils show **Governor** and **Vice-Governor for Internal Affairs** (`app.locals.positionTitle`); same permissions underneath. The SSC and other kinds of organization keep President. |
+| Real names | **The team chose to add the real CTHBM-CSC officers** as signed in their constitution (30 directory entries: names and titles only, no login accounts, no photos) and the faculty adviser on the organization profile. CCS-CSC's document lists no names. Like C14 for the SSC officers, this is published information the council released itself; it is now in the repository. |
+| Dues | Each council's semester fee is stored (`organizations.semester_dues`: CCS-CSC ₱75.00, CTHBM-CSC ₱50.00) and pre-fills the dues form; it is shown on the dues page. |
+
+- **About pages:** overview (programs covered), mission, vision, goals and objectives, history and background,
+  from each constitution; the descriptions on the organization cards come from the same text.
+- **Existing databases:** `ALTER TABLE organizations ADD COLUMN semester_dues DECIMAL(10, 2) NULL AFTER cover_path;`
+  then rename the two councils and add the content (or `npm run db:reset`).
+- **Tests:** `tests/councils.test.js` (names, dues, adviser, About content, 30 directory entries without logins,
+  Governor for CCS-CSC, President for the SSC, dues fee pre-filled).
+
+**Assisted-by:** Claude Code (content entered from the team's documents); reviewed by the team.

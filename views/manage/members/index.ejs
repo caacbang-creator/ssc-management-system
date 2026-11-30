@@ -59,7 +59,7 @@
               <select id="memberId" name="memberId" required>
                 <option value="">Choose a member</option>
                 <% nominees.forEach((m) => { %>
-                  <option value="<%= m.id %>"<% if (String(m.id) === handover.memberId) { %> selected<% } %>><%= m.last_name %>, <%= m.first_name %> (<%= positionLabels[m.position] || m.position %>)</option>
+                  <option value="<%= m.id %>"<% if (String(m.id) === handover.memberId) { %> selected<% } %>><%= m.last_name %>, <%= m.first_name %> (<%= positionTitle(m.position, activeOrg) %>)</option>
                 <% }) %>
               </select>
             </div>
@@ -124,13 +124,13 @@
                     <label for="position-<%= m.id %>" class="visually-hidden">Position of <%= m.first_name %> <%= m.last_name %></label>
                     <select id="position-<%= m.id %>" name="position">
                       <% positions.forEach((p) => { %>
-                        <option value="<%= p %>"<% if (p === m.position) { %> selected<% } %>><%= positionLabels[p] || p %></option>
+                        <option value="<%= p %>"<% if (p === m.position) { %> selected<% } %>><%= positionTitle(p, activeOrg) %></option>
                       <% }) %>
                     </select>
                     <button type="submit" class="btn btn-secondary btn-sm">Save</button>
                   </form>
                 <% } else { %>
-                  <%= positionLabels[m.position] || m.position %>
+                  <%= positionTitle(m.position, activeOrg) %>
                 <% } %>
               </td>
               <td class="actions">
