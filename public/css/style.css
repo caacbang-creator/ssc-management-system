@@ -9,10 +9,25 @@
      green = done, amber = waiting, red = stop / cannot undo.
    - Only five text sizes (see --text-* below). */
 
-:root {
-  /* Tell the browser this is a dark page, so date pickers, dropdowns and scrollbars are dark too */
-  color-scheme: dark;
+/* ---------- Themes (C54) ----------
+   Every colour on the site comes from the variables below. Two palettes:
+   - DARK (the default look): navy and gold.
+   - LIGHT: a light page with navy text. The header, the footer, the hero bands and the photo
+     viewer stay navy in both themes, so they always use the dark palette (listed in the selector).
+   Which palette is used:
+   1. <html data-theme="light"> or <html data-theme="dark">: the visitor chose it with the theme
+      button (POST /theme saves it in the session, views/partials/head.ejs writes it on <html>).
+   2. No data-theme at all (nothing chosen yet): the computer's own setting, prefers-color-scheme.
+   The light palette is written twice (for 1 and for 2) because CSS cannot share it between a
+   selector and a media query without JavaScript. Change both copies together. */
 
+/* DARK palette: the default, and always inside the navy areas */
+:root,
+.site-header,
+.site-footer,
+.hero-band,
+.photo-hero,
+.lightbox {
   /* Background blues, from the bright centre of the banner to its dark edges */
   --royal-glow: #1A3AD6;
   --royal: #0B1D99;
@@ -26,25 +41,130 @@
   --field: #060E48;
   --line: rgba(197, 206, 236, 0.18);
   --field-line: #7F8FD0;  /* input borders: 5:1 against the card */
+  --tint: rgba(255, 255, 255, 0.03);        /* faint background of tiles and chips */
+  --tint-hover: rgba(255, 255, 255, 0.05);  /* row and link hover */
+  --tint-strong: rgba(255, 255, 255, 0.1);  /* button hover, thin dividers */
+  --sidebar-bg: rgba(2, 5, 31, 0.35);
 
   /* Text */
-  --white: #FFFFFF;       /* body text (14:1 on a card) */
-  --silver: #E6EAF4;      /* headings */
+  --ink: #FFFFFF;         /* body text (14:1 on a card) */
+  --on-dark: #FFFFFF;     /* text on blue, red or navy fills: white in BOTH themes */
+  --heading: #E6EAF4;     /* headings */
   --silver-dark: #AEB7CA;
   --muted: #C5CEEC;       /* secondary text (about 9:1 on a card) */
   --link: #AFC3FF;        /* links (about 8:1 on a card) */
+  --placeholder: #9AA6D6;
+  --danger-text: #FCA5A5; /* red text and red edges on the page */
+  --ok-text: #6EE7B7;     /* green text on the page */
 
   /* Buttons */
   --blue: #2A48D8;        /* primary button (white text 7:1) */
   --blue-bright: #3557F0;
+  --outline: rgba(255, 255, 255, 0.6);   /* border of outlined (secondary) buttons */
   --danger: #C62828;      /* delete / reject (white text 5.6:1) */
   --danger-dark: #A11F1F;
 
   /* Gold is the accent only: glows, underlines, focus ring, small borders and gold text on blue */
   --gold: #F2C14E;
+  --gold-text: #F2C14E;   /* gold used as TEXT (about 7:1 on navy) */
   --gold-soft: rgba(242, 193, 78, 0.35);
   --gold-glow: 0 0 18px rgba(242, 193, 78, 0.35);
 
+  /* SASO dashboard charts (C53): checked against the card #0C1868 */
+  --chart-1: #6E8BF5;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
+}
+
+/* Things of the whole page (not repeated inside the navy areas) */
+:root {
+  /* Tell the browser this is a dark page, so date pickers, dropdowns and scrollbars are dark too */
+  color-scheme: dark;
+  --page: var(--night);
+  --page-glow: radial-gradient(ellipse 90% 70% at 50% 25%,
+    var(--royal) 0%, var(--navy) 40%, var(--night) 75%, var(--night-deep) 100%);
+  --hero-bg: transparent;   /* the dark page shows through the home hero */
+  /* The theme button shows the theme you can switch TO (views/partials/theme-toggle.ejs) */
+  --theme-to-light: inline-flex;
+  --theme-to-dark: none;
+}
+
+/* LIGHT palette, copy 1: chosen with the theme button.
+   Contrast on white (WCAG 2.2, 4.5:1 for text): ink 17:1, headings 15.8:1, muted 7.3:1,
+   links 9:1, gold text #8A6100 5.5:1 (5.2:1 on the page colour). The bright gold stays for
+   borders, underlines and fills, never as text on white (it is only 1.7:1). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-to-light: none;
+  --theme-to-dark: inline-flex;
+  --page: #F4F7FB;
+  --page-glow: none;
+  --hero-bg: var(--night-deep);
+  --panel: #FFFFFF;
+  --panel-top: #FFFFFF;
+  --field: #FFFFFF;
+  --line: #D5DCEB;
+  --field-line: #5A6690;  /* input borders: 5.6:1 on white */
+  --tint: rgba(7, 18, 112, 0.03);
+  --tint-hover: rgba(7, 18, 112, 0.05);
+  --tint-strong: rgba(7, 18, 112, 0.08);
+  --sidebar-bg: rgba(7, 18, 112, 0.03);
+  --ink: #0F1A3D;
+  --heading: #071270;
+  --muted: #4A5578;
+  --link: #1F3BB3;
+  --placeholder: #5A6690;
+  --danger-text: #991B1B;
+  --ok-text: #047857;
+  --outline: #5A6690;
+  --gold-text: #8A6100;
+  --gold-soft: rgba(184, 134, 11, 0.45);
+  --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
+  --chart-1: #3557F0;     /* 5.6:1 on white */
+  --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
+  --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
+  --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
+}
+
+/* LIGHT palette, copy 2: nothing chosen yet and the computer is set to light mode */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --theme-to-light: none;
+    --theme-to-dark: inline-flex;
+    --page: #F4F7FB;
+    --page-glow: none;
+    --hero-bg: var(--night-deep);
+    --panel: #FFFFFF;
+    --panel-top: #FFFFFF;
+    --field: #FFFFFF;
+    --line: #D5DCEB;
+    --field-line: #5A6690;
+    --tint: rgba(7, 18, 112, 0.03);
+    --tint-hover: rgba(7, 18, 112, 0.05);
+    --tint-strong: rgba(7, 18, 112, 0.08);
+    --sidebar-bg: rgba(7, 18, 112, 0.03);
+    --ink: #0F1A3D;
+    --heading: #071270;
+    --muted: #4A5578;
+    --link: #1F3BB3;
+    --placeholder: #5A6690;
+    --danger-text: #991B1B;
+    --ok-text: #047857;
+    --outline: #5A6690;
+    --gold-text: #8A6100;
+    --gold-soft: rgba(184, 134, 11, 0.45);
+    --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
+    --chart-1: #3557F0;
+    --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
+    --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
+    --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
+  }
+}
+
+:root {
   /* Five text sizes - nothing else on the site uses font-size */
   --text-sm: 0.875rem;                                  /* labels, dates, pills */
   --text-base: 1rem;                                    /* body text, small titles */
@@ -57,10 +177,7 @@
 
   --tap: 44px;            /* smallest touch target (WCAG 2.5.5) */
   --radius: 10px;
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
-  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
-  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
-  --speed: 200ms;         /* all transitions stay between 150 and 300ms */
+  --speed: 200ms;        /* all transitions stay between 150 and 300ms */
 }
 
 /* ---------- Base ---------- */
@@ -75,11 +192,11 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.6;
-  color: var(--white);
-  background-color: var(--night);
-  /* The banner look: a bright royal-blue centre that fades to almost black at the edges */
-  background-image: radial-gradient(ellipse 90% 70% at 50% 25%,
-    var(--royal) 0%, var(--navy) 40%, var(--night) 75%, var(--night-deep) 100%);
+  color: var(--ink);
+  /* Dark theme: the banner look, a bright royal-blue centre that fades to almost black at the edges.
+     Light theme: a plain light page (see the light palette at the top) */
+  background-color: var(--page);
+  background-image: var(--page-glow);
   background-attachment: fixed;
   display: flex;
   flex-direction: column;
@@ -102,7 +219,7 @@ main {
 h1,
 h2 {
   font-family: var(--font-serif);
-  color: var(--silver);
+  color: var(--heading);
   line-height: 1.25;
   letter-spacing: 0.01em;
 }
@@ -118,7 +235,7 @@ h2 {
 
 h3 {
   font-size: var(--text-base);
-  color: var(--white);
+  color: var(--ink);
   line-height: 1.35;
 }
 
@@ -127,7 +244,7 @@ a {
 }
 
 a:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 /* Keyboard focus ring everywhere: gold outside, a dark ring against the element */
@@ -167,7 +284,7 @@ a:hover {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* ---------- Skip link ---------- */
@@ -176,7 +293,7 @@ a:hover {
   left: 1rem;
   top: -3rem;
   padding: 0.5rem 1rem;
-  background: var(--white);
+  background: #FFFFFF;
   color: var(--night-deep);
   border: 2px solid var(--gold);
   z-index: 100;
@@ -227,7 +344,7 @@ html {
   top: 0;
   z-index: 50;
   background: linear-gradient(180deg, var(--night-deep) 0%, var(--night) 100%);
-  color: var(--white);
+  color: var(--ink);
   border-bottom: 1px solid var(--gold-soft);
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.5), 0 1px 12px rgba(242, 193, 78, 0.15);
 }
@@ -250,13 +367,13 @@ html {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .brand:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .brand .logo-img {
@@ -274,7 +391,7 @@ html {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .wordmark-sub {
@@ -299,7 +416,7 @@ html {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -322,7 +439,7 @@ html {
 
 .site-nav a:hover,
 .site-nav .link-button:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .site-nav a:hover::after,
@@ -364,8 +481,29 @@ html {
   border: none;
   padding: 0;
   font: inherit;
-  color: var(--white);
+  color: var(--ink);
   cursor: pointer;
+}
+
+/* Light / dark theme button (C54): looks like a nav link with a small sun or moon icon.
+   Only one of the two buttons shows, chosen by the palette (--theme-to-light / --theme-to-dark)
+   (button.… makes these win over ".nav-mobile .site-nav .link-button", which sets display too.) */
+.site-nav .theme-toggle button.theme-to-light {
+  display: var(--theme-to-light);
+}
+
+.site-nav .theme-toggle button.theme-to-dark {
+  display: var(--theme-to-dark);
+}
+
+.theme-toggle button {
+  gap: 0.4rem;
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 /* Desktop shows the full nav; small screens use the "Menu" disclosure instead */
@@ -435,7 +573,7 @@ html {
 }
 
 .nav-mobile .site-nav li {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--tint-strong);
 }
 
 .nav-mobile .site-nav a,
@@ -520,7 +658,7 @@ html {
   border: 1px solid var(--line);
   border-left: 3px solid var(--gold);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
 }
 
 .page-end p {
@@ -644,13 +782,13 @@ html {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
 }
 
 .link-card:hover {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold-soft);
   transform: translateY(-3px);
   box-shadow: var(--shadow-md), var(--gold-glow);
@@ -665,7 +803,7 @@ html {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-lg);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .link-card p {
@@ -756,7 +894,7 @@ html {
 
 .officer-position {
   margin: 0 0 0.25rem;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -768,14 +906,14 @@ html {
   gap: 0.25rem;
   margin: 0;
   text-decoration: none;
-  color: var(--white);
+  color: var(--ink);
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
 }
 
 /* Only cards that ARE links react to hover - a moving card that does nothing would mislead */
 a.stat-card:hover {
   border-color: var(--gold-soft);
-  color: var(--white);
+  color: var(--ink);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md), var(--gold-glow);
 }
@@ -793,7 +931,7 @@ a.stat-card:active {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--silver);
+  color: var(--heading);
   line-height: 1;
 }
 
@@ -819,8 +957,8 @@ a.stat-card:active {
   padding: 0 1rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--white);
+  background: var(--tint);
+  color: var(--ink);
   text-decoration: none;
   transition: border-color var(--speed) ease, background-color var(--speed) ease;
 }
@@ -847,8 +985,8 @@ a.stat-card:active {
   margin-right: 0.35rem;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--silver);
+  background: var(--tint-hover);
+  color: var(--heading);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -925,7 +1063,7 @@ a.stat-card:active {
   padding: 0 0.9rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -986,7 +1124,7 @@ a.stat-card:active {
 }
 
 .step-done {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .step-done .step-dot {
@@ -1004,7 +1142,7 @@ a.stat-card:active {
 }
 
 .step-current {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -1022,7 +1160,7 @@ a.stat-card:active {
 }
 
 .step-stopped .step-dot {
-  border-color: #FCA5A5;
+  border-color: var(--danger-text);
   background: #991B1B;
   box-shadow: none;
 }
@@ -1039,9 +1177,10 @@ a.stat-card:active {
 .hero-band {
   position: relative;
   overflow: hidden;
-  color: var(--white);
+  color: var(--ink);
+  background-color: var(--hero-bg);
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.5px),
+    radial-gradient(var(--tint-hover) 1px, transparent 1.5px),
     radial-gradient(ellipse 65% 60% at 70% 35%, var(--royal-glow) 0%, var(--royal) 40%, transparent 100%);
   background-size: 22px 22px, 100% 100%;
 }
@@ -1121,7 +1260,7 @@ a.stat-card:active {
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 0.02em;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* Silver effect painted inside the letters */
@@ -1194,11 +1333,11 @@ a.stat-card:active {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .contact-line a {
-  color: var(--white);
+  color: var(--ink);
   text-decoration-color: rgba(255, 255, 255, 0.35);
   text-underline-offset: 3px;
 }
@@ -1264,7 +1403,7 @@ a.stat-card:active {
   flex-direction: column;
   gap: 0.5rem;
   margin: 0;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   box-shadow: var(--shadow-md);
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
@@ -1286,7 +1425,7 @@ a.stat-card:active {
 
 .feature-card:hover,
 .feature-card:focus-visible {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold-soft);
   transform: translateY(-4px);
   box-shadow: var(--shadow-lg), var(--gold-glow);
@@ -1308,7 +1447,7 @@ a.stat-card:active {
 .feature-card h3 {
   margin: 0.25rem 0 0;
   font-size: var(--text-lg);
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .feature-card p {
@@ -1327,7 +1466,7 @@ a.stat-card:active {
   border-radius: 12px;
   background: rgba(242, 193, 78, 0.10);
   border: 1px solid var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .icon-tile svg {
@@ -1386,7 +1525,7 @@ a.stat-card:active {
 }
 
 .date-badge-month {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   font-weight: 700;
   text-transform: uppercase;
@@ -1396,14 +1535,14 @@ a.stat-card:active {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* "12 spots left" / "Full" line */
 .spots {
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--white);
+  color: var(--ink);
 }
 
 /* ---------- Empty state ---------- */
@@ -1495,40 +1634,40 @@ a.stat-card:active {
 .btn-primary {
   background: var(--blue);
   border-color: var(--gold-soft);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 .btn-primary:hover {
   background: var(--blue-bright);
   border-color: var(--gold);
-  color: var(--white);
+  color: var(--on-dark);
   box-shadow: var(--shadow-md), var(--gold-glow);
 }
 
 /* Secondary actions are outlined */
 .btn-secondary {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.6);
-  color: var(--white);
+  border-color: var(--outline);
+  color: var(--ink);
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--white);
-  color: var(--white);
+  background: var(--tint-strong);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Red means "stop / cannot undo" and is used for nothing else */
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 .btn-danger:hover {
   background: var(--danger-dark);
   border-color: var(--danger-dark);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 /* Silver button for the hero */
@@ -1547,13 +1686,13 @@ a.stat-card:active {
 .btn-outline-light {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.85);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .btn-outline-light:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--white);
-  color: var(--white);
+  background: var(--tint-strong);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Small buttons inside table rows (still 36px tall) */
@@ -1625,7 +1764,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--tint-hover);
 }
 
 td a {
@@ -1693,7 +1832,7 @@ textarea {
   min-height: var(--tap);
   padding: 0.55rem 0.75rem;
   font: inherit;
-  color: var(--white);
+  color: var(--ink);
   background: var(--field);
   border: 1px solid var(--field-line);
   border-radius: 6px;
@@ -1702,7 +1841,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: #9AA6D6;
+  color: var(--placeholder);
 }
 
 input:hover,
@@ -1727,7 +1866,7 @@ textarea:focus {
 .form-group legend {
   padding: 0 0.35rem;
   font-weight: 600;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* Checkbox beside its label */
@@ -1806,7 +1945,7 @@ textarea:focus {
 .flash-error {
   background: #FEE2E2;
   color: #991B1B;
-  border-color: #FCA5A5;
+  border-color: var(--danger-text);
 }
 
 .alert-info {
@@ -1837,7 +1976,7 @@ textarea:focus {
   background: linear-gradient(180deg, var(--night) 0%, var(--night-deep) 100%);
   border-top: 1px solid var(--gold-soft);
   box-shadow: 0 -1px 14px rgba(242, 193, 78, 0.12);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .footer-grid {
@@ -1869,7 +2008,7 @@ textarea:focus {
 .site-footer h2 {
   margin: 0 0 0.75rem;
   font-family: var(--font-sans);
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1893,7 +2032,7 @@ textarea:focus {
 }
 
 .site-footer a {
-  color: var(--white);
+  color: var(--ink);
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.35);
   text-underline-offset: 3px;
@@ -1901,7 +2040,7 @@ textarea:focus {
 }
 
 .site-footer a:hover {
-  color: var(--white);
+  color: var(--ink);
   text-decoration-color: var(--gold);
 }
 
@@ -1923,7 +2062,7 @@ textarea:focus {
   height: 20px;
   margin-top: 0.15rem;
   flex-shrink: 0;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .footer-contact small {
@@ -1933,7 +2072,7 @@ textarea:focus {
 }
 
 .footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid var(--tint-strong);
 }
 
 .footer-bottom .container {
@@ -1992,7 +2131,7 @@ textarea:focus {
   display: grid;
   place-items: center;
   background: rgba(2, 5, 31, 0.65);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-xl);
   font-weight: 700;
 }
@@ -2066,7 +2205,7 @@ textarea:focus {
   flex-direction: column;
   gap: 0.25rem;
   margin-top: 0.75rem;
-  color: var(--white);
+  color: var(--ink);
 }
 
 .lightbox-count {
@@ -2085,7 +2224,7 @@ textarea:focus {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
-  color: var(--white);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
   transition: background var(--speed) ease;
@@ -2187,7 +2326,7 @@ a.poster-frame:hover {
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
   background: rgba(2, 5, 31, 0.8);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-sm);
   font-weight: 700;
 }
@@ -2375,12 +2514,12 @@ a.poster-frame:hover {
   content: "\2713";
   position: absolute;
   left: 0;
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
 }
 
 .check-list strong {
-  color: var(--white);
+  color: var(--ink);
 }
 
 /* Topic tiles: each is a <label> around a real radio button */
@@ -2415,7 +2554,7 @@ a.poster-frame:hover {
   padding: 0.9rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
   cursor: pointer;
   transition: border-color var(--speed) ease, background-color var(--speed) ease;
 }
@@ -2449,7 +2588,7 @@ a.poster-frame:hover {
 
 .choice-title {
   font-weight: 700;
-  color: var(--white);
+  color: var(--ink);
 }
 
 .choice-hint {
@@ -2530,13 +2669,13 @@ a.poster-frame:hover {
   gap: 0.5rem 1rem;
   align-items: start;
   margin-bottom: 0;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   transition: transform var(--speed) ease, border-color var(--speed) ease;
 }
 
 .concern-card:hover {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold-soft);
   transform: translateY(-2px);
 }
@@ -2710,7 +2849,7 @@ a.poster-frame:hover {
   margin-top: 1.25rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
 }
 
 .track-reply h3 {
@@ -2772,7 +2911,7 @@ a.poster-frame:hover {
   width: 100%;
   height: 100%;
   min-height: 200px;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .reso-photo-empty svg {
@@ -2790,7 +2929,7 @@ a.poster-frame:hover {
 
 .reso-no {
   margin: 0;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   font-weight: 700;
 }
@@ -2809,7 +2948,7 @@ a.poster-frame:hover {
   line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -2874,7 +3013,7 @@ a.poster-frame:hover {
   height: 80vh;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--white);
+  background: #FFFFFF;
 }
 
 @media (max-width: 899px) {
@@ -2924,7 +3063,7 @@ a.poster-frame:hover {
 }
 
 .money-figures strong {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .doc-card h3 {
@@ -2954,7 +3093,7 @@ a.poster-frame:hover {
 
 /* Row headers (item, product) read as normal text, not as small grey labels */
 .ledger tbody th {
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: normal;
@@ -2972,7 +3111,7 @@ a.poster-frame:hover {
 .ledger tfoot td {
   border-top: 2px solid var(--gold);
   border-bottom: 0;
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-base);
   font-weight: 700;
   background: rgba(242, 193, 78, 0.08);
@@ -3020,7 +3159,7 @@ a.poster-frame:hover {
 
 /* New (blank) rows are a little lighter, so saved lines stand out */
 .ledger-edit .row-new td {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--tint);
 }
 
 /* A row with a mistake: red edge and number (the error list above says what is wrong) */
@@ -3029,7 +3168,7 @@ a.poster-frame:hover {
 }
 
 .ledger-edit .row-error .row-num {
-  color: #FCA5A5;
+  color: var(--danger-text);
   font-weight: 700;
   box-shadow: inset 3px 0 0 var(--danger);
 }
@@ -3150,7 +3289,7 @@ a.poster-frame:hover {
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
 }
 
 .money-chip-label {
@@ -3216,7 +3355,7 @@ a.poster-frame:hover {
 
 .income-total dt,
 .income-total dd {
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-lg);
   font-weight: 700;
 }
@@ -3343,7 +3482,7 @@ a.poster-frame:hover {
 
 /* Not available: a muted red edge (the pill says it in words too) */
 .item-card-off {
-  border-top-color: #FCA5A5;
+  border-top-color: var(--danger-text);
 }
 
 .item-card-head {
@@ -3519,7 +3658,7 @@ a.poster-frame:hover {
   font-family: var(--font-serif);
   font-size: var(--text-lg);
   line-height: 1.6;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* Goals: lettered cards (a, b, c...) in 2 columns */
@@ -3566,7 +3705,7 @@ a.poster-frame:hover {
   height: 40px;
   border-radius: 50%;
   border: 2px solid var(--gold);
-  color: var(--gold);
+  color: var(--gold-text);
   font-family: var(--font-serif);
   font-size: var(--text-lg);
   font-weight: 700;
@@ -3606,7 +3745,7 @@ a.poster-frame:hover {
   border-radius: 50%;
   border: 2px solid var(--gold);
   background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
-  color: var(--white);
+  color: var(--on-dark);
   font-family: var(--font-serif);
   font-size: var(--text-lg);
   font-weight: 700;
@@ -3698,11 +3837,11 @@ img.team-avatar {
 
 .team-name {
   font-weight: 700;
-  color: var(--white);
+  color: var(--ink);
 }
 
 .team-position {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
 }
 
@@ -3711,7 +3850,7 @@ img.team-avatar {
 .photo-hero {
   position: relative;
   overflow: hidden;
-  color: var(--white);
+  color: var(--ink);
   background: linear-gradient(135deg, var(--royal) 0%, var(--night) 100%);
 }
 
@@ -3742,11 +3881,11 @@ img.team-avatar {
   margin: 0.5rem 0;
   font-size: var(--text-display);
   line-height: 1.1;
-  color: var(--white);
+  color: var(--ink);
 }
 
 .hero-accent {
-  color: var(--gold); /* gold text on navy: about 9:1 */
+  color: var(--gold-text); /* gold text on navy: about 9:1 */
 }
 
 .photo-hero-meta {
@@ -3763,14 +3902,14 @@ img.team-avatar {
   padding: 0.1rem 0.7rem;
   border: 1px solid var(--gold-soft);
   border-radius: 999px;
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
 }
 
 .photo-hero-lead {
   margin: 0 0 1.25rem;
   font-size: var(--text-lg);
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* My numbers: three cards pulled up over the bottom of the hero */
@@ -3865,7 +4004,7 @@ img.team-avatar {
 }
 
 .dash-next h2 a {
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -3880,7 +4019,7 @@ img.team-avatar {
 
 .dash-countdown {
   margin: 0;
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -3920,8 +4059,8 @@ img.team-avatar {
   padding: 0.85rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--white);
+  background: var(--tint);
+  color: var(--ink);
   font-weight: 600;
   font-size: var(--text-sm);
   text-decoration: none;
@@ -3929,7 +4068,7 @@ img.team-avatar {
 }
 
 .quick-tile:hover {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold);
   background: rgba(242, 193, 78, 0.08);
   transform: translateY(-2px);
@@ -4013,7 +4152,7 @@ img.team-avatar {
   bottom: 0;
   padding: 1.5rem 0.6rem 0.45rem;
   background: linear-gradient(transparent, rgba(2, 5, 31, 0.9));
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -4069,7 +4208,7 @@ img.team-avatar {
   font-size: var(--text-display);
   font-weight: 700;
   letter-spacing: 0.25em;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .office-code-card {
@@ -4102,7 +4241,7 @@ img.team-avatar {
   border-radius: 50%;
   border: 2px solid var(--line);
   background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
-  color: var(--white);
+  color: var(--on-dark);
   font-weight: 700;
   object-fit: cover;
   object-position: center 18%;
@@ -4186,7 +4325,7 @@ img.team-avatar {
 /* Duty / Visit as a word on a small tag (not colour alone) */
 .tag-duty {
   border-color: var(--gold);
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
 }
 
@@ -4288,7 +4427,7 @@ img.team-avatar {
 }
 
 .bar-row-selected .bar-row-name {
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
 }
 
@@ -4346,8 +4485,8 @@ img.team-avatar {
   padding: 0 1rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--white);
+  background: var(--tint);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -4360,7 +4499,7 @@ img.team-avatar {
 .duty-tabs a[aria-current="page"] {
   border-color: var(--gold);
   background: rgba(242, 193, 78, 0.12);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .duty-tab-icon svg {
@@ -4402,7 +4541,7 @@ img.team-avatar {
 }
 
 .presence-type-duty {
-  color: var(--gold);
+  color: var(--gold-text);
   font-weight: 700;
 }
 
@@ -4424,7 +4563,7 @@ img.team-avatar {
 }
 
 .duty-table tbody th {
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-base);
   font-weight: 700;
   white-space: normal;
@@ -4432,7 +4571,7 @@ img.team-avatar {
 
 /* How long someone has been in: green text (about 9:1 on the card) */
 .time-in-office {
-  color: #6EE7B7;
+  color: var(--ok-text);
   font-weight: 700;
 }
 
@@ -4628,7 +4767,7 @@ img.team-avatar {
 }
 
 .task-icon {
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .task-icon svg {
@@ -4685,7 +4824,7 @@ img.team-avatar {
 }
 
 .dash-event-title a {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 700;
   text-decoration: none;
 }
@@ -4715,7 +4854,7 @@ img.team-avatar {
 }
 
 .dash-news-list a {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -4754,7 +4893,7 @@ img.team-avatar {
     max-height: calc(100vh - 72px);
     overflow-y: auto;
     border-right: 1px solid var(--line);
-    background: rgba(2, 5, 31, 0.35);
+    background: var(--sidebar-bg);
   }
 
   .app-shell-open .app-sidebar .side-nav {
@@ -4783,8 +4922,8 @@ img.team-avatar {
   padding: 0 0.85rem;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--white);
+  background: var(--tint);
+  color: var(--ink);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -4797,7 +4936,7 @@ img.team-avatar {
 
 .sidebar-toggle button[aria-pressed="true"] {
   border-color: var(--gold);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* Phones and tablets: a "My tools" box at the top that opens without JavaScript */
@@ -4842,11 +4981,11 @@ img.team-avatar {
 }
 
 .side-nav-who strong {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .side-nav-who .side-nav-label span {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
 }
 
@@ -4859,7 +4998,7 @@ img.team-avatar {
   border-radius: 50%;
   border: 2px solid var(--gold);
   background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-sm);
   font-weight: 700;
 }
@@ -4892,7 +5031,7 @@ img.team-avatar {
   padding: 0 0.6rem;
   border-left: 3px solid transparent;
   border-radius: 6px;
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
@@ -4900,7 +5039,7 @@ img.team-avatar {
 
 .side-nav a:hover,
 .side-nav-list a:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--tint-hover);
 }
 
 /* The page you are on: gold edge and background AND aria-current (not colour alone) */
@@ -4908,7 +5047,7 @@ img.team-avatar {
 .side-nav-list a[aria-current="page"] {
   border-left-color: var(--gold);
   background: rgba(242, 193, 78, 0.12);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .side-nav-icon svg {
@@ -5022,7 +5161,7 @@ img.team-avatar {
   margin: 0.25rem 0 0;
   font-family: var(--font-sans);
   font-size: var(--text-lg);
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .service-card p {
@@ -5064,7 +5203,7 @@ img.team-avatar {
 }
 
 .steps-bar li.current {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -5077,7 +5216,7 @@ img.team-avatar {
 .steps-bar li.done span {
   border-color: var(--blue-bright);
   background: var(--blue);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 /* A button that cannot be used: shown for layout, hidden from screen readers */
@@ -5146,7 +5285,7 @@ img.team-avatar {
 }
 
 .cal-key-open { background: rgba(53, 87, 240, 0.35); border: 1px solid var(--blue-bright); }
-.cal-key-closed { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.cal-key-closed { background: var(--tint); border: 1px solid var(--line); }
 .cal-key-today { border: 2px solid var(--gold); }
 
 .cal {
@@ -5192,26 +5331,27 @@ img.team-avatar {
 .cal-open {
   background: rgba(53, 87, 240, 0.22);
   border-color: rgba(53, 87, 240, 0.7);
-  color: var(--white);
+  color: var(--ink);
   transition: transform var(--speed) ease, background var(--speed) ease, border-color var(--speed) ease;
 }
 
 .cal-open:hover {
   background: rgba(53, 87, 240, 0.4);
   border-color: var(--gold-soft);
-  color: var(--white);
+  color: var(--ink);
   transform: translateY(-1px);
 }
 
 .cal-selected,
 .cal-selected:hover {
   background: var(--blue);
+  color: var(--on-dark);
   border-color: var(--gold);
   box-shadow: 0 0 0 2px var(--gold-soft);
 }
 
 .cal-closed {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
   color: var(--muted);
 }
 
@@ -5247,7 +5387,7 @@ img.team-avatar {
 
 .cal-booked {
   margin-top: auto;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 0.75rem;
 }
 
@@ -5369,7 +5509,7 @@ img.team-avatar {
   aspect-ratio: 4 / 3;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint);
 }
 
 .item-photo img {
@@ -5562,7 +5702,7 @@ img.team-avatar {
   border-left: 4px solid var(--gold);
   border-radius: var(--radius);
   background: var(--field);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .notice p { margin: 0; }
@@ -5615,7 +5755,7 @@ img.team-avatar {
   flex: 1;
 }
 
-.org-card h2 { margin: 0; font-size: var(--text-lg); color: var(--silver); }
+.org-card h2 { margin: 0; font-size: var(--text-lg); color: var(--heading); }
 
 .org-acronym {
   align-self: flex-start;
@@ -5653,7 +5793,7 @@ img.team-avatar {
 .org-switcher select { width: auto; flex: 1; min-width: 6rem; }
 
 /* Long text pages such as the privacy notice */
-.prose h2 { margin-top: 1.5rem; font-size: var(--text-lg); color: var(--silver); }
+.prose h2 { margin-top: 1.5rem; font-size: var(--text-lg); color: var(--heading); }
 
 .prose ul { padding-left: 1.25rem; }
 
@@ -5728,21 +5868,21 @@ img.team-avatar {
   font-family: var(--font-serif);
   font-size: var(--text-display);
   line-height: 1;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .hero-stat-label {
   font-size: var(--text-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 @media (min-width: 800px) {
   .hero-stat { grid-area: seal; justify-self: center; }
 }
 
-.org-card h3 { margin: 0; font-size: var(--text-lg); color: var(--silver); }
+.org-card h3 { margin: 0; font-size: var(--text-lg); color: var(--heading); }
 
 /* Header link to the notifications inbox, with the unread number (FR-NOT-02) */
 .nav-bell {
@@ -5752,7 +5892,7 @@ img.team-avatar {
   justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .nav-bell svg {
@@ -5768,7 +5908,7 @@ img.team-avatar {
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--danger);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.25rem;
@@ -5817,7 +5957,7 @@ img.team-avatar {
 .calendar-month {
   margin: 0;
   font-size: var(--text-lg);
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .calendar-grid table {
@@ -5865,7 +6005,7 @@ img.team-avatar {
   border-left: 3px solid var(--gold);
   border-radius: 4px;
   background: var(--field);
-  color: var(--white);
+  color: var(--ink);
   font-size: var(--text-sm);
   line-height: 1.3;
   text-decoration: none;
@@ -5910,7 +6050,7 @@ img.team-avatar {
   font-size: var(--text-display);
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: var(--gold);
+  color: var(--gold-text);
   text-align: center;
 }
 
@@ -5974,7 +6114,7 @@ img.team-avatar {
   padding: 3rem 2rem;
   border: 3px double var(--gold);
   border-radius: var(--radius);
-  background: var(--white);
+  background: #FFFFFF;
   color: #1A1A1A;
   text-align: center;
 }
@@ -6007,7 +6147,7 @@ img.team-avatar {
   height: 56px;
   object-fit: contain;
   border-radius: var(--radius);
-  background: var(--white);
+  background: #FFFFFF;
   padding: 4px;
 }
 
@@ -6043,7 +6183,7 @@ img.team-avatar {
   align-items: center;
   gap: 0.5rem;
   min-height: var(--tap);
-  color: var(--silver);
+  color: var(--heading);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -6070,13 +6210,13 @@ img.team-avatar {
   min-height: var(--tap);
   padding: 0 0.75rem;
   border-bottom: 2px solid transparent;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .org-bar-links a:hover { border-bottom-color: var(--gold-soft); }
-.org-bar-links a[aria-current="page"] { border-bottom-color: var(--gold); color: var(--gold); }
+.org-bar-links a[aria-current="page"] { border-bottom-color: var(--gold); color: var(--gold-text); }
 
 /* ---------- My organizations (C48) ---------- */
 .my-orgs {
@@ -6093,7 +6233,7 @@ img.team-avatar {
    One series each, so one hue: --chart-1 was checked with the dataviz validator against the card
    (#0C1868): lightness band and 3:1 contrast pass. Thin columns (24px), 4px rounded data end,
    square at the baseline. Numbers are text in text colors, never the bar color. */
-:root { --chart-1: #6E8BF5; }
+/* --chart-1 is set in the dark and light palettes at the top of this file */
 .saso-chart .bar-col-fill {
   max-width: 24px;
   border-radius: 4px 4px 0 0;
