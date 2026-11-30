@@ -111,3 +111,6 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J15 | CTDE-SC President types `/manage/events/<that id>/edit` | 404 | cohost-events | |
 | TC-J16 | CTDE-SC President → Menu → *Co-hosted events* → Accept; open the event | Registrations table; the lead can now send it to SASO | cohost-events | |
 | TC-J17 | After SASO approves it, open the public event page and CTDE-SC's events page | "CCS-SC x CTDE-SC" under the title; listed on CTDE-SC's events | cohost-events | |
+| TC-J18 | SASO staff endorses an activity; SASO head approves it; the organization's President → event → *Activity permit* | Permit no. `AP-<year>-0001`; *Download PDF* gives a PDF; browser Print shows only the permit | activity-permit | |
+| TC-J19 | Aisha types `/events/<that id>/permit`; a CTDE-SC officer does the same | 404 for both | activity-permit | |
+| TC-J20 | The President types `/events/<a pending event id>/permit` | 404 (not approved by SASO) | activity-permit | |

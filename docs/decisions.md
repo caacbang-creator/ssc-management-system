@@ -943,3 +943,26 @@ which kinds belong in it. No new package, no new table.
 - SASO's review, the venue check and registration are unchanged (they use the lead's event row).
 
 **Existing databases:** run the `CREATE TABLE event_partners …` statement from `database/schema.sql`.
+
+## C60 — Activity permit with a permit number
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
+the number format and what the paper permit must say. No new package (the PDF is written by `pdf.js`, C44).
+
+- `events.permit_no` VARCHAR(20) NULL with `UNIQUE KEY uq_events_permit`. Format `AP-YYYY-NNNN`, e.g. `AP-2026-0007`:
+  the year of approval and the next number of that year.
+- **When:** right after the SASO head's approval succeeds (`/saso/reviews/events/:id/approve`), so numbers follow the
+  order of approval. An activity approved **before** this change gets its number the first time someone allowed opens
+  its permit.
+- **No duplicates:** `assignPermitNo` reads the highest number of the year and writes the next one with
+  `WHERE permit_no IS NULL`, so an event never gets a second number. If two approvals pick the same number at the
+  same moment, the UNIQUE key refuses the second (`ER_DUP_ENTRY`) and it tries again (up to 3 times).
+- **Pages:** `GET /events/:id/permit` (printable; reuses the certificate's paper layout and the print style, so Print
+  shows only the permit) and `GET /events/:id/permit.pdf` (`permitPdf` in `pdf.js`; `certificatePdf` now shares
+  the same page-drawing function, its output unchanged). Links on the lead's event page, the co-host's page and the
+  SASO review page.
+- **Access:** login required. Allowed: SASO staff, officers (not plain members) of the lead organization, and officers of
+  an organization that **accepted** to co-host (C59). Everyone else, and any event that is not published, completed or
+  cancelled (= never approved by SASO), gets **404**. A cancelled activity's permit says it is no longer valid.
+
+**Existing databases:** `ALTER TABLE events ADD COLUMN permit_no VARCHAR(20) NULL AFTER saso_endorsed_by, ADD UNIQUE KEY uq_events_permit (permit_no);`

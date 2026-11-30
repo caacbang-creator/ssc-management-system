@@ -193,6 +193,7 @@ Each row's behaviour is a **default; confirm with SASO** (see the decision named
 | FR-COH-01 | The lead organization's PRO or President adds co-hosts or partners to a draft or pending event: another organization in the system (it is invited) or an outside group (name only). Inviting itself or the same partner twice is refused (422). | Lead org PRO / President | Should | **Built (C59)** |
 | FR-COH-02 | The invited organization's VP Internal or President accepts or declines (notified in the app); another organization cannot answer it (404). The lead cannot send the event to SASO while any invitation is unanswered. | Invited org VP / President | Should | **Built (C59)** |
 | FR-COH-03 | Only the lead edits the event (a co-host gets 404 on its edit pages). An accepted co-host sees the event and its registrations on *Co-hosted events*. The public event page, event cards and calendar show "LEAD x PARTNER", and the event appears on each accepted partner organization's events page. | Co-host officers, public | Should | **Built (C59)** |
+| FR-PMT-01 | When the SASO head approves an activity, it gets a unique permit number `AP-YYYY-NNNN` (next number of the year). A printable permit page and a PDF show the number, organization(s), activity, date, time, venue and approval date. Only the lead organization's officers, accepted co-hosts and SASO can open it; anyone else, and any activity not approved by SASO, gets 404. | Org officers, SASO | Should | **Built (C60)** |
 
 ## 5. Non-functional requirements
 
