@@ -5,6 +5,7 @@
 // changes 0 rows and is not found, so the route answers 404.
 const pool = require('../db');
 const { PUBLIC_STATUSES } = require('./organizationModel');
+const { PARTNER_LABEL_SQL, HOSTED_BY_SQL } = require('./eventPartnerModel');
 
 // Counts registrations for each event row (used in several SELECTs)
 const REGISTERED_COUNT =
@@ -20,8 +21,9 @@ async function listUpcoming(orgId = null, { q = '', limit = null, offset = 0 } =
   const params = [PUBLIC_STATUSES];
   let where = '';
   if (orgId) {
-    where = 'AND e.org_id = ?';
-    params.push(orgId);
+    // The organization's own events AND the ones it accepted to co-host (C59)
+    where = `AND ${HOSTED_BY_SQL}`;
+    params.push(orgId, orgId);
   }
   if (q) {
     where += ' AND (e.title LIKE ? OR e.venue LIKE ? OR o.acronym LIKE ?)';
@@ -34,7 +36,7 @@ async function listUpcoming(orgId = null, { q = '', limit = null, offset = 0 } =
   }
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.end_time, e.capacity, e.status,
-            ${ORG_COLUMNS}, ${REGISTERED_COUNT}
+            ${ORG_COLUMNS}, ${REGISTERED_COUNT}, ${PARTNER_LABEL_SQL}
      FROM events e
      JOIN organizations o ON o.id = e.org_id
      WHERE e.status IN ('published', 'cancelled') AND e.event_date >= CURDATE() AND o.status IN (?)
@@ -52,15 +54,15 @@ async function listForCalendar(from, to, orgId = null, category = '') {
   const params = [from, to, PUBLIC_STATUSES];
   let where = '';
   if (orgId) {
-    where += ' AND e.org_id = ?';
-    params.push(orgId);
+    where += ` AND ${HOSTED_BY_SQL}`;   // its own events and the ones it co-hosts (C59)
+    params.push(orgId, orgId);
   }
   if (category) {
     where += ' AND o.category = ?';
     params.push(category);
   }
   const [rows] = await pool.query(
-    `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.status, ${ORG_COLUMNS}
+    `SELECT e.id, e.title, e.venue, e.event_date, e.start_time, e.status, ${ORG_COLUMNS}, ${PARTNER_LABEL_SQL}
      FROM events e
      JOIN organizations o ON o.id = e.org_id
      WHERE e.status IN ('published', 'completed', 'cancelled') AND e.event_date BETWEEN ? AND ?
@@ -76,11 +78,11 @@ async function listCompleted(orgId = null) {
   const params = [PUBLIC_STATUSES];
   let where = '';
   if (orgId) {
-    where = 'AND e.org_id = ?';
-    params.push(orgId);
+    where = `AND ${HOSTED_BY_SQL}`;   // C59
+    params.push(orgId, orgId);
   }
   const [rows] = await pool.query(
-    `SELECT e.id, e.title, e.venue, e.event_date, ${ORG_COLUMNS},
+    `SELECT e.id, e.title, e.venue, e.event_date, ${ORG_COLUMNS}, ${PARTNER_LABEL_SQL},
             (SELECT p.file_path FROM event_photos p
              WHERE p.event_id = e.id ORDER BY p.sort_order LIMIT 1) AS cover_path,
             (SELECT COUNT(*) FROM event_photos p WHERE p.event_id = e.id) AS photo_count
@@ -98,7 +100,7 @@ async function listCompleted(orgId = null) {
 async function findPublicById(id) {
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
-            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT},
+            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT}, ${PARTNER_LABEL_SQL},
             e.attendance_code IS NOT NULL AS attendance_open
      FROM events e
      JOIN organizations o ON o.id = e.org_id
@@ -297,12 +299,15 @@ async function submit(orgId, id) {
 }
 
 // pending -> saso_review: approved by the organization, sent to SASO (C30b).
+// Not while a co-host invitation is unanswered (C59): checked in the SQL, so it holds even if the
+// route's own check was passed a moment before an invitation was added.
 // SASO publishes it (models/sasoReviewModel.js).
 async function approve(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE events
      SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
-     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+     WHERE id = ? AND org_id = ? AND status = 'pending'
+       AND NOT EXISTS (SELECT 1 FROM event_partners p WHERE p.event_id = events.id AND p.status = 'invited')`,
     [reviewerId, id, orgId]
   );
   return result.affectedRows;
@@ -370,6 +375,35 @@ async function listRegistrants(orgId, eventId) {
   return rows;
 }
 
+// Co-hosts (C59): an organization that ACCEPTED to co-host sees the event and its registrants.
+// The event_partners JOIN is the check: any other organization gets no row (404).
+async function findForCoHost(orgId, eventId) {
+  const [rows] = await pool.query(
+    `SELECT e.id, e.title, e.event_date, e.start_time, e.end_time, e.venue, e.status, e.capacity,
+            ${ORG_COLUMNS}, ${REGISTERED_COUNT}, p.partner_type
+     FROM events e
+     JOIN organizations o ON o.id = e.org_id
+     JOIN event_partners p ON p.event_id = e.id AND p.org_id = ? AND p.status = 'accepted'
+     WHERE e.id = ?`,
+    [orgId, eventId]
+  );
+  return rows[0] || null;
+}
+
+async function listRegistrantsForCoHost(orgId, eventId) {
+  const [rows] = await pool.query(
+    `SELECT u.student_no, u.first_name, u.last_name, u.email, r.registered_at,
+            EXISTS (SELECT 1 FROM event_attendance a WHERE a.event_id = r.event_id AND a.user_id = r.user_id) AS attended
+     FROM event_registrations r
+     JOIN users u ON u.id = r.user_id
+     JOIN event_partners p ON p.event_id = r.event_id AND p.org_id = ? AND p.status = 'accepted'
+     WHERE r.event_id = ?
+     ORDER BY r.registered_at ASC`,
+    [orgId, eventId]
+  );
+  return rows;
+}
+
 // ---------- Day-before reminders (C49) ----------
 // Registrations for a published event happening TOMORROW whose reminder was not sent yet
 async function listDueReminders() {
@@ -395,6 +429,8 @@ async function markReminded(registrationId) {
 }
 
 module.exports = {
+  findForCoHost,
+  listRegistrantsForCoHost,
   listDueReminders,
   markReminded,
   listUpcoming,

@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS event_partners;
 DROP TABLE IF EXISTS review_history;
 DROP TABLE IF EXISTS president_nominations;
 DROP TABLE IF EXISTS event_waitlist;
@@ -299,6 +300,35 @@ CREATE TABLE events (
     REFERENCES users (id) ON DELETE SET NULL,
   CONSTRAINT fk_events_venue FOREIGN KEY (venue_id)
     REFERENCES venues (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Co-hosted events (C59). The event's own org_id is the LEAD organization (the only one that edits it).
+-- Each row adds one partner: another organization in the system (org_id, it must accept), or a group
+-- outside the system (partner_name, text only, nobody to ask so it is 'accepted' at once).
+-- The event goes to SASO only when no row is still 'invited'.
+CREATE TABLE event_partners (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  org_id INT UNSIGNED NULL,                -- an organization in the system, or NULL for an outside group
+  partner_name VARCHAR(150) NULL,          -- an outside group's name, or NULL for an organization
+  partner_type ENUM('co-host', 'partner') NOT NULL DEFAULT 'co-host',
+  status ENUM('invited', 'accepted', 'declined') NOT NULL DEFAULT 'invited',
+  invited_by INT UNSIGNED NOT NULL,
+  responded_by INT UNSIGNED NULL,
+  responded_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_event_partner_org (event_id, org_id),         -- the same organization once per event
+  UNIQUE KEY uq_event_partner_name (event_id, partner_name),  -- the same outside group once per event
+  INDEX idx_event_partners_org (org_id, status),
+  CONSTRAINT chk_event_partner_one CHECK ((org_id IS NULL) <> (partner_name IS NULL)),
+  CONSTRAINT fk_event_partners_event FOREIGN KEY (event_id)
+    REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_event_partners_org FOREIGN KEY (org_id)
+    REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_event_partners_inviter FOREIGN KEY (invited_by)
+    REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_event_partners_responder FOREIGN KEY (responded_by)
+    REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One row per student per event. UNIQUE blocks duplicate registration.
