@@ -97,3 +97,5 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | TC-J1 | Logged out, open SSC News; then log in as Paolo (SSC member) | Logged out: "Members meeting: officer reports" is not listed. Paolo: listed, with a "Members only" tag | announcement-audience | |
 | TC-J2 | Log in as Aisha (not an SSC member) and type the members-only post's address `/announcements/<id>` | 404 page | announcement-audience | |
 | TC-J3 | SSC PRO → New announcement; change the audience value to `everyone` with the browser's developer tools and save | 422 "Choose who can read this post", nothing saved | announcement-audience | |
+| TC-J4 | SSC PRO → New announcement with *Publish on* = tomorrow 09:00 → send; SSC President approves; open SSC News logged out | Officer page says "Scheduled … hidden from students until then"; News does not list it; its address is 404 | scheduled-publishing | |
+| TC-J5 | The same with *Publish on* = yesterday | 422 "must be in the future" | scheduled-publishing | |

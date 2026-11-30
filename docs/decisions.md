@@ -842,3 +842,26 @@ No new package.
   is a later change if SASO wants it.
 
 **Existing databases:** `ALTER TABLE announcements ADD COLUMN audience ENUM('all','members') NOT NULL DEFAULT 'all' AFTER category;`
+
+## C56 — Scheduled publishing of announcements
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO.**
+No new package, no timer or background job.
+
+- `announcements.publish_at` DATETIME NULL. NULL (the default, and every earlier post) = visible as soon as it is
+  approved, as before.
+- The form has an optional **Publish on** field (`<input type="datetime-local">`). The server checks the exact format,
+  a real date (no 30 February) and a time **in the future**; otherwise **422**. When editing, an unchanged time that has
+  already passed is accepted (the post is simply live).
+- Approval works as before: the status becomes `published`. The schedule is enforced where posts are **read**: every
+  public query adds `AND (a.publish_at IS NULL OR a.publish_at <= NOW())`, next to the audience filter of C55. So no
+  job has to "wake up" at the time: the first page loaded after that moment shows the post. A scheduled post is a
+  **404** by its URL before then, like a draft.
+- `NOW()` is the database's clock; the app and MariaDB run on the same server, so the form check (Node's clock) and
+  the query agree. The officer pages show "Scheduled … hidden from students until then" (`is_scheduled` is computed
+  by the database) and a "Scheduled" tag in the list. The approval notification says when it will appear.
+- The news date (C24) may be the publishing day of a scheduled post, but not later.
+- **Events are not scheduled** (left out on purpose): an event already has its own date and goes through SASO; adding
+  a hidden-until time there would touch registration, the calendar and the venue check. Proposed only if SASO asks.
+
+**Existing databases:** `ALTER TABLE announcements ADD COLUMN publish_at DATETIME NULL AFTER published_at;`
