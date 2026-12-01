@@ -1,0 +1,49 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Waiting for SASO</p>
+      <h1><%= kindLabel %></h1>
+      <p class="page-lead">Approved by the organization. A SASO moderator endorses, then the SASO head <%= kind === 'events' ? 'approves' : 'acknowledges' %>.</p>
+    </div>
+  </div>
+
+  <nav aria-label="What to review">
+    <ul class="filter-links">
+      <li><a href="/saso/reviews/events"<% if (kind === 'events') { %> aria-current="page"<% } %>>Activity proposals</a></li>
+      <li><a href="/saso/reviews/financial-reports"<% if (kind === 'financial-reports') { %> aria-current="page"<% } %>>Financial reports</a></li>
+    </ul>
+  </nav>
+
+  <% if (rows.length === 0) { %>
+    <div class="card empty-state"><p>Nothing is waiting. You're all caught up.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col">Title</th>
+            <th scope="col"><%= kind === 'events' ? 'Event date' : 'Period ends' %></th>
+            <th scope="col">Checked</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+            <tr>
+              <td><%= r.org_acronym %></td>
+              <td><a href="/saso/reviews/<%= kind %>/<%= r.id %>"><%= r.title %></a></td>
+              <td><%= formatDate(r.record_date) %></td>
+              <td><%= r.endorser_name ? 'Endorsed by ' + r.endorser_name : 'Not yet' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

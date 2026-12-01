@@ -1,0 +1,28 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %></p>
+      <h1>Memos from SASO</h1>
+      <p class="page-lead">Read each memo and acknowledge it, so SASO knows your organization received it.</p>
+    </div>
+  </div>
+
+  <% if (memos.length === 0) { %>
+    <div class="card empty-state"><p>No memos yet.</p></div>
+  <% } else { %>
+    <ul class="card notification-list">
+      <% memos.forEach((m) => { %>
+        <li class="<%= m.acknowledged_at ? '' : 'notification-unread' %>">
+          <% if (!m.acknowledged_at) { %><span class="pill pill-pending">To acknowledge</span><% } %>
+          <a href="/manage/memos/<%= m.id %>"><%= m.title %></a>
+          <span class="meta"><%= formatDate(m.created_at) %></span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

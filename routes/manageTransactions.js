@@ -1,17 +1,18 @@
 // Officers: process student requests. Transactions are never deleted.
-// Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
+// Mounted in app.js with requireSscRole('pro', 'vp_internal', 'president').
 // Each action adds its own, narrower role check:
 //   processors (PRO, President): move to review, mark completed
 //   approvers (VP Internal, President): approve, reject  (decision C4)
 const express = require('express');
+const { notifyAuthor } = require('../notify');
 const transactionModel = require('../models/transactionModel');
-const { requireRole } = require('../middleware/auth');
+const { requireSscRole } = require('../middleware/auth');
 
 const router = express.Router();
 
 const STATUSES = ['pending', 'under_review', 'approved', 'rejected', 'completed', 'cancelled'];
-const processorsOnly = requireRole('pro', 'president');
-const approversOnly = requireRole('vp_internal', 'president');
+const processorsOnly = requireSscRole('pro', 'president');
+const approversOnly = requireSscRole('vp_internal', 'president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -94,6 +95,8 @@ router.post('/:id/approve', approversOnly, async (req, res, next) => {
     }
     const changed = await transactionModel.approve(id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only requests under review can be approved.');
+    const decided = await transactionModel.findById(id);
+    if (decided) await notifyAuthor(req, decided.user_id, `Your request ${decided.reference_no} was approved.`, `/transactions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Request approved.' };
     res.redirect(303, `/manage/transactions/${id}`);
   } catch (err) {
@@ -112,6 +115,8 @@ router.post('/:id/reject', approversOnly, async (req, res, next) => {
     }
     const changed = await transactionModel.reject(id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only requests under review can be rejected.');
+    const decided = await transactionModel.findById(id);
+    if (decided) await notifyAuthor(req, decided.user_id, `Your request ${decided.reference_no} was not approved. Open it to read the remarks.`, `/transactions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Request rejected. The student can see your reason.' };
     res.redirect(303, `/manage/transactions/${id}`);
   } catch (err) {
@@ -126,6 +131,8 @@ router.post('/:id/complete', processorsOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const changed = await transactionModel.complete(id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only approved requests can be marked completed.');
+    const decided = await transactionModel.findById(id);
+    if (decided) await notifyAuthor(req, decided.user_id, `Your request ${decided.reference_no} is completed.`, `/transactions/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Request marked as completed.' };
     res.redirect(303, `/manage/transactions/${id}`);
   } catch (err) {

@@ -1,0 +1,167 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<% const isAdmin = currentUser.role === 'saso_admin'; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/organizations"><span aria-hidden="true">&larr;</span> Organization registry</a>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= orgCategoryLabels[org.category] %> &middot; <%= orgStatusLabels[org.status] %></p>
+      <% if (org.status === 'suspended' && org.status_reason) { %><p class="alert alert-warning"><strong>Suspended:</strong> <%= org.status_reason %></p><% } %>
+      <h1><%= org.name %> (<%= org.acronym %>)</h1>
+      <% if (org.description) { %><p class="page-lead"><%= org.description %></p><% } %>
+      <p class="meta">Adviser: <%= org.adviser_name || 'not recorded' %><% if (org.adviser_email) { %> &middot; <%= org.adviser_email %><% } %></p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <section class="card" aria-labelledby="roster-title">
+        <h2 id="roster-title">Roster <%= rosterYear %> (<%= members.length %> active)</h2>
+        <% if (years.length > 1) { %>
+          <form method="get" action="/saso/organizations/<%= org.id %>" class="inline-form section-gap-sm">
+            <label for="year">School year</label>
+            <select id="year" name="year">
+              <% years.forEach((y) => { %><option value="<%= y %>"<% if (y === rosterYear) { %> selected<% } %>><%= y %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm">Show</button>
+          </form>
+        <% } %>
+        <% if (members.length === 0) { %>
+          <p class="muted">No active members this school year.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Name</th><th scope="col">Student number</th><th scope="col">Position</th></tr></thead>
+              <tbody>
+                <% members.forEach((m) => { %>
+                  <tr><td><%= m.first_name %> <%= m.last_name %></td><td><%= m.student_no %></td><td><%= positionTitle(m.position, org) %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+
+      <%# SASO's internal notes (FR-NTE-01): this page is under /saso, so only SASO roles reach it %>
+      <section class="card section-gap" aria-labelledby="notes-title">
+        <h2 id="notes-title">SASO notes <span class="meta">(only SASO sees these)</span></h2>
+        <p><a class="text-link" href="/saso/violations?org=<%= org.id %>">Warnings, violations and sanctions of <%= org.acronym %> <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+        <form method="post" action="/saso/organizations/<%= org.id %>/notes" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="note-body">New note</label>
+            <textarea id="note-body" name="body" rows="3" maxlength="2000" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm">Save note</button>
+        </form>
+        <% const notes = locals.notes || []; %>
+        <% if (notes.length === 0) { %>
+          <p class="muted section-gap">No notes yet.</p>
+        <% } else { %>
+          <ul class="plain-list section-gap">
+            <% notes.forEach((n) => { %>
+              <li><p class="keep-lines"><%= n.body %></p><span class="meta"><%= n.author_name %> &middot; <%= formatDate(n.created_at) %></span></li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <%# Recent completed events: post-activity report and evaluations (FR-ACT-03, FR-EVL-02) %>
+      <section class="card section-gap" aria-labelledby="done-title">
+        <h2 id="done-title">Completed events</h2>
+        <% const done = locals.completedEvents || []; %>
+        <% if (done.length === 0) { %>
+          <p class="muted">No completed events yet.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% done.forEach((e) => { %>
+              <li><a href="/events/<%= e.id %>"><%= e.title %></a> <span class="meta">&middot; <%= formatDate(e.event_date) %> &middot; <a href="/saso/events/<%= e.id %>/evaluations">Evaluations</a></span></li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+
+      <section class="card section-gap" aria-labelledby="accr-title">
+        <h2 id="accr-title">Accreditation</h2>
+        <% if (accreditations.length === 0) { %>
+          <p class="muted">No applications yet.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% accreditations.forEach((a) => { %>
+              <li>
+                <% if (a.status === 'draft') { %><%= a.school_year %> &middot; not sent yet<% } else { %><a href="/saso/accreditations/<%= a.id %>"><%= a.school_year %></a><% } %>
+                <%- include('../../partials/status-pill', { status: a.status }) %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
+
+    <% if (isAdmin) { %>
+      <aside class="split-aside" aria-label="SASO head actions">
+        <div class="card">
+          <h2>Status</h2>
+          <form method="post" action="/saso/organizations/<%= org.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="status">Organization status</label>
+              <select id="status" name="status">
+                <% statuses.forEach((s) => { %>
+                  <option value="<%= s %>"<% if (s === org.status) { %> selected<% } %>><%= orgStatusLabels[s] %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="reason">Reason <span class="optional">(required for a suspension)</span></label>
+              <textarea id="reason" name="reason" rows="3" maxlength="500" aria-describedby="reason-hint"><%= org.status_reason || '' %></textarea>
+              <p class="hint" id="reason-hint">The organization's officers read this. Up to 500 characters.</p>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save status</button>
+          </form>
+        </div>
+
+        <%# Handover nominated by the outgoing President (C51) %>
+        <% if (nomination) { %>
+          <div class="card section-gap" id="handover">
+            <h2>Handover waiting</h2>
+            <p><strong><%= nomination.first_name %> <%= nomination.last_name %></strong> (<%= nomination.student_no %>)
+              is nominated as the next President.</p>
+            <% if (nomination.reason) { %><p class="muted">Reason: <%= nomination.reason %></p><% } %>
+            <form method="post" action="/saso/organizations/<%= org.id %>/nominations/<%= nomination.id %>/approve">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-primary">Approve the handover</button>
+            </form>
+            <form method="post" action="/saso/organizations/<%= org.id %>/nominations/<%= nomination.id %>/reject" class="section-gap-sm" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="nomination-remarks">Remarks (needed to reject)</label>
+                <textarea id="nomination-remarks" name="remarks" rows="3" maxlength="500" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-danger">Reject</button>
+            </form>
+          </div>
+        <% } %>
+
+        <div class="card section-gap">
+          <h2>President <%= schoolYear %></h2>
+          <%- include('../../partials/form-errors') %>
+          <form method="post" action="/saso/organizations/<%= org.id %>/president" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="studentNo">Student number</label>
+              <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>
+              <p class="hint" id="sn-hint">The current President (if any) becomes a member.</p>
+            </div>
+            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Assign President</button>
+          </form>
+        </div>
+      </aside>
+    <% } %>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

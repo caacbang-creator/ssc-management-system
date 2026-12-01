@@ -1,0 +1,31 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/manage/memos"><span aria-hidden="true">&larr;</span> Memos from SASO</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Memo from SASO &middot; <%= formatDate(memo.created_at) %></p>
+      <h1><%= memo.title %></h1>
+    </div>
+  </div>
+
+  <div class="split">
+    <article class="card"><p class="keep-lines prose"><%= memo.body %></p></article>
+    <aside class="split-aside" aria-label="Acknowledgement">
+      <div class="card">
+        <% if (memo.acknowledged_at) { %>
+          <p><strong>Acknowledged</strong> by <%= memo.acknowledged_by_name %> on <%= formatDate(memo.acknowledged_at) %>.</p>
+        <% } else { %>
+          <p>Please confirm that <%= activeOrg.acronym %> received this memo.</p>
+          <form method="post" action="/manage/memos/<%= memo.id %>/acknowledge">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary">Acknowledge</button>
+          </form>
+        <% } %>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

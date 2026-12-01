@@ -1,6 +1,8 @@
 // All SQL for the concerns table.
 // Anonymous concerns have user_id = NULL: they are linked to nobody and
 // can only be followed with their reference number.
+// C52: each concern is sent to ONE council (org_id). Every officer query has org_id = ?, so an
+// officer of another council finds nothing (404), exactly like the content tables (C34).
 const pool = require('../db');
 
 // Inserts the concern and gives it a reference number like C-2026-0007.
@@ -10,9 +12,9 @@ async function create(concern, userId) {
   try {
     await conn.beginTransaction();
     const [result] = await conn.query(
-      `INSERT INTO concerns (user_id, category, subject, message)
-       VALUES (?, ?, ?, ?)`,
-      [userId, concern.category, concern.subject, concern.message]
+      `INSERT INTO concerns (org_id, user_id, category, subject, message)
+       VALUES (?, ?, ?, ?, ?)`,
+      [concern.orgId, userId, concern.category, concern.subject, concern.message]
     );
     await conn.query(
       `UPDATE concerns
@@ -37,10 +39,12 @@ async function create(concern, userId) {
 // ---------- Owner (named concerns only) ----------
 async function listForUser(userId) {
   const [rows] = await pool.query(
-    `SELECT id, reference_no, category, subject, status, created_at
-     FROM concerns
-     WHERE user_id = ?
-     ORDER BY created_at DESC`,
+    `SELECT c.id, c.reference_no, c.category, c.subject, c.status, c.created_at,
+            c.response IS NOT NULL AS has_reply, o.acronym AS org_acronym
+     FROM concerns c
+     JOIN organizations o ON o.id = c.org_id
+     WHERE c.user_id = ?
+     ORDER BY c.created_at DESC`,
     [userId]
   );
   return rows;
@@ -49,9 +53,11 @@ async function listForUser(userId) {
 // Ownership is checked INSIDE the query: another user's concern is simply "not found"
 async function findOwn(id, userId) {
   const [rows] = await pool.query(
-    `SELECT id, reference_no, category, subject, message, status, response, responded_at, created_at
-     FROM concerns
-     WHERE id = ? AND user_id = ?`,
+    `SELECT c.id, c.reference_no, c.category, c.subject, c.message, c.status, c.response, c.responded_at, c.created_at,
+            o.acronym AS org_acronym, o.name AS org_name
+     FROM concerns c
+     JOIN organizations o ON o.id = c.org_id
+     WHERE c.id = ? AND c.user_id = ?`,
     [id, userId]
   );
   return rows[0] || null;
@@ -69,11 +75,11 @@ async function findForTracking(referenceNo) {
 }
 
 // ---------- Officers ----------
-async function listForManage(status) {
-  const params = [];
-  let where = '';
+async function listForManage(orgId, status) {
+  const params = [orgId];
+  let where = 'WHERE c.org_id = ?';
   if (status) {
-    where = 'WHERE c.status = ?';
+    where += ' AND c.status = ?';
     params.push(status);
   }
   const [rows] = await pool.query(
@@ -87,9 +93,9 @@ async function listForManage(status) {
   return rows;
 }
 
-async function findById(id) {
+async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT c.id, c.reference_no, c.category, c.subject, c.message, c.status, c.response,
+    `SELECT c.id, c.reference_no, c.user_id, c.category, c.subject, c.message, c.status, c.response,
             c.responded_at, c.created_at, c.updated_at,
             c.user_id IS NULL AS is_anonymous,
             CONCAT(u.first_name, ' ', u.last_name) AS submitter_name,
@@ -99,37 +105,37 @@ async function findById(id) {
      FROM concerns c
      LEFT JOIN users u ON u.id = c.user_id
      LEFT JOIN users r ON r.id = c.responded_by
-     WHERE c.id = ?`,
-    [id]
+     WHERE c.id = ? AND c.org_id = ?`,
+    [id, orgId]
   );
   return rows[0] || null;
 }
 
 // submitted -> under_review
-async function startReview(id) {
+async function startReview(orgId, id) {
   const [result] = await pool.query(
-    `UPDATE concerns SET status = 'under_review' WHERE id = ? AND status = 'submitted'`,
-    [id]
+    `UPDATE concerns SET status = 'under_review' WHERE id = ? AND org_id = ? AND status = 'submitted'`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
 
 // under_review -> responded (a response is required)
-async function respond(id, responderId, response) {
+async function respond(orgId, id, responderId, response) {
   const [result] = await pool.query(
     `UPDATE concerns
      SET status = 'responded', response = ?, responded_by = ?, responded_at = NOW()
-     WHERE id = ? AND status = 'under_review'`,
-    [response, responderId, id]
+     WHERE id = ? AND org_id = ? AND status = 'under_review'`,
+    [response, responderId, id, orgId]
   );
   return result.affectedRows;
 }
 
 // responded -> resolved
-async function resolve(id) {
+async function resolve(orgId, id) {
   const [result] = await pool.query(
-    `UPDATE concerns SET status = 'resolved' WHERE id = ? AND status = 'responded'`,
-    [id]
+    `UPDATE concerns SET status = 'resolved' WHERE id = ? AND org_id = ? AND status = 'responded'`,
+    [id, orgId]
   );
   return result.affectedRows;
 }

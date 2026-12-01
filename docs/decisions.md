@@ -64,3 +64,1257 @@ nothing reaches the public without an approver seeing it (C3).
 
 **Exception:** photos of a **completed** event are documentation (like the write-up) and do not
 need new approval.
+
+## C15 — Seed the real SY 2026–2027 SSC officers (changes "seed data is fake only")
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** The seed script creates login accounts for the eight real SSC officers with their
+school e-mails, and the public officer directory lists their real names and positions.
+Student accounts stay fake.
+
+| Position | Name | System role |
+|---|---|---|
+| President | Jester Carl SJ. Sumpay | president |
+| VP for Internal Affairs | Ralph Joe Francis Abonal | vp_internal |
+| VP for External Affairs | Jessil Martinez | student (no officer role) |
+| Secretary | Ma. Lourdes Tulabot | secretary |
+| Treasurer | Rj Patrick Sernal | treasurer |
+| Auditor | Krystine Gospe | student (no officer role) |
+| Public Information Officer | Camille Salvadora | pro (the PIO does the PRO's work) |
+| Property Custodian | Luke Ronquillo | student (no officer role) |
+
+**Risks we accept, and how they are limited:**
+- Real names and school e-mails are personal data (RA 10173) and are now in the repository.
+  Names and positions are already public on the SSC page. The e-mails are not on any public page;
+  they appear only on the user's own profile and on officer-only lists (event registrants,
+  officer requests).
+- **No password is in the repository.** Every account gets `SEED_PASSWORD` from the git-ignored `.env`,
+  so reading the repo does not let anyone log in.
+- Student numbers are placeholders, not the officers' real numbers.
+
+**Conditions:**
+- Each officer is told and agrees to their school e-mail being used. If someone does not agree,
+  their account goes back to a fake demo e-mail.
+- Before any real deployment (Round 2), every officer sets their own password.
+- Keep the GitHub repository private, or replace the e-mails with fake ones before making it public.
+
+## C16 — Officer directory shows official portraits (changes "no photo column")
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** `officers` gets an optional `photo_path` column. The directory and the About page
+show each officer's official SSC portrait; an officer without a photo shows their initials.
+
+**How:** the originals (7–10 MB each, about 65 MB) stay in `public/directory/`, which is git-ignored.
+Web copies resized to 600 × 900 px (about 60 KB each) are in `public/img/officers/` and committed.
+The photos are not uploaded through the app; the team replaces the file to change a photo.
+
+**Conditions:** same as C12 and C15: official SSC photos only, each officer agrees, and a photo is
+removed if the officer asks.
+
+## C17 — Resolutions have a photo and a signed PDF; the Secretary uploads them (changes C2)
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** Each resolution can have one **photo** (the pubmat) and one **PDF** (the signed copy).
+The Documents page shows the photo with **Details**, **Preview** (opens the PDF) and **Download**
+buttons; the resolution page also shows the PDF inside the page on wide screens.
+The **Secretary** (and the President) upload, replace and remove the files on the officer page.
+This changes C2, which kept resolutions as structured data only. Financial reports and other
+documents are unchanged (no files).
+
+**Workflow:** the President still publishes (C2-B). Files can be changed on drafts freely; changing
+the files of a **published** resolution sends it back to **Pending** (same rule as C14), so the
+President sees the new files before the public does. Pending resolutions are locked.
+
+**Safety:** same middleware rules as C13. The photo must be a real JPG, PNG or WebP and the PDF a real
+PDF (both checked by the file's first bytes), up to 10 MB each, server-chosen file names, saved in
+`public/uploads/resolutions/` (git-ignored). `requireRole('secretary', 'president')` runs before the upload.
+
+**Seed data:** the five official resolutions, s. 2025–2026 (No. 001–005), with their pubmats and
+signed PDFs, are committed in `public/img/resolutions/` and `public/files/resolutions/`. They are
+public SSC documents; they name officers and an adviser, so the C12 conditions apply.
+Resolution titles may now be up to 255 characters (the official titles are long).
+
+## C18 — One annual budget; liquidation reports list their receipts and sales
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** The SSC has **one budget for the whole school year** (₱1,000,000 for 2026–2027), stored in
+`annual_budgets`. A financial report is a **liquidation report**: its receipts are rows in
+`financial_report_expenses` and the products sold are rows in `financial_report_sales`.
+The old per-report `budget` and `expenses` fields are removed.
+
+**Everything is computed, nothing is typed twice** (this keeps the old rule "the remaining balance is
+computed, never stored"):
+- report total expenses = sum of its receipt lines
+- report total sales = sum of quantity × unit price; net income = sales − expenses
+- the year's spending = expenses of that year's **published** reports; left = budget − spending
+
+**Who:** the Treasurer (and the President) add, edit and remove lines on **draft** reports and set the
+annual budget; the President still publishes (C2-B). VP Internal can view. Lines are locked once a
+report is pending or published (checked inside the SQL).
+
+**Editing (update, 2026-10-21):** **New report** and **Edit draft** open one **report sheet** laid out like
+the published report: title, period and school year at the top, then the **Expenses** and **Sales summary**
+tables with every cell an input, then the notes. Saved lines have a **Remove** box; blank rows at the bottom
+are new lines (empty ones are skipped); **Save and add more rows** saves and comes back with more blank
+rows (no JavaScript). One **Save draft** saves the details and both tables in **one transaction**: if any
+field or row has a mistake, nothing is saved and the errors name the table and row ("Receipts, row 3: ...").
+Line ids must belong to that report. At most 100 rows per table per save. The report page shows the draft
+exactly as it will be published, with an **Edit report** button.
+
+**Seed data:** the SSC's liquidation reports for SSC SaurBETes and ORSEM 2026 (August 4–5, 2026),
+copied line by line; their totals match the paper reports (₱6,446.00 / ₱6,930.00 / ₱484.00 and ₱5,731.00).
+
+## C19 — Property Custodian role: items, availability and the borrowing log
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** A new role, `property_custodian`, is given to the Property Custodian (Luke Ronquillo in the seed)
+and can be requested at registration. The custodian and the President now manage items; **the PRO no
+longer does** (this changes the Items row of the role matrix).
+
+**What the custodian does:**
+- marks each item **Available** or **Not available** with a reason students can see ("Under repair");
+  not-available items cannot be requested (checked in the dropdown AND on the server)
+- on the **Borrowing desk**: hands over approved Item Borrowing requests, records **walk-in loans**
+  (borrower found by student number; they must have an account), and marks loans **returned** with the
+  condition (good, damaged, lost). Returning a request-based loan also completes that request.
+- sees each item's **last borrower** and full **borrowing log** (who, how many, when out, due, returned,
+  by which officer, condition, notes)
+
+**Data:** new table `item_loans` (one row per handover); `items` gets `status` and `status_note`.
+Units out and overdue loans are **computed**, never stored. A handover locks the item row
+(`SELECT ... FOR UPDATE`) so the units lent can never exceed the stock. Items or users with loan history
+cannot be deleted (RESTRICT), so the log is never lost; mark the item "Not available" instead.
+
+**Privacy:** students see availability only, never who borrowed an item.
+
+**Request workflow is unchanged:** PRO reviews, VP Internal or President approve/reject (C4).
+
+## C20 — The PRO may post events that already happened
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** An event's date may be in the past, so the PRO can post an event after it happened
+(e.g. to document it with photos). This replaces "dates must not be in the past" for events only;
+transaction dates still cannot be in the past (C11).
+
+**What stays the same:** a past event still goes Draft → Pending → Published and needs the VP Internal
+or the President (C3). Students cannot register for it, because registration requires a published
+event dated today or later (checked in the route and inside the SQL). After approval the PRO marks it
+**completed** to add the write-up and photos, and it appears under "Past events".
+
+## C21 — The PRO uploads videos to events and announcements
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** The PRO (and the President) can upload videos to **completed events** and to
+**announcements**, on the same pages as photos and posters. Same rules as photos (C13, C14): event videos
+need no new approval; adding or removing a video on a **published** announcement sends it back to Pending.
+
+**Limits and safety:** MP4, WebM or MOV (iPhone), **one video per upload, up to 250 MB**, checked by type
+AND by the file's first bytes (`ftyp` for MP4/MOV, `1A45DFA3` for WebM). Server-chosen file names, saved in
+`public/uploads/` (git-ignored). `requireRole` runs before multer. A **title is required** (it names the
+video for screen readers). Node's request time limit is raised to 30 minutes so a large upload on slow
+Wi-Fi is not cut off.
+
+**Playback:** the browser's built-in player (`<video controls preload="metadata">`), no JavaScript.
+`preload="metadata"` loads only the first frame and length until someone presses play.
+`express.static` supports Range requests, so viewers can jump to any point.
+
+**Known limit:** no captions file (subtitles) yet; videos with speech should get captions in Round 2.
+
+**Update (2026-10-20):** event photos and videos can also be uploaded while the event is a **draft**,
+so the PRO can prepare them before sending it for approval (useful for past events, C20). They are still
+shown publicly only after the event is completed. Pending and published events are locked. Deleting a
+draft also deletes its uploaded files. The event page always shows a "Photos and videos" box that
+explains when uploading is open.
+
+## C22 — Event venue and capacity are optional
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** `events.venue` and `events.capacity` may be empty (NULL).
+- No venue → pages show **"Venue to be announced"**.
+- No capacity → **no limit**: registration stays open (still only for published events dated today or
+  later); cards say "Open to all" and officer pages show "N registered (no limit)".
+A capacity that is given must still be 1–9999 and cannot go below the number already registered.
+The registration transaction treats NULL as "never full", so the old capacity lock still works for
+events that have one.
+
+## C23 — The President may permanently delete published news and public events
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** This changes the default "published content is unpublished, not deleted". The **President only**
+can permanently delete a **published announcement**, or an event that is **published, completed or cancelled**.
+Everyone else keeps the safer options: Unpublish (news) and Cancel (events).
+
+**Safeguards:**
+- `requireRole('president')` on both the confirmation page and the delete; a typed URL from any other role gets 403.
+- A **confirmation page** first (no JavaScript): it lists what will be lost (registrations, photos, posters,
+  videos) and points to Unpublish / Cancel as the safer choice. Only its POST button deletes.
+- The allowed statuses are checked inside the SQL (`WHERE id = ? AND status IN (...)`); drafts keep using
+  "Delete draft", pending items cannot be deleted.
+- Registrations, photos and videos rows go with the record (ON DELETE CASCADE) and their uploaded files are
+  deleted from disk. Concerns and transactions are still never deleted.
+
+## C24 — News posts show a date the PRO chooses
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** `announcements.news_date` is the date shown on a post (e.g. the day the pubmat was posted
+or the news happened). The PRO sets it on the form; it defaults to today, may be in the past, and cannot be
+in the future. The News page, the dashboard and the post page show and sort by it. `published_at` still
+records when it was approved on this website (shown to officers as "published here").
+Changing the date of a live post sends it back for approval, like any other edit (C14).
+Existing posts started with their news date = the day they were published.
+
+## C25 — Office duty schedule and check-in replace biometrics and a QR scanner
+
+**Date:** 2026-10-20 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** The SSC's weekly **Officer of the Day (OOTD)** duty is managed in the system: a
+President-managed duty schedule, office **check-in / check-out** for officers, an **Office Now** page and an
+**Officer Performance** page with CSS bar graphs.
+
+**Why not biometrics or a QR scanner:** fingerprint (WebAuthn) and in-browser QR scanning need browser APIs
+and libraries outside the CCIT 106 Weeks 2–9 boundary. Instead, identity is proven by the officer's **own
+login**, **re-entering their password**, and an **office code that is only visible at the SSC office**. The
+President can put the check-in link (with the code) in a printed QR code; the phone's normal camera app opens
+it, so the app has **no QR, camera or chart code at all**. **No new npm packages** (only Node's built-in
+`crypto`).
+
+**Defaults:**
+- A day may have more than one officer on duty. Each schedule row has a start time; Time In **more than
+  15 minutes** after it counts as **late** (computed in SQL).
+- The schedule, the office code, Office Now and Performance are **President only**
+  (`requireRole('president')` at the mount).
+- **One** office code for the whole office, set by the **President**: either **their own code** (4–10
+  letters or numbers, saved in capitals so case does not matter; no spaces or symbols because it is typed
+  on phones and goes into the printed link) or a **random** 6-character code without look-alikes
+  (no 0/O, no 1/I). The old code stops working at once.
+- **Time In** needs the office code **and** the officer's password; **Time Out** needs only the code.
+- **One open log at a time**, and only for **today**: a log without a time-out from an earlier day is a
+  "missing time-out" and never blocks a new Time In.
+- Only users whose role is **not student** can check in (`requireOfficer`) or be scheduled.
+- **Duty or visit is decided on the server** from the schedule, never from the form. A second Time In on a
+  duty day, after timing out, is a visit.
+- Photos come from the directory (C16) through the new optional, unique `officers.user_id` link; no photo or
+  no link shows initials.
+- **Times come from the database clock** (`NOW()`, `CURDATE()`, `DAYOFWEEK()`), never from the form or the
+  browser. The officer is always `req.user.id`. Recording attendance is always a **POST**; `GET
+  /office/check-in?code=` only shows the form, because link previewers and scanners open GET links.
+- Performance counts a weekday's duties **from the day it was added to the schedule** up to today (future
+  days cannot be missed; today counts once the officer has timed in). The attendance rate shows "–" when
+  nothing was scheduled. Bar sizes are whole percents clamped to 0–100.
+
+**Sample data:** the seed adds six weeks of **made-up** attendance for the seeded officers (some late, one
+missing time-out, one missed duty). It is not their real record; tell the officers before a demo.
+
+## C26 — Each service has its own page; appointments use an Officer of the Day calendar
+
+**Status:** proposed by caacbang-creator, needs the team's confirmation.
+
+**Decision:** "Services" (`/transactions`) shows three service cards and the student's own requests.
+Each service has its **own page and form** instead of one shared form:
+
+- **Clearance appointment** (`/transactions/new/clearance`) and **SSC appointment** (`/transactions/new/ssc`)
+  show a **month calendar** built on the server from the duty schedule (C25). Each day shows the
+  **Officer(s) of the Day** and how many appointments are already booked (numbers only, never names).
+- **Item borrowing** starts at the photo catalog (`/items`), then `/transactions/new/borrow?item=N` shows that
+  item's photo, details and availability beside the form.
+
+**Defaults:**
+- A day is **Open** when it is not in the past **and** at least one officer is scheduled that weekday.
+  The server checks this again on submit; a closed day is refused with 422.
+- Office hours for appointments are **8:00 AM to 5:00 PM**. Any time in that range is accepted
+  (still no fixed slots, C11). There is **no daily limit**; the booked count is information only.
+- **Booking for today:** the time must be **later than now** (the server's clock, checked on submit; the
+  time box also starts at the next minute). Once office hours are over, today shows **Ended** and can't be
+  picked.
+- The calendar goes up to **5 months ahead**. Later dates are refused.
+- The request type comes from the **URL**, never from a form field. The `transactions` table is unchanged.
+- Old links (`/transactions/new?type=...`) redirect to the new pages.
+- No JavaScript: picking a day is a normal link (`?date=...`), so the form appears after the day is chosen.
+
+## C27 — The Property Custodian uploads one photo per item
+
+**Status:** proposed by caacbang-creator, needs the team's confirmation.
+
+**Decision:** `items.photo_path` (nullable). The Property Custodian (or President) adds, replaces or removes
+one photo per item on the item form. Items start **without** a photo and show a blank "No photo yet"
+placeholder. Same upload rules as C13: JPG/PNG/WebP, 5 MB, first bytes checked, server-chosen name,
+saved in `public/uploads/items/` (git-ignored). The old file is deleted after a replace, a removal or
+an item delete. Students see the photo and availability, never who borrowed it; the custodian keeps
+the borrowing log (C19).
+
+**Existing databases:** `ALTER TABLE items ADD COLUMN photo_path VARCHAR(255) NULL AFTER status_note;`
+or run `npm run db:reset`.
+
+## C28 — The client is SASO; the system manages many student organizations
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the other two members confirm in the PR review.
+
+**Decision:** For Round 2 the client changes from the Supreme Student Council to the **Student Affairs and
+Services Office (SASO)**, which oversees every student-led organization in CSPC. The SSC becomes
+**one organization among many** (organization #1 in the seed).
+
+**Data model (R1, to be built after the requirements are confirmed):**
+- New `organizations` table: name and acronym (both UNIQUE), category, status
+  (`pending`, `active`, `probation`, `inactive`), faculty adviser name and e-mail, description.
+- New `org_members` table: `org_id`, `user_id`, `position` ENUM
+  (`member`, `president`, `vp_internal`, `pro`, `treasurer`, `secretary`, `property_custodian`),
+  `status` (`pending`, `active`, `rejected`), `UNIQUE(org_id, user_id)`.
+  One student can be the Treasurer of one organization and a plain member of another.
+- `users.role` keeps only **system-wide** roles: `student` (default), `saso_staff`, `saso_admin`.
+  Officer positions move out of `users.role` into `org_members.position`.
+- Content tables (announcements, events, officers, committees, financial reports, resolutions, documents,
+  about) get an `org_id` foreign key.
+- Officer routes move under `/orgs/:orgId/manage/...` and are protected by a new
+  `requireOrgRole(...positions)` middleware that reads the position **for the organization in the URL**.
+  Every query on those pages adds `AND org_id = ?`, so another organization's record returns **404**.
+
+**Why:** organizations have their own officers, so a single global role cannot say "Treasurer *of which*
+organization". A membership table is the standard many-to-many design (W6: FOREIGN KEY, UNIQUE).
+
+**Alternative we did not choose:** keep `users.role` and add `users.org_id`. Simpler, but a student could
+belong to only one organization.
+
+## C29 — Campus services stay SSC-only
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** Concerns, transactions (appointments, item borrowing), items and office duty (C25, C26, C27)
+stay features of the **SSC organization only**. Announcements, events, the officer directory, committees,
+About, financial reports, resolutions and documents become **per organization**.
+
+**Why:** these services are run by the SSC office for the whole student body; other organizations do not
+run an office. Making them per-organization would multiply the testing without a stated need.
+
+## C30 — SASO oversight scope for Round 2 (to be confirmed in the SASO interview)
+
+**Date:** 2026-11-19 · **Status:** proposed; every item must be confirmed with SASO staff (see
+`docs/saso-interview.md`) before it is built. Anything SASO does not confirm moves to the Won't list.
+
+1. **Organization registry and accreditation.** SASO registers organizations and reviews a yearly
+   accreditation or renewal per school year. Default: the requirements are a **checklist** that SASO
+   ticks as received (paper copies at the office), so C2 still holds: no document uploads.
+2. **Activity proposal approval.** An organization's event goes to SASO after the organization's own
+   approval and before it is published.
+3. **Financial report review.** An organization's liquidation report goes to SASO after the
+   organization's President and before it is published.
+4. **Officer roster and adviser.** SASO sees each organization's active officers and its faculty adviser.
+   Default: the adviser is a name and e-mail only; advisers do not log in (Won't for Round 2).
+
+## C31 — The technical boundary now covers Weeks 2–16
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** Round 2 is graded on the whole course, so the Week 11–16 topics are now allowed: CSRF tokens,
+security headers and a Content-Security-Policy, login rate limiting, server-side validation helpers,
+e-mail notification, automated tests (Vitest + SuperTest), and deployment. CLAUDE.md §1 is updated.
+
+**Still true:** every new npm package is asked for **before** it is installed, and the reason is written here.
+**Note for R4:** the handout shows `csurf`, which its authors have **deprecated** and no longer maintain.
+When R4 starts we choose between a maintained package and a short hand-written token middleware.
+
+## C32 — Three system-level roles: SASO moderator, SASO admin, external superadmin (changes C28)
+
+**Date:** 2026-11-19 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** `users.role` becomes `student` (default), `saso_moderator`, `saso_admin`, `superadmin`.
+
+| Role | Who | Can | Cannot |
+|---|---|---|---|
+| `saso_moderator` | SASO staff | View every organization; review accreditations, activity proposals and financial reports; tick checklist items; **return with remarks** | Give the final approval; manage accounts |
+| `saso_admin` | SASO head | Everything a moderator can, plus **approve / reject**, create organizations, set organization status, assign an organization's President | Create or deactivate SASO accounts |
+| `superadmin` | Outside SASO (e.g. the CSPC IT office) | Create, deactivate and change SASO accounts; lock and unlock any account; read the whole audit log | Review, approve, return or edit any organization record (403) |
+
+**Rules:**
+- The seed script creates the first **superadmin** (password from `.env`, never in the repository). There is
+  no form that creates a superadmin, and the last active superadmin cannot be deactivated or locked.
+- The superadmin creates the SASO admin and moderator accounts. Students still self-register (C10).
+- Pages are protected at the mount: `/saso/...` → `requireRole('saso_moderator', 'saso_admin')`, approve and
+  reject routes → `requireRole('saso_admin')`, `/admin/...` → `requireRole('superadmin')`.
+
+**Why (separation of duties):** the person who manages accounts should not also be able to approve the work,
+otherwise one account could give itself a role and then approve its own organization's submission. Keeping the
+superadmin outside SASO, with no approval rights, means at least two different people are needed for both.
+This also matches Week 12 (A01 Broken access control) and Week 4 (the IT office is a stakeholder).
+
+## C33 — Additional Round 2 features
+
+**Date:** 2026-11-20 · **Status:** chosen by caacbang-creator; the team confirms in the PR review.
+
+**Decision:** the team adds features #1–#20, #22 and #23 from the suggestion list. They are written as
+`docs/requirements.md` §4.5 (FR-CAL, FR-ACT, FR-ATT, FR-EVL, FR-MEM, FR-NOT, FR-CMP, FR-TRM, FR-PRV, FR-ACC,
+FR-RPT, FR-SRC, FR-DIR, FR-NTE, FR-AUD, FR-SES, FR-FRM, FR-DUE, FR-ARC, FR-PDF, FR-PWA). Rows marked
+**Interview** are built only after SASO confirms them. #21 (QR images in the app) and #24 (online elections)
+are in the Won't list.
+
+**Build order:** core first (R1 schema, R2 access control, R3 SASO functions), then the **Must** features, then
+Should, then Could. A Could feature that is not finished and tested by Week 17 moves to Known issues
+instead of being demonstrated half-done.
+
+**What R1 must already allow, so later features need no schema rewrite:**
+- `org_members.school_year` (FR-TRM-01), so a position belongs to a year
+- a `venues` table and `events.venue_id` (FR-ACT-01/02)
+- `users.privacy_consent_at` (FR-PRV-01)
+- later tables (`notifications`, `event_attendance`, `event_evaluations`, `memos` + `memo_acknowledgements`,
+  `org_notes`, `password_resets`, `membership_dues`, `saso_forms`) are added by their own milestones
+
+**Need approval before they start (C31 "ask before every install"):**
+- **#22 PDF:** a PDF library is a new package. Fallback with no package: a print page and the browser's
+  "Save as PDF".
+- **#23 PWA:** a web app manifest and a service worker, which is client-side JavaScript. CLAUDE.md allows
+  no JavaScript "for effects"; a service worker is for offline use, not effects, but the team must approve
+  it explicitly when R-milestone F3 starts.
+- **#11 password reset** depends on the e-mail integration (R5).
+
+## C34 — The active organization replaces `/orgs/:orgId/manage` URLs
+
+**Date:** 2026-11-20 · **Status:** AI-suggested during R2; the team confirms in the PR review.
+
+**Decision:** officer pages keep their Round 1 addresses (`/manage/announcements`, ...). They act on the
+user's **active organization**, stored in the session as an id only. On every request `loadUser` checks
+`org_members`: the id is used only if the user is an active officer of that organization in the current
+school year; otherwise the first organization where they are an officer is used. An officer of several
+organizations changes it with the sidebar's "Working in" form (POST `/preferences/organization`), which
+refuses any other organization (403).
+
+**Why:** C28 planned `/orgs/:orgId/manage/...`. That changes about 300 links, form actions and redirects in
+40 views for no extra safety: the server must check membership either way, and both designs scope every
+query with `AND org_id = ?`. The session design keeps the change small and easy to defend.
+
+**Rules kept:** a record of another organization is a 404 (the id is in the SQL); positions come from
+`org_members`, never from a form; the SSC services (concerns, requests, items, office duty) use the user's
+SSC position (`requireSscRole`), whatever the active organization is (C29).
+
+**Also in R2:** `users.role` holds only the system role (C32); the Round 1 officer-request columns and page are
+removed — joining is a membership request that the organization President approves (`/manage/members`);
+`about_ssc` became `org_about` (one row per organization); public About, Officers and Documents pages take
+`?org=` (default the SSC); a pending or inactive organization is hidden from the public (404).
+
+## C35 — How the SASO review works (R3)
+
+**Date:** 2026-11-20 · **Status:** AI-suggested defaults built in R3; **each row must still be confirmed in the
+SASO interview** (C30). If SASO answers differently, the change is small and recorded here.
+
+| Topic | Built as |
+|---|---|
+| Two SASO steps | A SASO moderator **endorses** an activity proposal or financial report; the SASO admin can approve **only an endorsed** record (the SQL requires `saso_endorsed_by`). Either may return it to the organization as a draft; the remarks start with "SASO:". |
+| Events | The organization's VP Internal or President "approve" now sends the event to `saso_review`; it is public only after the SASO admin approves. |
+| Financial reports | The President's "publish" is now "Send to SASO"; the SASO admin's acknowledgement publishes it. Resolutions and documents are **not** sent to SASO. |
+| Accreditation | One application per organization per school year (UNIQUE). Six paper documents (constitution, officer list, member list, adviser letter, plan of activities, previous financial statement), ticked by the moderator as they arrive. The admin can approve only when all six are in; approval makes the organization **active**. Rejection does not change the organization's status: the admin sets it on the registry page. |
+| Registry | Only the SASO admin creates organizations (they start **pending**), sets status and assigns the President by student number. The SSC can never be made inactive (it runs the campus services, C29). |
+| Office accounts | Created by the superadmin with a `@cspc.edu.ph` staff e-mail and a first password given in person (no e-mail yet; R5). Student accounts keep the student role. The last active superadmin can never be locked or lose the role (checked in the SQL). Nobody can lock or change their own account. |
+| Audit log | `audit_log` rows for every SASO decision, organization registry change, accreditation submission and account change. The SASO admin sees `saso.*` rows; the superadmin sees all. No passwords, session ids or form bodies. |
+
+**Why the endorse step:** C32 says the moderator reviews and only the admin approves. Without the endorse
+step the admin could approve a record nobody checked; with it, two different SASO people are always involved.
+
+## C36 — Security hardening without new packages (R4, W12)
+
+**Date:** 2026-11-20 · **Status:** AI-suggested during R4; the team confirms in the PR review.
+
+**Decision:** the W12 checklist is met with hand-written middleware (`middleware/security.js`), so **no new
+package** is installed (C31 still applies to later ones). Each piece is short enough to explain line by line.
+
+| W12 item | How |
+|---|---|
+| CSRF | A random 32-byte token per session (`crypto.randomBytes`), in a hidden `_csrf` field as the first field of all 90 POST forms; compared with `crypto.timingSafeEqual`. Wrong or missing → 403 "form expired". File forms (multipart) are checked in `middleware/upload.js` right after multer reads them, and the saved files are deleted if the token is wrong. `csurf` was not used (deprecated). |
+| Headers / CSP | `default-src 'self'`, no `unsafe-inline`, `object-src 'none'`, `form-action 'self'`, `frame-ancestors 'self'` (the resolution page frames its own PDF); `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin`, `Permissions-Policy`, HSTS only over HTTPS; `X-Powered-By` off. The three inline `style=""` bars on the duty performance page became `.pct-N` classes (steps of 5%). |
+| Login rate limit | In memory: 5 failed tries per (IP + e-mail) and 20 per IP within 15 minutes → 429 with a "wait N minutes" message, even with the right password. A restart clears it (acceptable for one server; a shared store is needed only with several servers). Trade-off: someone can block one account's logins for 15 minutes from the same IP. |
+| Timing | bcrypt runs against a dummy hash when the e-mail is unknown, so response time does not reveal which e-mails exist. |
+| No stack traces | The error handler logs `[error ABCD1234]` with the stack; the page shows only the reference id. A too-large form is 413. `/error-test` removed. |
+| Audit log | Added: `auth.login`, `auth.login_failed` (never the typed e-mail or password), `auth.login_blocked`, `auth.logout`, `org.member.*`. |
+| Session secret | The app refuses to start if `SESSION_SECRET` is missing or shorter than 32 characters. |
+| npm audit | `npm audit fix` (in-range updates of body-parser, multer, qs). `npm audit --omit=dev`: **0 vulnerabilities**. Two moderate findings remain in `nodemon` (dev only, never deployed); the only fix is a breaking downgrade, so it waits for a nodemon release. |
+
+## C37 — E-mail notifications with nodemailer (R5, W13)
+
+**Date:** 2026-11-20 · **Status:** recorded **before** `npm install` (C31); the team confirms in the PR review.
+
+**Package:** `nodemailer` **10.3.1**, pinned exactly (`--save-exact`). It is the usual way to send e-mail from
+Node, has no dependencies of its own, and the W13 handout asks for one third-party service. Version 10.3.1 was
+chosen because it is about three weeks old; the newest release (10.6.0) was four days old on this date.
+
+**What is sent (short, plain text, no personal data other than the receiver's own):**
+- a membership request approved or rejected (to the student)
+- an accreditation returned, approved or rejected (to the organization President who sent it)
+- an activity proposal or financial report returned or approved by SASO (to its author)
+- a concern answered (to the student; never for anonymous concerns)
+
+**Rules:** `mailer.js` (next to `db.js`) never throws: a failed or slow e-mail is logged and the main action has
+already succeeded (W13 "failure never breaks the main action"). Routes do not wait for it. Without SMTP settings
+in `.env` the mailer only logs "would send to ..." — the demo and the tests need no mail server. SMTP passwords
+live only in `.env`.
+
+## C38 — Automated tests with Vitest and SuperTest (R6, W14–15)
+
+**Date:** 2026-11-20 · **Status:** recorded **before** `npm install` (C31); the team confirms in the PR review.
+
+**Packages (dev only, pinned exactly):** `vitest` **5.0.5** (test runner; about five weeks old, needs Node 22.12+ —
+we use 24) and `supertest` **7.3.1** (sends HTTP requests to the Express app without starting a server; seven
+weeks old). Neither is deployed: they are `devDependencies`.
+
+**Rules:**
+- `app.js` exports the app; `server.js` starts it (`npm start`). Tests `require('../app')` and never open a port.
+- Tests use a **separate database**, `ssc_test` (`DB_NAME` set by `vitest.config.js`). The test setup refuses to
+  run unless the name ends in `_test`, so `npm test` can never wipe the demo data in `ssc_db`.
+- `database/seed.js` now builds the database named in `DB_NAME` (it used to always rebuild `ssc_db`, even when
+  `DB_NAME` said otherwise). The name is checked to be letters, digits and `_` before it is put in the SQL.
+- Test files are plain CommonJS with Vitest's globals (`describe`, `it`, `expect`), like the rest of the code.
+- Mutation check: `tests/mutation-check.js` breaks one key line at a time (for example removes \`AND org_id = ?\`),
+  runs the tests and restores the file. A mutation the tests do not notice ("survived") shows a missing test.
+
+**C38 result (2026-11-21; updated 2026-11-22: 105 tests, 15 of 15 mutations killed):** `npm test` — 4 files, 70 tests, all pass. `npm run test:mutation` — first run 11 of 13
+mutations killed; the 2 survivors (members treated as officers, "president" given through `setPosition`) got new
+tests; second run **13 of 13 killed**. The demo database `ssc_db` was checked unchanged after a full test run.
+
+## C39 — Deployment settings and a database session store (R7, W16)
+
+**Date:** 2026-11-21 · **Status:** AI-suggested during R7; the team confirms in the PR review.
+
+**Decision:** sessions are kept in a MySQL table `sessions` by a hand-written store (`sessionStore.js`, about 40
+lines) instead of the default memory store, which loses every login on restart and is not meant for production.
+**No package is installed:** the only maintained one, `express-mysql-session` (last release July 2024), brings
+its own older copy of `mysql2`; ours reuses the app's pool. Expired rows are deleted every hour.
+
+In production (`NODE_ENV=production`): `trust proxy` is set to **1** (only the hosting service's own proxy is
+trusted, so a visitor cannot fake their IP address for the login limit), and the session cookie is `secure`
+(HTTPS only). HSTS is already sent over HTTPS (C36). `PORT` comes from the environment (`server.js`).
+
+**Still in memory (known limit):** the login rate limiter. With one server this is fine; with several it would
+need a shared store.
+
+## C40 — F1 features: calendar, notifications, My data, change password (C33)
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator; the team confirms in the PR review.
+No new package.
+
+| Feature | How |
+|---|---|
+| Calendar (FR-CAL-01) | `/calendar?month=YYYY-MM&org=&category=`, public. Published, completed and cancelled events of public organizations only (never drafts or events waiting for SASO). The weeks are built in the route; a real `<table>` on wide screens and a plain list on phones. Filters are allow-listed. |
+| Notifications (FR-NOT-01/02) | `notifications` table; root-level `notify.js` (next to `mailer.js`) saves the in-app message **and** sends the e-mail, and never breaks the action. Sent for membership decisions, SASO decisions, accreditation decisions, organization approvals and returns of announcements, events, financial reports, resolutions and documents, SSC request decisions and answered concerns. Nobody is told about their own action. Links go straight to the page; marking as read is a POST ("Mark all as read"), so no GET changes data. Memo notifications wait for the memo feature (F2). |
+| My data (FR-PRV-02) | `GET /profile/data` downloads `my-data.json` with the user's own profile, memberships, registrations, concerns, requests, loans and duty logs, read only by `user_id = ?`, never the password hash, `Cache-Control: no-store`, audited. It is a file for the person to keep (RA 10173 right of access), **not** a JSON API for other programs (C1 boundary). |
+| Change password (FR-ACC-01) | `/profile/password`: current password checked with bcrypt and counted by the login limiter; new 8–72 characters, typed twice, different from the current one; passwords are never sent back to the form. After a change the session id is renewed, every **other** session of the user is deleted, and the change is audited. Locking an account now also deletes all its sessions at once. |
+
+## C41 — F1 features built with SASO defaults (no interview yet)
+
+**Date:** 2026-11-22 · **Status:** the SASO interview could not be held; caacbang-creator asked to build with
+defaults. **Every row below is a default to confirm with SASO later** (`docs/saso-interview.md`, section G).
+Each default is one constant or one line, so changing it later is small.
+
+| Feature | Default built | Where to change it |
+|---|---|---|
+| Venue conflicts (FR-ACT-01) | Two events clash when they are at the same **campus venue** (from the `venues` list) on the same day and their times overlap. Checked against events of **any** organization that are waiting for approval, with SASO or published — on save, on submit, on the organization's approval and on SASO's approval. An event with no end time counts as **2 hours**. A clash with a public event names it; a clash with an unpublished one only says the time is taken. Off-campus / undecided venues are typed as text and never checked. | `eventModel.findVenueConflict` |
+| Venue list (FR-ACT-02) | The five seeded venues; no management page yet (the SASO admin edits the table) | Known issue |
+| Post-activity report (FR-ACT-03) | Filing the report (what happened + how many attended) **is** what marks a past event completed, so a completed event always has its report. Photos can be added after. | `routes/manageEvents.js` complete route |
+| Overdue reports (FR-ACT-04) | Overdue **7 days** after the event date while still unreported | `eventModel.REPORT_DUE_DAYS` |
+| Compliance (FR-CMP-01/02) | Three checks per organization this school year: no overdue post-activity report; accreditation **approved**; **at least one** financial report sent to SASO. SASO sees every public organization (problems first) and the list of overdue events; each organization's President sees only their own. | `models/complianceModel.js` |
+| Officer terms (FR-TRM-01) | Every membership belongs to one school year (June–May). Earlier rosters stay and can be viewed read-only by the organization's President and by SASO. "Carry over" copies last year's **active** members into this year as **plain members** (the President gives positions again); people already in this year, and locked accounts, are skipped. Each year's President is still assigned by the SASO head. | `orgMemberModel.carryOver` |
+
+**Consequence to know:** on 1 June every position ends (positions belong to a school year), so officers lose their
+officer pages until the SASO head assigns the new Presidents and they carry over their members.
+
+## C42 — F2 features: password reset, attendance, certificate, evaluations
+
+**Date:** 2026-11-22 · **Status:** built with defaults on request of caacbang-creator (no SASO interview);
+**the rows marked "default" are to confirm with SASO.** No new package.
+
+| Feature | How |
+|---|---|
+| Password reset (FR-ACC-02) | `/forgot-password` always answers "If that e-mail has an account, a link was sent" (no account enumeration) and shares the login limiter. The link carries 32 random bytes; only their **SHA-256 hash** is stored. Valid **30 minutes**, works **once**, and a newer link cancels older ones. The new password is set and the code used up in one transaction (`FOR UPDATE`), then every session of the account is deleted. The code is hidden in the request log and the error log. Without SMTP (on the team's computers only, never in production) the server log prints the link so the feature can be tried. |
+| Attendance (FR-ATT-01) | Default: the organization's PRO or President opens attendance **on the event day** and gets a 6-character code (letters and digits that cannot be confused), shown only on the officers' page. A **registered**, logged-in student types it on the event page; all rules are in one `INSERT … SELECT`, and `UNIQUE (event_id, user_id)` blocks a second record. Completing the event closes attendance. The QR image is still made outside the app (C25). |
+| Certificate (FR-ATT-02) | `/events/:id/certificate` for an attendee of a **completed** event; anyone else gets 404. A print style hides the site, so the browser's "Save as PDF" makes the file (no PDF package, C33 #22 fallback). |
+| Evaluations (FR-EVL-01/02) | Default: three fixed questions rated 1–5 plus an optional comment (500 characters), once per attendee of a completed event (`UNIQUE`, CHECK 1–5). The user id is stored **only** to allow one evaluation each; the results page (organization officers and SASO) shows averages as bars and the comments, never names. |
+
+## C43 — F2 features: memos, semester report, search and pages, venue list
+
+**Date:** 2026-11-22 · **Status:** built with defaults on request of caacbang-creator; **"default" rows are to
+confirm with SASO.** No new package.
+
+| Feature | How |
+|---|---|
+| Memos (FR-MEM-01/02) | SASO staff and the head post a memo to **all** public organizations or to chosen ones (ids are allow-listed against the public list; others are ignored). Each addressed organization's current President gets a notification and acknowledges **once** (`acknowledged_at IS NULL` in the UPDATE). SASO sees "Acknowledged: n of m" and who acknowledged. A memo addressed to another organization is a 404 for a President. |
+| Semester report (FR-RPT-01/02) | SASO head only, at `/saso/report`; counts only, **no personal data**. Default semesters: **June–October, November–March, April–May (midyear)**; any period can be chosen. Activities proposed / approved / returned / completed / cancelled, overdue reports, financial reports acknowledged / returned / waiting, and one line per organization. Printable (print style) and downloadable at `/saso/report/csv`; CSV cells are quoted and a leading `= + - @` is neutralised (CSV injection). |
+| Search and pages (FR-SRC-01) | News and upcoming events: `?q=` searches the title, text or venue and the organization acronym (placeholders, never SQL text), **20 per page** with Previous / Next links; a bad page number means page 1. The organization directory already had its search (R2). |
+| Venue list (FR-ACT-02) | The SASO head adds venues (`UNIQUE` name) and retires or brings them back; a retired venue stays on old events but cannot be chosen for a new one. |
+
+## C44 — F3 features: session expiry, SASO notes, forms, dues, archive, PDF certificate
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("go on, but not the installable phone app").
+**#23 (PWA) is not built** and stays out. **No new package**, including for the PDF.
+
+| Feature | How |
+|---|---|
+| Session expiry (FR-SES-01) | Sessions now end after **2 hours without activity** (`rolling: true`), not 2 hours after login. At login a marker cookie `ssc.seen=1` (no id, no secret) is set and logout removes it; when it is present but the session is gone, the login page says "You were logged out after 2 hours without activity". The page asked for is still returned to after login (R2). |
+| SASO notes (FR-NTE-01) | On SASO's organization page only (all under `/saso`, so every other role is refused at the mount). Both SASO roles add notes (2,000 characters); notes are never edited or deleted. |
+| Forms (FR-FRM-01) | The SASO head uploads blank forms as **PDF** (role checked at the mount before multer, PDF type **and** first bytes `%PDF-`, server-chosen file name, 10 MB, CSRF checked after multer; C13). The public `/forms` page lists active ones; a form is retired, never deleted. |
+| Dues (FR-DUE-01) | The Treasurer or President records an amount and the date paid for each **active** member this school year (one row each, `UNIQUE`); no online payment (Won't). The insert only works for an active member of the officer's own organization. Members see their own status on My profile. Default: no fixed amount; each payment's amount is typed. |
+| Archive (FR-ARC-01) | The SASO head closes a school year **that has already ended** (never the current one). Its financial reports and accreditations then become read-only: every change query on them has `AND school_year NOT IN (closed years)` in the SQL, and a new report for a closed year is refused. SASO staff read the archive by year. Default: events, memberships and dues are not locked (they belong to the year by date and are already past). |
+| PDF certificate (FR-PDF-01) | `pdf.js` writes the PDF by hand: one A4 landscape page using two of the standard PDF fonts (Helvetica, Helvetica-Bold), so nothing is embedded and no package is needed. Text is converted to the font's encoding (accented letters such as ñ are kept; unknown characters become "?"), and `\ ( )` are escaped. Same rule as the certificate page: an attendee of a completed event, otherwise 404. |
+
+## C45 — Organization profile and logo
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator; closes the last gap of CLAUDE.md §4a
+("Org officers: edit own org profile") and FR-DIR-01 (logos). No new package.
+
+An organization's President edits, at `/manage/org-profile`, only the **description and the adviser's name and
+e-mail**; the name, acronym, category and status stay SASO's (other form fields are ignored, and the id comes from
+`req.org`, never the form). The logo follows the photo rules (C13): role checked at the mount before multer,
+JPG / PNG / WebP by type **and** first bytes, 5 MB, server-chosen name, CSRF checked after multer; the old file is
+deleted when it is replaced or removed. Without a logo the acronym badge is shown. Logos appear on the home page,
+the directory and the organization page (`alt=""` there, because the name is printed beside them).
+
+## C46 — Each organization's content stays inside that organization
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("the news about the SSC and others are still
+accessible even if it is not opened in the SSC"). No new package.
+
+- **SASO's top menu** has only what every organization shares: Home, Organizations, Calendar, SASO forms.
+  The home page lists the organizations; it no longer mixes every organization's news and events.
+- **Each organization has its own menu bar** under the header (`views/partials/org-nav.ejs`): Overview, About,
+  News, Events, Officers, Documents. The SSC's bar also has Concerns and Services (C29).
+- `/announcements`, `/events`, `/about`, `/officers` and `/documents` always show **one** organization (`?org=`).
+  Without `?org=` the visitor is sent to `/orgs` to choose one (before: the SSC, or everyone's news mixed together).
+  A bad or hidden organization is still a 404.
+- One record's page (an announcement, an event, a document) shows the bar of the record's **own** organization,
+  read from the record, never from the address.
+- The searches and page links keep `?org=`, so a search never leaves the organization.
+- The **calendar stays campus-wide** (SASO's view, filterable by organization). The student dashboard shows news
+  and events of the SSC (every student's council) and of the organizations the student is an active member of.
+
+## C47 — Event waitlist and cancelling a registration
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+- A student can **cancel their own registration until the day before** the event (on the day, attendance has
+  started and the spot can no longer be passed on). Ownership is in the SQL (`WHERE event_id = ? AND user_id = ?`).
+- When an event is **full**, a logged-in student can join its **waitlist** (`event_waitlist`, UNIQUE per event and
+  student). It is refused while spots are left, for a student already registered, and when registration is closed.
+- When a registered student cancels, **the first student waiting is registered automatically** in the same
+  transaction (event row locked with `FOR UPDATE`), leaves the waitlist, and is told by notification and e-mail.
+- The student sees their place in line on the event page and their waitlists on *My events*; they can leave it.
+- Known limit: if officers raise an event's capacity, waiting students are not moved up automatically; they can
+  register themselves because spots show as open again.
+
+## C48 — My organizations page
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package.
+
+`/my-organizations` (login required) lists every organization the student belongs to or asked to join this
+school year, with the status (pending / active / rejected), the position, and the two newest announcements of
+each active membership. The memberships are the ones `loadUser` already reads with `user_id = ?`; nothing comes
+from the address. Linked from the dashboard and the phone menu.
+
+## C49 — Day-before event reminders
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package (uses the e-mail of C37).
+
+`reminders.js` runs when the server starts and then every hour (`server.js`, so the tests never start it). It finds
+registrations for a **published** event happening **tomorrow** that were not reminded yet, and tells each student
+once by in-app notification and e-mail (time, venue, and a reminder to cancel so the waitlist moves, C47).
+"Once" is kept by `event_registrations.reminder_sent_at`: the UPDATE has `AND reminder_sent_at IS NULL`, so two
+overlapping runs cannot both send. A failed run is logged and retried the next hour; it never stops the server.
+A student who registers late (or gets a waitlist spot) the day before is reminded at the next hourly run.
+
+## C50 — Bulk member invite
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+On *Members*, an organization's President pastes up to **100 student numbers** (one per line, or separated by
+spaces, commas or semicolons; same format rule as registration). For this school year only:
+- an active **student** account with no row this year becomes an **active member** (position `member`);
+- a student who had **asked to join** (pending) is approved;
+- an active or rejected row is left as it is and reported as "already listed";
+- a number with no student account is reported as "not found" (SASO accounts have no student number).
+Each student added is notified. An empty list, a bad number or more than 100 is **422** with the text kept.
+The organization is `req.org` (President of the active organization, checked at the mount), never the form.
+
+## C51 — Handing the presidency over
+
+**Date:** 2026-11-22 · **Status:** default built on request of caacbang-creator; confirm with SASO. No new package.
+
+- On *Members*, the organization's **President nominates a successor**: an **active member of this school year**
+  of the same organization (never themselves), with an optional reason (500 characters). The member is looked up
+  with `org_id = req.org.id`, so another organization's member is not found (422).
+- **One nomination waits at a time** per organization (`INSERT … WHERE NOT EXISTS`). The President can
+  **withdraw** it while it waits. Nothing changes until SASO decides.
+- The **SASO head** approves or rejects it on the organization's registry page (listed on the SASO home page).
+  Approving runs **one transaction**: the nomination is marked approved, the outgoing President becomes a member
+  and the nominee becomes President (the same statements as FR-OR-06, `orgMemberModel.setPresident`).
+  Rejecting needs remarks, which the President sees. The moderator can see, not decide (C32).
+- The nominee and the outgoing President are notified. Every step is in the audit log. Nominations are kept as
+  a record (`president_nominations`), never deleted. SASO's direct "Assign President" stays for emergencies.
+
+## C52 — Concerns for every council (changes C29 for concerns)
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator ("go 1-7", feature 6). **This changes C29:**
+concerns are no longer SSC-only. Transactions, items and office duty stay SSC-only. The team should update the
+C29 line in CLAUDE.md §3 to match. No new package.
+
+- `concerns.org_id` (NOT NULL, FK to `organizations`, default 1 so every earlier concern stays the SSC's).
+- The student **chooses the council** on the form (any organization the public can see; allow-listed on the
+  server; `?org=` only pre-selects). The SSC is the default. Anonymous concerns (C8) work the same way.
+- `/manage/concerns` is mounted with `requireOrgRole('pro', 'vp_internal', 'president')`: the same positions as
+  before, but in the officer's **active organization**. Every query has `AND org_id = ?` with `req.org.id`, so
+  another council's concern is a **404** and its status cannot be changed.
+- The student is told which council answered. Public tracking by reference number is unchanged (status and
+  response only). The dashboard counts and sidebar link moved from "SSC services" to each organization's tools.
+- Menus: *Concerns* is in SASO's top menu (shared by every council), and each organization's bar has
+  *Send a concern*, which pre-selects that council.
+
+## C53 — SASO dashboard charts
+
+**Date:** 2026-11-22 · **Status:** built on request of caacbang-creator. No new package, no chart library, no
+client JavaScript.
+
+The SASO office home shows two charts under the "waiting" tiles (the tiles already are the review numbers):
+- **Approved events per month** of this school year (June to May, every organization; published, completed and
+  cancelled events, all of which passed SASO). Columns scaled to the busiest month.
+- **Compliance this school year**: per organization, how many of the 3 checks (C41) it meets, the ones behind first,
+  each linking to the organization.
+Bars are plain CSS sized by a class (`pctClass`), so the CSP still needs no inline styles. One series per chart, so
+one hue (`--chart-1: #6E8BF5`, checked with the dataviz palette validator against the card colour: lightness band
+and 3:1 contrast pass). Every number is printed as text, and the month chart has a "Show as a table" view, so
+nothing depends on seeing the bars or their colour. Because there is no JavaScript, there are no hover tooltips.
+
+## C54 — Light theme and a light/dark button (Round 1 critique "no light mode")
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team; the team confirms in the PR
+review. No new package, no client JavaScript.
+
+- **Colours are variables.** `public/css/style.css` starts with two palettes. The **dark** palette (navy and gold)
+  stays the default look. The **light** palette changes only the variables: light page (`#F4F7FB`), white cards,
+  navy text. `--white` / `--silver` were renamed `--ink` (body text) and `--heading`, because in light mode body
+  text is not white. `--on-dark` is the white text on blue, red and navy fills, white in both themes.
+- **Gold on white.** The bright gold `#F2C14E` is only 1.7:1 on white, so it is never text in light mode. Gold
+  **text** uses `--gold-text`: `#8A6100` in light mode (5.5:1 on white, 5.2:1 on the page colour). The bright gold
+  stays for borders, underlines, fills and the focus ring (which keeps its navy inner ring).
+- **What stays navy.** The header, the footer, the home and photo heroes and the photo viewer stay navy in both
+  themes (they are listed with `:root` in the dark palette). So the logo PNG, which is made for a dark background,
+  is always on navy and no light logo file is needed.
+- **The button.** A small POST form in the header (`views/partials/theme-toggle.ejs`, also in the phone Menu) sends
+  `theme=light` or `theme=dark` with the CSRF token and the current address. `routes/theme.js` checks the value
+  against an **allow-list** (`light`, `dark`; anything else: **400**), saves it in `req.session.theme`, and redirects
+  **303** back to the same page (Post/Redirect/Get). The return address must be a path on this site, the same rule as
+  `/preferences/sidebar`; anything else (`//evil.example`, `https://…`) goes to `/`.
+- **On every page** a middleware in `app.js` puts the saved value in `res.locals.theme` (only `light`, `dark` or
+  `null`), and `head.ejs` writes `<html data-theme="…">`. With **no choice saved** there is no `data-theme`, and the CSS
+  follows the computer's own setting with `@media (prefers-color-scheme: light)`. CSS cannot share one block between
+  a selector and a media query, so the light palette is written twice; change both copies together.
+- Both buttons ("Light mode", "Dark mode") are in the page; the palette shows only the one that switches away from
+  the theme on screen (`--theme-to-light` / `--theme-to-dark`), so the label is right even when the theme came from
+  the computer's setting.
+- The choice lives in the session, so it works without logging in. Login and logout start a new session
+  (session fixation, W11); the theme value is copied into the new session, nothing else. It is not stored in the
+  `users` table: the session is enough for a display preference, and it needs no database change. After the session
+  ends (2 hours idle) the site follows the computer's setting again.
+- Small dark-mode changes: faint white tints (2–6 % white) now come from three variables (`--tint`, `--tint-hover`,
+  `--tint-strong`), so a few backgrounds moved by 1 % white. Not visible in practice.
+
+## C55 — Announcement audience: all students or members only
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Confirmed by the team
+2026-11-30** (SASO staff read members-only posts).
+No new package.
+
+- `announcements.audience` ENUM('all', 'members'), default 'all', so every earlier post stays public.
+- The PRO or President chooses it on the announcement form (two radio tiles). The server checks it against an
+  **allow-list** (`AUDIENCES` in `announcementModel.js`); anything else is a **422** and nothing is saved.
+- **Who reads a members-only post:** logged-in users who are an **active** member of that organization this school
+  year (officers are active members), and SASO staff (`saso_moderator`, `saso_admin`). A pending or rejected
+  membership does not count. The superadmin does not read organization content (C32).
+- **How it is enforced:** `loadUser` already reads the user's memberships fresh on every request; it now also keeps
+  `req.memberOrgIds` (active ones). `viewerOf(req)` in `middleware/auth.js` turns that into `{ isSaso, memberOrgIds }`,
+  and `audienceFilter(viewer)` in the model adds `AND (a.audience = 'all' OR a.org_id IN (?))` to **every public
+  query** (news list, one post, the organization page, the dashboard). The organization ids are placeholder values,
+  never typed by the user. A post the viewer may not read is a **404**, exactly like a draft, so its title is not
+  revealed.
+- Officer pages (`/manage/announcements`) are unchanged: officers of the organization see all its posts.
+- **Known limit:** the poster image files are in `public/uploads/news/`, so someone who already knows a poster's
+  file name can open the image. The text, title and page are protected. Moving members-only posters behind a route
+  is a later change if SASO wants it.
+
+**Existing databases:** `ALTER TABLE announcements ADD COLUMN audience ENUM('all','members') NOT NULL DEFAULT 'all' AFTER category;`
+
+## C56 — Scheduled publishing of announcements
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO.**
+No new package, no timer or background job.
+
+- `announcements.publish_at` DATETIME NULL. NULL (the default, and every earlier post) = visible as soon as it is
+  approved, as before.
+- The form has an optional **Publish on** field (`<input type="datetime-local">`). The server checks the exact format,
+  a real date (no 30 February) and a time **in the future**; otherwise **422**. When editing, an unchanged time that has
+  already passed is accepted (the post is simply live).
+- Approval works as before: the status becomes `published`. The schedule is enforced where posts are **read**: every
+  public query adds `AND (a.publish_at IS NULL OR a.publish_at <= NOW())`, next to the audience filter of C55. So no
+  job has to "wake up" at the time: the first page loaded after that moment shows the post. A scheduled post is a
+  **404** by its URL before then, like a draft.
+- `NOW()` is the database's clock; the app and MariaDB run on the same server, so the form check (Node's clock) and
+  the query agree. The officer pages show "Scheduled … hidden from students until then" (`is_scheduled` is computed
+  by the database) and a "Scheduled" tag in the list. The approval notification says when it will appear.
+- The news date (C24) may be the publishing day of a scheduled post, but not later.
+- **Events are not scheduled** (left out on purpose): an event already has its own date and goes through SASO; adding
+  a hidden-until time there would touch registration, the calendar and the venue check. Proposed only if SASO asks.
+
+**Existing databases:** `ALTER TABLE announcements ADD COLUMN publish_at DATETIME NULL AFTER published_at;`
+
+## C57 — Review history: every decision kept, not only the latest remark
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. No new package.
+
+- New table `review_history` (item_type, item_id, org_id, reviewer_id, stage, action, remarks, created_at).
+  - `item_type`: announcement, event, financial_report, resolution, document, accreditation.
+  - `stage`: `organization` (the VP Internal / President inside the organization) or `saso`.
+  - `action`: approved, returned, endorsed (SASO moderator), rejected (accreditation).
+- A route writes the row **right after its status change succeeded** (`affectedRows = 1`), so a refused action
+  (approving twice, returning a draft) never adds a row. Where: announcements, events, financial reports, resolutions
+  and documents (approve / publish / send to SASO, return), SASO reviews of events and financial reports (endorse,
+  approve, return) and accreditations (return, approve, reject). The audit log (C36) is unchanged; it records who did
+  what, this table keeps the **remarks** for the people working on the record.
+- The record's own `review_remarks` / `saso_remarks` columns still hold the latest remark, so nothing that reads them
+  changed.
+- **Shown** as "Review history" (oldest first) on the officer page of each record, on the SASO review page and on the
+  organization's accreditation page (`views/partials/review-history.ejs`, variable `reviewTrail`).
+- **Access:** `listFor(type, id, orgId)` always has `AND org_id = ?`. Officer pages pass `req.org.id` and already answer
+  404 for another organization's record; SASO pages pass the record's own `org_id`. `item_id` has no FOREIGN KEY
+  because it points into a different table for each type; `org_id` and `reviewer_id` have one.
+- Deleting a draft leaves its history rows (they are only read through the record, so they are never shown again).
+  Membership decisions, transactions and nominations are not included: they have no return-with-remarks loop.
+
+**Existing databases:** run the `CREATE TABLE review_history …` statement from `database/schema.sql`.
+
+## C58 — SASO inbox: one list of everything waiting
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Default; confirm with SASO**
+which kinds belong in it. No new package, no new table.
+
+- `GET /saso` keeps its counts as a summary and adds an **Inbox** table: type, organization, title, stage, date sent,
+  days waiting, link. Default order: waiting longest first.
+- Sources (`models/sasoInboxModel.js`): accreditations `submitted` / `under_review`, events and financial reports in
+  `saso_review` (stage "To check" or "Endorsed, for the SASO head"), organizations `pending`, presidency nominations
+  `pending`. Five SELECTs with the **same columns** joined by `UNION ALL`, then filtered and sorted in an outer SELECT.
+  Days waiting is `DATEDIFF(NOW(), sent_at)` on the database clock.
+- "Sent" is `submitted_at` for accreditations and `created_at` for organizations and nominations. Events and reports
+  have no "sent to SASO" time, so their `updated_at` is used (an endorsement also updates it). A `sent_to_saso_at`
+  column would make it exact; left out to keep the change small.
+- **Filters** (GET, bookmarkable): `type` must be a key of `KINDS`, `org` must be the id of a listed organization,
+  `sort` must be a key of `SORTS` (each maps to a fixed ORDER BY written in the model), `q` is a placeholder value
+  of at most 80 characters. An unknown value is **ignored** (the whole inbox shows), so nothing typed in the URL reaches
+  the SQL text and an old bookmark never breaks the page.
+- The link of each row is built in the route from the kind and the id; every target page checks the SASO role again.
+- **Access:** the route was already mounted with `requireRole('saso_moderator', 'saso_admin')`; students, officers and
+  the superadmin get 403. At most 200 rows are shown, with a note to use the filters.
+
+## C59 — Co-hosted events
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Confirmed by the team
+2026-11-30: the invited council answers, and SASO verifies each partner (see C61).** No new package.
+
+- New table `event_partners` (event_id, org_id **or** partner_name, partner_type `co-host` / `partner`, status
+  `invited` / `accepted` / `declined`, invited_by, responded_by, responded_at). `UNIQUE (event_id, org_id)` and
+  `UNIQUE (event_id, partner_name)` stop duplicates; a CHECK makes sure exactly one of org_id / partner_name is set.
+- **Lead organization** = the event's own `org_id`. Nothing about the event's ownership changed: every existing
+  `/manage/events` query still has `AND org_id = ?`, so **only the lead edits** and a co-host gets **404** on the lead's
+  edit, approve or delete URLs.
+- **Inviting** (lead PRO / President, on the event page, while the event is draft or pending): an organization from
+  the public list (allow-list; itself refused, 422) or an outside group by name (text only, default E10-a: nobody can
+  answer for it, so it is accepted at once). A duplicate is caught from `ER_DUP_ENTRY` → 422. The invited
+  organization's President and VP Internal get a notification.
+- **Answering** (`/manage/partner-events`, invited organization's VP Internal or President): `respond()` has
+  `org_id = ?` and `status = 'invited'` in its WHERE, so another organization's invitation is a 404 and answering twice
+  changes nothing.
+- **SASO waits:** the lead's "Approve and send to SASO" is refused while any invitation is `invited` (a message
+  says how many). The same rule is inside the SQL of `eventModel.approve` (`AND NOT EXISTS (… status = 'invited')`),
+  so it holds even if an invitation is added at the same moment.
+- **Co-hosts** see the event and its registrants (read only) at `/manage/partner-events/events/:id`;
+  `findForCoHost` JOINs `event_partners` with the organization and `status = 'accepted'`, so anyone else gets 404.
+  A `partner` is named on the event but does not see the registrants.
+- **Public:** `PARTNER_LABEL_SQL` adds the accepted partners to every public event query; cards, the calendar and the
+  event page show "CCS-SC x CTDE-SC". An organization's events page and calendar filter include the events it
+  accepted to co-host.
+- SASO's review, the venue check and registration are unchanged (they use the lead's event row).
+
+**Existing databases:** run the `CREATE TABLE event_partners …` statement from `database/schema.sql`.
+
+## C60 — Activity permit with a permit number
+
+**Date:** 2026-11-30 · **Status:** AI-assisted (Claude Code) on request of the team. **Decided by the team
+2026-11-30 (AI-recommended):** keep `AP-YYYY-NNNN`; the permit content is listed in C61. No new package (the PDF is
+written by `pdf.js`, C44).
+
+- `events.permit_no` VARCHAR(20) NULL with `UNIQUE KEY uq_events_permit`. Format `AP-YYYY-NNNN`, e.g. `AP-2026-0007`:
+  the year of approval and the next number of that year.
+- **When:** right after the SASO head's approval succeeds (`/saso/reviews/events/:id/approve`), so numbers follow the
+  order of approval. An activity approved **before** this change gets its number the first time someone allowed opens
+  its permit.
+- **No duplicates:** `assignPermitNo` reads the highest number of the year and writes the next one with
+  `WHERE permit_no IS NULL`, so an event never gets a second number. If two approvals pick the same number at the
+  same moment, the UNIQUE key refuses the second (`ER_DUP_ENTRY`) and it tries again (up to 3 times).
+- **Pages:** `GET /events/:id/permit` (printable; reuses the certificate's paper layout and the print style, so Print
+  shows only the permit) and `GET /events/:id/permit.pdf` (`permitPdf` in `pdf.js`; `certificatePdf` now shares
+  the same page-drawing function, its output unchanged). Links on the lead's event page, the co-host's page and the
+  SASO review page.
+- **Access:** login required. Allowed: SASO staff, officers (not plain members) of the lead organization, and officers of
+  an organization that **accepted** to co-host (C59). Everyone else, and any event that is not published, completed or
+  cancelled (= never approved by SASO), gets **404**. A cancelled activity's permit says it is no longer valid.
+
+**Existing databases:** `ALTER TABLE events ADD COLUMN permit_no VARCHAR(20) NULL AFTER saso_endorsed_by, ADD UNIQUE KEY uq_events_permit (permit_no);`
+
+## C61 — SASO verifies co-hosts and partners; what the permit says
+
+**Date:** 2026-11-30 · **Status:** decided by the team ("the invited council answers, but it should be verified by
+SASO"); built with AI assistance (Claude Code). Changes C59 and completes C60. No new package.
+
+- `event_partners` gets `saso_status` ENUM('pending', 'verified', 'rejected') default 'pending', `saso_verified_by`,
+  `saso_verified_at` and `saso_remarks`. The invited council's VP Internal or President still accepts or declines (C59);
+  then **SASO verifies or rejects each accepted partner**, outside groups included.
+- **Where:** the SASO review page of the activity lists every partner with **Verify** and **Reject** (remarks required,
+  up to 400 characters). Both SASO roles may do it. `POST /saso/reviews/events/:id/partners/:partnerId/verify|reject`:
+  the decision word is allow-listed, the router is already limited to SASO roles (others get **403**), every form has
+  the CSRF token, and `sasoDecide()` has the partner id **and** the event id in its WHERE, so another event's partner
+  id is a **404**; it only changes an accepted partner still `pending`, of an event still with SASO (once).
+  Each decision adds an audit-log row, a review-history row (`verified` / `rejected`, stage `saso`) and a notification
+  to the lead's author and to the partner council's President and VP.
+- **SASO approval waits:** the SASO head cannot approve while any accepted partner is still `pending`: a message in the
+  route, and `AND NOT EXISTS (… saso_status = 'pending')` inside the approve SQL.
+- **Only accepted AND verified partners count** (`COUNTS` in `eventPartnerModel.js`): the "LEAD x PARTNER" label on
+  public pages and the calendar, the partner council's events page, the co-host registrations page and permit access.
+  A rejected partner stays in the history and on the SASO page, but is not shown publicly, not on the permit, and its
+  officers get 404 on the registrations and the permit.
+- **Permit content (C60):** permit number, activity title, lead organization, the verified co-hosts / partners, date and
+  time, venue, SASO's **conditions** (an optional field on the SASO head's approve form, `events.permit_conditions`,
+  up to 500 characters), "Valid only for the activity, date and venue stated above.", and who approved it, with their
+  SASO role, and when (from the review history, C57). The PDF has the same lines.
+- `review_history.action` gets the value `verified`.
+- C55 (SASO staff read members-only posts) is **confirmed** by the team, 2026-11-30.
+
+**Existing databases:**
+`ALTER TABLE event_partners ADD COLUMN saso_status ENUM('pending','verified','rejected') NOT NULL DEFAULT 'pending' AFTER responded_at, ADD COLUMN saso_verified_by INT UNSIGNED NULL AFTER saso_status, ADD COLUMN saso_verified_at DATETIME NULL AFTER saso_verified_by, ADD COLUMN saso_remarks VARCHAR(500) NULL AFTER saso_verified_at, ADD CONSTRAINT fk_event_partners_verifier FOREIGN KEY (saso_verified_by) REFERENCES users (id) ON DELETE SET NULL;`
+`ALTER TABLE events ADD COLUMN permit_conditions VARCHAR(500) NULL AFTER permit_no;`
+`ALTER TABLE review_history MODIFY action ENUM('approved','returned','endorsed','rejected','verified') NOT NULL;`
+
+## C62 — The team confirms the SASO rules in place of the SASO interview
+
+**Date:** 2026-11-30
+
+**Context:** The team could not hold the SASO interview (`docs/saso-interview.md`). The rows of
+`docs/requirements.md` §4.1–4.2 (FR-OR, FR-SA, FR-AUD-01) were still **Proposed** (C30), although the code was built
+on the defaults (C35).
+
+**Decision:** The team answered the key questions itself and confirms every Proposed row as **Confirmed (team, C62)**.
+These are the team's assumptions about SASO's process, **not** statements from SASO; if SASO is consulted later
+(UAT, R7), its answers replace these.
+
+| Question | Team answer | Code change |
+|---|---|---|
+| Who gives the final SASO approval? | Moderator reviews, ticks, returns or endorses; only the SASO admin approves | none (C32, C35) |
+| How often is accreditation, and may it be approved with documents missing? | Once per school year; approval only when every checklist item is received | none |
+| What happens to an inactive organization? | Hidden from public lists and pages; probation still shown | none |
+| Who sees a published financial report? | **Logged-in users only** (students, officers, SASO) | `/documents/financial-reports/:id` needs a login; the Documents page sends visitors no figures, only a "Log in to see them" card |
+| Who assigns or replaces an organization's President? | SASO admin only | none |
+| Can one student be an officer of two organizations? | Yes, with the organization switcher (C34) | none |
+| E-mail when SASO returns or approves (FR-SA-10)? | Yes, plus the in-app notification; a failed e-mail never blocks the decision | none |
+| Who sees the semester report (FR-SA-09, FR-RPT-01/02)? | **SASO admin and moderators** | `/saso/report` mounted with `sasoStaff`; moderators get the sidebar link |
+
+**Tests:** `tests/access.test.js` (a visitor is sent to `/login` for a financial report and sees no titles on the
+Documents page; a student sees both) and `tests/f2b.test.js` (a moderator gets 200 on `/saso/report`; an org
+President and the superadmin get 403).
+
+**Assisted-by:** Claude Code (questions and changes; answers chosen by the team).
+
+## C63 — UI polish from a screenshot review
+
+**Date:** 2026-11-30
+
+**Decision:** Keep the header and navigation where they are. Fix the layout problems found by taking screenshots of
+the main pages at desktop (1366px) and phone (390px) widths. All changes are plain CSS in one labelled block at the
+end of `public/css/style.css`, plus one class (`hero-home`) on the home hero. No package, no JavaScript.
+
+1. Home hero: the buttons sit under the text instead of under the organization count.
+2. Feature cards fill the whole row (no empty gap on the right).
+3. Forms are 760px wide and their fields wrap instead of squeezing help text into narrow strips.
+4. Number cards: SASO's five fit in one row; on phones an odd last dashboard card spans the full width.
+5. SASO inbox: the "Show" button is on the same line as the filters.
+6. Compliance bars line up (a more specific `.bar-list .bar-row` rule was overriding `.saso-bar-row`).
+7. Table rows are tinted under the pointer.
+
+**Assisted-by:** Claude Code (screenshots, CSS); reviewed by the team.
+
+## C64 — Venue scheduling: each CSPC venue has its own days and hours
+
+**Date:** 2026-11-30
+
+**Decision (team):** The campus venues are **CSPC Gymnasium, CSPC Auditorium and CSPC Amphitheater** (they replace
+the five sample venues). Each venue has its own **opening hours** and **open days**, set by the **SASO admin**.
+An event at a campus venue must fall on an open day and between opening and closing time; otherwise it is refused
+with 422 when it is saved. Each venue has a **public schedule page**.
+
+| Venue | Starting hours | Starting days |
+|---|---|---|
+| CSPC Gymnasium | 7:00 AM – 9:00 PM | Monday to Saturday |
+| CSPC Auditorium | 8:00 AM – 5:00 PM | Monday to Friday |
+| CSPC Amphitheater | 7:00 AM – 6:00 PM | Monday to Saturday |
+
+The hours are the team's starting values (no SASO interview, C62); the SASO admin changes them on `/saso/venues`.
+
+- **Data:** `venues.open_time`, `venues.close_time` (TIME), `venues.open_days` (SET of `sun`…`sat`),
+  `CHECK (open_time < close_time)`. No new table, no new package.
+- **Rule (`venueModel.checkHours`):** closed day → "CSPC Auditorium is closed on Saturdays. It is open Monday to
+  Friday."; outside the hours → "… can be booked from 8:00 AM to 5:00 PM only." An event without an end time counts
+  as 2 hours (same as the double-booking check, C41). Checked on **save** (create and edit), before the
+  double-booking check. Not re-checked on submit or approval: new hours apply to events saved from now on, and
+  events already booked are not changed.
+- **SASO admin:** `/saso/venues` (add a venue with its hours and days) and `/saso/venues/:id/edit` (change them).
+  Times are validated, days are an allow-list, at least one day is required; each change is in the audit log
+  (`saso.venue.update`).
+- **Public:** `/venues` (each venue with its days and hours) and `/venues/:id?month=YYYY-MM` (a month grid: closed
+  days marked "Closed"; published or completed events show their title; events waiting for approval show only
+  "On hold", never their title). Links from the calendar page, the footer and the event form.
+- **Seed:** the demo events at a campus venue use `weekdayFromToday()`, so they never fall on a closed day.
+- **Existing databases:**
+  `ALTER TABLE venues ADD COLUMN open_time TIME NOT NULL DEFAULT '07:00:00' AFTER name, ADD COLUMN close_time TIME NOT NULL DEFAULT '21:00:00' AFTER open_time, ADD COLUMN open_days SET('sun','mon','tue','wed','thu','fri','sat') NOT NULL DEFAULT 'mon,tue,wed,thu,fri,sat' AFTER close_time, ADD CONSTRAINT chk_venues_hours CHECK (open_time < close_time);`
+  then add the three venues and retire the old ones (or run `npm run db:reset` for fresh demo data).
+- **Tests:** `tests/venues.test.js` (unit tests of `checkHours`/`daysLabel`, 422 on a closed day and after hours,
+  SASO edit 422/404/403, public schedule hides unpublished titles).
+
+**Assisted-by:** Claude Code (design questions, code, tests); answers chosen by the team.
+
+## C65 — Organization-management roadmap; slice 1: accreditation uploads, tracker, deadline reminders
+
+**Date:** 2026-11-30
+
+**Context:** The team asked for a longer list of SASO features (organization management, documents, events,
+announcements, finance, reports, ranking, violations). A check against the code found most of it already built;
+the gaps are built in six slices, one at a time, each tested and reviewed before the next.
+
+**Team answers (this conversation):**
+
+| Question | Answer |
+|---|---|
+| Accreditation documents | **Uploaded** as PDF, JPG or PNG (reverses C2 for accreditation only; C13 rules). DOCX not accepted. |
+| Who reviews | Unchanged (C32/C62): the moderator checks and returns or endorses; only the SASO admin approves or rejects. |
+| "Suspended" status | Public page stays; the organization cannot submit events, announcements or reports, and students cannot join, until SASO lifts it. A reason is required. (slice 2) |
+| "Excel" reports | CSV files (open in Excel), no new package. PDF with the existing helper (C44). (slice 6) |
+| Auditor | New org position `auditor`: marks a financial report "audited" with remarks before the President sends it to SASO. (slice 5) |
+| Violations | SASO staff record warnings / violations / sanctions; the SASO admin can lift them; the org President sees their own and is notified; never public. (slice 3) |
+| Ranking | SASO-only page with a published formula (activities, compliance, participation). (slice 6) |
+| Order | 1) uploads + tracker + reminders, 2) Suspended + cover photo + history, 3) violations, 4) SASO verifies post-event reports, 5) budget proposals + auditor, 6) statistics, ranking, CSV/PDF exports. |
+
+**Slice 1 (built):**
+- **Uploads:** the org President uploads each checklist document (PDF, JPG or PNG, 10 MB) while the application is
+  a draft or returned. The type is checked by the browser's type **and** the first bytes; the server picks the
+  name; the role check (`requireOrgRole('president')` at the mount) runs before multer. Replacing a file clears
+  SASO's tick on that line. Optional "valid until" date; a date already past is refused (422).
+- **Private files:** saved in `uploads-private/accreditation/` (git-ignored, **outside** `public/`), served only by
+  `GET /manage/accreditation/files/:key` (own organization) and `GET /saso/accreditations/:id/files/:key` (SASO
+  staff, never a draft). Everyone else gets 403 / 404 / the login page. The tests use `uploads-private-test/`.
+- **Checklist:** three new items (organizational structure, minutes of the last general assembly, previous year's
+  annual accomplishment report): nine in all. Sending needs every document uploaded and none expired. "Received"
+  now means the moderator **accepted** the uploaded file; a line without a file cannot be ticked. The SASO head
+  cannot approve while any document is expired.
+- **Tracker** (`/saso/tracker`, SASO staff): every public organization this school year — application status,
+  uploaded and accepted counts, and each missing, expired or soon-expiring (30 days) document, worst first.
+- **Deadline:** the SASO admin sets one date per school year (inside June 1 – May 31). The President's page shows
+  the days left or overdue.
+- **Reminders** (`reminders.js`, hourly, in-app + e-mail): Presidents whose application is not sent, 7 days and
+  1 day before the deadline; a document expiring within 7 days. `reminder_log` (UNIQUE) sends each one once.
+- **Existing databases:** see the ALTER statements in the C65 migration (columns on `accreditation_items`, tables
+  `accreditation_deadlines` and `reminder_log`), or run `npm run db:reset`.
+- **Tests:** `tests/accreditation-docs.test.js` (fake PDF, wrong type, past date, unknown key, CSRF, wrong role,
+  private files, reminders sent once, expired blocks approval, tracker and deadline permissions).
+
+**Assisted-by:** Claude Code (gap analysis, questions, code, tests); answers chosen by the team.
+
+## C66 — Slice 2: Suspended status, cover photo, organization history
+
+**Date:** 2026-11-30 (answers in C65)
+
+- **Suspended** (new value of `organizations.status`, set by the SASO admin with a **required reason**,
+  `status_reason`, up to 500 characters). The organization **stays public** (`PUBLIC_STATUSES` now includes it),
+  with a "Suspended by SASO" notice and no Join button; a join request is refused.
+- **Officers look but do not send:** `refuseWhenSuspended()` (middleware/auth.js) refuses every POST with 403 on
+  `/manage/announcements`, `/manage/events`, `/manage/partner-events` and `/manage/financial-reports` while the
+  active organization is suspended. Allowed: finishing a past event (`/:id/complete`, `documentation`, `photos`,
+  `videos`), so post-activity reports can still be filed. Members, accreditation, documents and the campus
+  services are not blocked. Officers see a banner with SASO's reason.
+- The org President is notified when the organization is suspended and when the suspension is lifted. Any other
+  status clears the reason. Every change is in the audit log (`saso.org.status`).
+- **Cover photo:** `organizations.cover_path`, uploaded by the President on the profile page (same rules as the
+  logo, C13: role check before multer, JPG/PNG/WebP, first bytes, 5 MB, server-chosen name). Shown at the top of
+  the organization page as a decorative image (`alt=""`).
+- **History and background:** `org_about.history` (optional, up to 5,000 characters), edited on the About form,
+  shown on the About page; blank lines start a new paragraph.
+- **Existing databases:**
+  `ALTER TABLE organizations MODIFY status ENUM('pending','active','probation','suspended','inactive') NOT NULL DEFAULT 'pending', ADD COLUMN status_reason VARCHAR(500) NULL AFTER status, ADD COLUMN status_changed_at DATETIME NULL AFTER status_reason, ADD COLUMN cover_path VARCHAR(255) NULL AFTER logo_path;`
+  `ALTER TABLE org_about ADD COLUMN history TEXT NULL AFTER goals;`
+- **Tests:** `tests/org-status.test.js` (reason required, moderator 403, President notified, public page stays,
+  join refused, officer POSTs 403 but finishing a past event allowed, other organizations unaffected, lifting;
+  cover photo fake 422 / real saved / PRO 403; history saved and shown, too long 422). `tests/unit.test.js`
+  and the mutation check follow the new `PUBLIC_STATUSES`.
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C67 — Slice 3: violation monitoring (warnings, violations, sanctions)
+
+**Date:** 2026-11-30 (answers in C65)
+
+- **Table `org_violations`:** organization, type (`warning` / `violation` / `sanction`), title (150), details
+  (2,000), date it happened (not in the future), optional "sanction until" (sanctions only, not before the date it
+  happened; also a CHECK in the table), status `open` / `lifted`, who recorded it, and who lifted it, when and why.
+  **Never deleted, only lifted.**
+- **SASO staff** (moderator and head) record them on `/saso/violations` (list with organization / type / status
+  filters, allow-listed). **Only the SASO head lifts** one, with required remarks (`requireRole('saso_admin')` on
+  the route; the status is in the UPDATE's WHERE, so lifting twice changes nothing). The SASO organization page
+  links to that organization's records.
+- **The organization's President** reads their own at `/manage/violations` (read-only, `requireOrgRole('president')`,
+  query by `req.org.id`), and is notified when one is recorded and when it is lifted. Other officers: 403. Another
+  organization's records never appear. **Never public:** no public page shows them.
+- Each record and lift is in the audit log (`saso.violation.record`, `saso.violation.lift`).
+- `violationModel.countOpenByOrg()` is ready for the ranking (slice 6).
+- **Existing databases:** create `org_violations` as in `database/schema.sql`.
+- **Tests:** `tests/violations.test.js` (6 invalid forms 422 and nothing saved, President notified, 403 for an org
+  President / superadmin / other officer / moderator lifting, login for a visitor, own organization only, bad
+  filters ignored, lift once with remarks, 404 for unknown ids).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C68 — Slice 4: SASO checks post-activity (accomplishment) reports
+
+**Date:** 2026-11-30 (answers in C65; step 6 of the team's event-proposal example)
+
+- **Columns on `events`:** `report_review` (`pending` / `verified` / `returned`; NULL = filed before this existed),
+  `report_reviewed_by`, `report_reviewed_at`, `report_saso_remarks`.
+- **Flow:** filing the report (marking the event completed) sets it to `pending`. A SASO moderator **or** the head
+  returns it with required remarks; the organization fixes the write-up or the attendance on the Documentation page,
+  and saving sends it back to `pending`. **Only the SASO head verifies** (`requireRole('saso_admin')`), the same
+  separation of duties as C32. A verified report is **locked** (the UPDATE has
+  `report_review <> 'verified'` in its WHERE). Every move has its current state in the WHERE clause.
+- **SASO pages:** `/saso/activity-reports` (queue: waiting / returned / verified) and one report with the write-up,
+  reported attendance, online registrations, code check-ins and photo count; a tile on the SASO home page.
+- The event's author and the organization's President are notified of each decision; each decision is in the
+  audit log and the review history.
+- A suspended organization (C66) can still fix a returned report (the Documentation path is allowed).
+- **Seed:** completed demo events count as verified, except "Freshmen Welcome Assembly", which waits for SASO.
+- **Existing databases:** the ALTER for the four columns, the index and the foreign key (see `database/schema.sql`);
+  reports filed earlier stay NULL ("not checked").
+- **Tests:** `tests/activity-reports.test.js` (filing sets pending, 403 for non-SASO and for a moderator verifying,
+  404 for a not-completed event, remarks required, return → fix → pending, verify → locked, a verified report
+  cannot be returned).
+- **UI:** SASO home now has six tiles; the number-card grid minimum is 160px so all six fit one row (C63).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C69 — Slice 5: budget proposals and the Auditor position
+
+**Date:** 2026-11-30 (answers in C65; workflow details are team defaults, consistent with C32)
+
+**Budget proposals**
+- `annual_budgets` becomes a proposal: `status` draft → submitted → approved, or returned (with `saso_remarks`) →
+  submitted again; who sent and who decided, and when. Its lines are in the new table **`budget_items`** (item, amount
+  > 0). The total (`amount`) is **always the sum of the lines**, recomputed by the model in the same transaction;
+  nobody types it.
+- The Treasurer or President adds and removes lines while it is a draft or returned; **only the President sends it**
+  to SASO (at least one line). A SASO moderator or the head returns it with remarks; **only the SASO head approves**.
+  An approved budget is locked and is the **only budget shown publicly** (`findApproved`, Documents page). The
+  President is notified of each SASO decision; each decision is in the audit log.
+- SASO: `/saso/budgets` (waiting / returned / approved) and `/saso/budgets/:orgId/:year`. A draft is never shown to
+  SASO (404); a bad URL is 404.
+- Budgets that existed before this change are marked **approved** (they were set before SASO approval existed).
+  The demo SSC budget (₱1,000,000) is an approved proposal with four fake lines.
+
+**Auditor**
+- New org position `auditor` (`org_members.position`), given by the org President on the Members page like any other.
+- The Auditor opens the financial-report pages (mount: `requireOrgRole('treasurer', 'vp_internal', 'president',
+  'auditor')`) but cannot create, edit, send, return or change the budget (403). The Auditor **marks a report waiting
+  for the President as audited** (once; remarks optional, up to 500); the President is notified.
+- **Rule:** if the organization has an **active Auditor this school year**, the President cannot send a report to SASO
+  until it is audited — enforced inside the `sendToSaso` UPDATE (`audited_at IS NOT NULL OR NOT EXISTS (active
+  auditor)`). Organizations without an Auditor work as before.
+- Submitting a report again (after a return) **clears the audit**, because its figures may have changed.
+
+- **Existing databases:** see the C69 ALTERs (position ENUM, three audit columns on `financial_reports`, the
+  workflow columns on `annual_budgets` with existing rows set to `approved`, and `budget_items`).
+- **Tests:** `tests/budget-auditor.test.js` (19 tests: assigning the Auditor, Auditor read-only 403s, unaudited
+  report not sent, President cannot audit, audit once + notification, audit cleared on resubmit, other organization
+  404, no Auditor = unchanged; budget lines 422, total follows the lines, only the President sends, draft hidden from
+  SASO, locked while with SASO, not public until approved, moderator cannot approve, return → fix → resend, approve
+  → public).
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C70 — Slice 6: statistics, organization ranking, CSV and PDF downloads
+
+**Date:** 2026-11-30 (answers in C65: ranking for SASO only; CSV instead of .xlsx; PDF with the existing helper)
+
+- **Statistics** (`/saso/statistics`, SASO staff): one row per public organization for a school year (June 1 –
+  May 31; `?year=` allow-listed, otherwise this year): active members (+ waiting requests), officers, activities
+  approved / completed, online registrations and code check-ins (participation %), reported attendance,
+  accreditation, financial reports sent, overdue post-activity reports, open warnings and violations. Counts only,
+  never personal data. Totals on top.
+- **Ranking** (`/saso/statistics/ranking`, SASO staff only, never public), out of 100, formula printed on the page:
+  - Activities (40): 4 per completed activity, counting up to 10.
+  - Compliance (40): accredited 20, at least one financial report sent to SASO 10, no overdue post-activity
+    report 10; minus 2 per open warning and 5 per open violation or sanction; between 0 and 40.
+  - Participation (20): check-ins ÷ online registrations × 20; no registrations = 0.
+  - Equal totals share a rank (1, 2, 2, 4), listed A–Z. The ranking supports SASO's judgement; it decides nothing.
+  - `statisticsModel.score()` and `rank()` use no database, so unit tests and the mutation check test them directly.
+- **Downloads:** statistics CSV, ranking CSV (the semester report's `csvCell`, which also blocks CSV injection), and
+  the ranking as a one-page PDF (`tablePdf` in `pdf.js`, hand-written like the certificates, no package; the file
+  wrapper is now shared by every PDF).
+- **No schema change.**
+- **Tests:** `tests/statistics.test.js` (formula unit tests incl. limits and ties; SASO pages 200; 403 for an
+  officer, a student and the superadmin, login for a visitor; bad `?year=`; CSV headers and no personal data; a real
+  PDF; an open violation lowers compliance by 5).
+- **Mutation check:** 8 new mutations for C64–C70 (closed venue day, expired accreditation document, suspension,
+  violations scope, verified report lock, audit rule, budget visibility, violation penalty), 23 in all.
+
+**Assisted-by:** Claude Code; reviewed by the team.
+
+## C71 — College council content from their Constitutions and By-Laws (CCS-CSC, CTHBM-CSC)
+
+**Date:** 2026-11-30. **Sources:** CCS-CSC Constitution and By-Laws (2026); CTHBM-CSC Constitution and By-Laws
+(revised 21 August 2026). The other five councils keep their placeholder text until their documents arrive.
+
+**Team answers:**
+
+| Question | Answer |
+|---|---|
+| Names | Official names and acronyms: **CCS-CSC** (College of Computer Studies - College Student Council) and **CTHBM-CSC** (College of Tourism, Hospitality, and Business Management - College Student Council). Seed, code and tests renamed; earlier decisions in this file keep the old names as history. |
+| Titles | College student councils show **Governor** and **Vice-Governor for Internal Affairs** (`app.locals.positionTitle`); same permissions underneath. The SSC and other kinds of organization keep President. |
+| Real names | **The team chose to add the real CTHBM-CSC officers** as signed in their constitution (30 directory entries: names and titles only, no login accounts, no photos) and the faculty adviser on the organization profile. CCS-CSC's document lists no names. Like C14 for the SSC officers, this is published information the council released itself; it is now in the repository. |
+| Dues | Each council's semester fee is stored (`organizations.semester_dues`: CCS-CSC ₱75.00, CTHBM-CSC ₱50.00) and pre-fills the dues form; it is shown on the dues page. |
+
+- **About pages:** overview (programs covered), mission, vision, goals and objectives, history and background,
+  from each constitution; the descriptions on the organization cards come from the same text.
+- **Existing databases:** `ALTER TABLE organizations ADD COLUMN semester_dues DECIMAL(10, 2) NULL AFTER cover_path;`
+  then rename the two councils and add the content (or `npm run db:reset`).
+- **Tests:** `tests/councils.test.js` (names, dues, adviser, About content, 30 directory entries without logins,
+  Governor for CCS-CSC, President for the SSC, dues fee pre-filled).
+
+**Assisted-by:** Claude Code (content entered from the team's documents); reviewed by the team.
+
+## C72 — Merging main (deployment, PR #2) into feat/saso-org-management: one session store
+
+**Date:** 2026-12-01
+
+Both branches had added a MySQL session store with a different `sessions` table: this branch's `sessionStore.js`
+(C39, `expires` in seconds) and main's `models/sessionModel.js` (PR #2, `expires` in milliseconds, already
+reviewed and deployed). **The team kept main's.** `sessionStore.js` is removed; its `destroyUserSessions()`
+(log a user out everywhere after a password change or an account lock) is added to `models/sessionModel.js`,
+and expired sessions are deleted by main's store on every save, so the hourly cleanup is no longer needed.
+`trust proxy` stays set once, in production only. Main's `DB_SSL` / `DB_CA_CERT` settings and this branch's
+SMTP settings are both in `.env.example`.
+
+**Existing databases:** `DELETE FROM sessions; ALTER TABLE sessions MODIFY expires BIGINT UNSIGNED NOT NULL;`
+(everyone logs in again once).
+
+**Assisted-by:** Claude Code (merge resolution); session store choice made by the team.

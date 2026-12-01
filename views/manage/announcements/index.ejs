@@ -2,7 +2,7 @@
 <%- include('../../partials/nav') %>
 
 <%
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
+  const canWrite = ['pro', 'president'].includes(orgPosition);
   const filters = [
     { value: '', label: 'All' },
     { value: 'pending', label: 'Waiting for approval' },
@@ -51,7 +51,8 @@
           <% announcements.forEach((a) => { %>
             <tr>
               <td><a href="/manage/announcements/<%= a.id %>"><%= a.title %></a></td>
-              <td><%- include('../../partials/status-pill', { status: a.status }) %></td>
+              <td><%- include('../../partials/status-pill', { status: a.status }) %>
+                <% if (a.status === 'published' && a.is_scheduled) { %><span class="tag">Scheduled <%= formatDate(a.publish_at) %></span><% } %></td>
               <td><%= a.category.charAt(0).toUpperCase() + a.category.slice(1) %></td>
               <td><%= a.author_name %></td>
               <td><%= formatDate(a.updated_at) %></td>

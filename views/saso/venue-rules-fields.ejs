@@ -1,0 +1,21 @@
+<%# Opening hours and open days of a venue (C64), shared by "Add a venue" and "Edit hours" %>
+<div class="form-row">
+  <div class="form-field">
+    <label for="open_time">Opens at</label>
+    <input type="time" id="open_time" name="open_time" value="<%= old.open_time %>" required>
+  </div>
+  <div class="form-field">
+    <label for="close_time">Closes at</label>
+    <input type="time" id="close_time" name="close_time" value="<%= old.close_time %>" required aria-describedby="close-hint">
+    <p class="hint" id="close-hint">Events must end by this time.</p>
+  </div>
+</div>
+<fieldset class="form-field day-picker">
+  <legend>Open on</legend>
+  <% Object.keys(days).forEach((key) => { %>
+    <label class="check-label" for="day-<%= key %>">
+      <input type="checkbox" id="day-<%= key %>" name="open_days" value="<%= key %>"<% if (old.open_days.includes(key)) { %> checked<% } %>>
+      <%= days[key] %>
+    </label>
+  <% }) %>
+</fieldset>

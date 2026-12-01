@@ -1,0 +1,11 @@
+<%# One document's file link, dates and who accepted it (C65), shared by both checklist views %>
+<p class="meta">
+  <% if (i.hasFile) { %>
+    <a class="text-link" href="/saso/accreditations/<%= a.id %>/files/<%= i.key %>" target="_blank" rel="noopener">View <%= i.file_type.toUpperCase() %><span class="visually-hidden"> of <%= i.label %> (opens in a new tab)</span></a>
+    &middot; uploaded <%= formatDate(i.uploaded_at) %>
+    <% if (i.valid_until) { %>&middot; valid until <%= formatDate(i.valid_until) %><% } %>
+  <% } else { %>
+    No file uploaded.
+  <% } %>
+  <% if (i.is_received && i.receiver_name) { %>&middot; accepted by <%= i.receiver_name %>, <%= formatDate(i.received_at) %><% } %>
+</p>

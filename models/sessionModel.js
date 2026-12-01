@@ -43,4 +43,15 @@ class MySQLSessionStore extends session.Store {
   }
 }
 
+// Logs a user out everywhere else: after a password change (keepSid = the session that changed it)
+// or when an account is locked (keepSid = null). The user id is read from the session's JSON.
+// (Added when merging feat/saso-org-management, decision C39.)
+async function destroyUserSessions(userId, keepSid = null) {
+  await pool.query(
+    "DELETE FROM sessions WHERE JSON_EXTRACT(data, '$.userId') = ? AND session_id <> ?",
+    [userId, keepSid || '']
+  );
+}
+
 module.exports = MySQLSessionStore;
+module.exports.destroyUserSessions = destroyUserSessions;

@@ -53,11 +53,13 @@
         <% if (c.status === 'submitted') { %>
           <p class="hint">Let the student know someone is on it.</p>
           <form method="post" action="/manage/concerns/<%= c.id %>/review">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Start review <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
         <% } else if (c.status === 'under_review') { %>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/concerns/<%= c.id %>/respond" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="response">Response</label>
               <textarea id="response" name="response" rows="6" maxlength="5000" aria-describedby="response-hint" required><%= oldResponse %></textarea>
@@ -68,6 +70,7 @@
         <% } else if (c.status === 'responded') { %>
           <p class="hint">Once the issue is fixed, close it.</p>
           <form method="post" action="/manage/concerns/<%= c.id %>/resolve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Mark as resolved</button>
           </form>
         <% } else { %>

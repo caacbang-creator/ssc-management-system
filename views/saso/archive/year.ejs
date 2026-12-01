@@ -1,0 +1,42 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/archive"><span aria-hidden="true">&larr;</span> Archive</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Closed &middot; read-only</p>
+      <h1>School year <%= schoolYear %></h1>
+      <p class="page-lead"><%= data.members %> active memberships &middot; <%= data.events.total %> public events, <%= data.events.completed %> completed</p>
+    </div>
+  </div>
+
+  <div class="card-grid-2">
+    <section class="card" aria-labelledby="accr-title">
+      <h2 id="accr-title">Accreditations</h2>
+      <% if (data.accreditations.length === 0) { %>
+        <p class="muted">None.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% data.accreditations.forEach((a) => { %>
+            <li><%= a.acronym %> &middot; <%= a.org_name %> <%- include('../../partials/status-pill', { status: a.status }) %></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+    <section class="card" aria-labelledby="fin-title">
+      <h2 id="fin-title">Financial reports</h2>
+      <% if (data.reports.length === 0) { %>
+        <p class="muted">None.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% data.reports.forEach((r) => { %>
+            <li><%= r.acronym %> &middot; <%= r.title %> <%- include('../../partials/status-pill', { status: r.status }) %></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

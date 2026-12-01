@@ -1,0 +1,43 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const labels = ['', 'Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree']; %>
+
+<main id="main" class="container form-page">
+  <a class="back-link" href="/events/<%= event.id %>"><span aria-hidden="true">&larr;</span> Back to the event</a>
+  <section class="card">
+    <p class="eyebrow"><%= event.org_acronym %> &middot; Evaluation</p>
+    <h1><%= event.title %></h1>
+    <p class="muted">Your answers are sent <strong>without your name</strong>. You can evaluate once.</p>
+    <%- include('../partials/form-errors') %>
+
+    <form method="post" action="/events/<%= event.id %>/evaluate" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% questions.forEach(([column, wording]) => { %>
+        <%# A fieldset + legend: the question is read out with each choice %>
+        <fieldset class="rating">
+          <legend><%= wording %></legend>
+          <div class="rating-choices">
+            <% for (let n = 1; n <= 5; n++) { %>
+              <label class="rating-choice" for="<%= column %>-<%= n %>">
+                <input type="radio" id="<%= column %>-<%= n %>" name="<%= column %>" value="<%= n %>"<% if (old[column] === String(n)) { %> checked<% } %> required>
+                <span><%= n %></span>
+                <span class="visually-hidden"> &ndash; <%= labels[n] %></span>
+              </label>
+            <% } %>
+          </div>
+          <p class="hint">1 = strongly disagree, 5 = strongly agree</p>
+        </fieldset>
+      <% }) %>
+      <div class="form-field">
+        <label for="comment">Comment <span class="optional">(optional)</span></label>
+        <textarea id="comment" name="comment" rows="4" maxlength="500"><%= old.comment || '' %></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Send my evaluation</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,67 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso/statistics?year=<%= year %>"><span aria-hidden="true">&larr;</span> Statistics</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">School year <%= year %> &middot; SASO only, never public</p>
+      <h1>Organization ranking</h1>
+      <p class="page-lead">Compares organizations on activities, compliance and participation, using the formula below.</p>
+    </div>
+    <div class="action-row">
+      <a class="btn btn-secondary" href="/saso/statistics/ranking/csv?year=<%= year %>" download>Download CSV</a>
+      <a class="btn btn-secondary" href="/saso/statistics/ranking/pdf?year=<%= year %>" download>Download PDF</a>
+    </div>
+  </div>
+
+  <% if (ranked.length === 0) { %>
+    <div class="card empty-state"><p>No public organizations.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <caption class="visually-hidden">Organizations ranked by total score out of 100</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="num">Rank</th>
+            <th scope="col">Organization</th>
+            <th scope="col" class="num">Activities<br><span class="meta">of <%= max.activities %></span></th>
+            <th scope="col" class="num">Compliance<br><span class="meta">of <%= max.compliance %></span></th>
+            <th scope="col" class="num">Participation<br><span class="meta">of <%= max.participation %></span></th>
+            <th scope="col">Total <span class="meta">of 100</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% ranked.forEach((r) => { %>
+            <tr>
+              <td class="num"><strong><%= r.rank %></strong></td>
+              <th scope="row"><a href="/saso/organizations/<%= r.id %>"><%= r.acronym %></a><span class="meta"> &middot; <%= r.name %></span></th>
+              <td class="num"><%= r.score.activities %></td>
+              <td class="num"><%= r.score.compliance %></td>
+              <td class="num"><%= r.score.participation %></td>
+              <td>
+                <%# The number is always printed; the bar only helps (never colour alone) %>
+                <span class="rank-total">
+                  <strong class="rank-number"><%= r.score.total %></strong>
+                  <span class="bar-track" aria-hidden="true"><span class="bar-fill <%= pctClass(r.score.total) %>"></span></span>
+                </span>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
+  <section class="card section-gap" aria-labelledby="formula-title">
+    <h2 id="formula-title">How the score is counted</h2>
+    <dl class="formula">
+      <div><dt>Activities (up to <%= max.activities %>)</dt><dd>4 points for each activity completed this school year, counting up to 10.</dd></div>
+      <div><dt>Compliance (up to <%= max.compliance %>)</dt><dd>Accredited this school year: 20. At least one financial report sent to SASO: 10. No overdue post-activity report: 10. Minus 2 for each open warning and 5 for each open violation or sanction (never below 0).</dd></div>
+      <div><dt>Participation (up to <%= max.participation %>)</dt><dd>The share of students who registered online and then checked in with the attendance code, times 20. No registrations: 0.</dd></div>
+    </dl>
+    <p class="hint">Equal totals share a rank. The ranking supports SASO's judgement; it does not decide anything by itself.</p>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,26 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# FR-ATT-02: printed with the browser (Print, or Save as PDF). The print style hides everything else. %>
+<main id="main" class="container">
+  <p class="no-print"><a class="back-link" href="/events/<%= c.event_id %>"><span aria-hidden="true">&larr;</span> Back to the event</a></p>
+
+  <article class="certificate" aria-labelledby="certificate-title">
+    <p class="certificate-org"><%= c.org_name %></p>
+    <p class="certificate-school">Camarines Sur Polytechnic Colleges</p>
+    <h1 id="certificate-title" class="certificate-title">Certificate of Participation</h1>
+    <p class="certificate-line">This certifies that</p>
+    <p class="certificate-name"><%= c.first_name %> <%= c.last_name %></p>
+    <p class="certificate-line">took part in</p>
+    <p class="certificate-event"><%= c.title %></p>
+    <p class="certificate-line">held on <%= formatDate(c.event_date) %><% if (c.venue) { %> at <%= c.venue %><% } %>.</p>
+    <p class="certificate-meta">Attendance recorded <%= formatDate(c.recorded_at) %> &middot; Certificate no. <%= c.org_acronym %>-<%= c.event_id %></p>
+  </article>
+
+  <div class="action-row no-print">
+    <a class="btn btn-primary" href="/events/<%= c.event_id %>/certificate.pdf" download>Download PDF</a>
+    <span class="hint">or use your browser's <strong>Print</strong>.</span>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>

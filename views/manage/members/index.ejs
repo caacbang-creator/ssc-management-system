@@ -1,0 +1,169 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only · <%= activeOrg.acronym %> · School year <%= schoolYear %></p>
+      <h1><%= activeOrg.acronym %> members</h1>
+      <p class="page-lead">Approve join requests and give positions. The President's position is assigned by the SASO head.</p>
+    </div>
+  </div>
+
+  <%# Officer terms (FR-TRM-01): every school year has its own roster; earlier years stay, read-only %>
+  <div class="action-row section-gap">
+    <form method="get" action="/manage/members" class="inline-form">
+      <label for="year">School year</label>
+      <select id="year" name="year">
+        <% years.forEach((y) => { %>
+          <option value="<%= y %>"<% if (y === schoolYear) { %> selected<% } %>><%= y %></option>
+        <% }) %>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Show</button>
+    </form>
+    <% if (canCarryOver) { %>
+      <form method="post" action="/manage/members/carry-over" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary btn-sm">Carry over <%= lastYear %> members</button>
+      </form>
+    <% } %>
+  </div>
+
+  <%# Handing the presidency over (C51): the SASO head decides; the server checks everything again %>
+  <% if (isCurrent) { %>
+    <section class="card section-gap" aria-labelledby="handover-title">
+      <h2 id="handover-title">Hand over the presidency</h2>
+      <% if (nomination) { %>
+        <p>
+          <%- include('../../partials/status-pill', { status: 'pending' }) %>
+          You nominated <strong><%= nomination.first_name %> <%= nomination.last_name %></strong>
+          (<%= nomination.student_no %>). The SASO head will decide; you stay President until then.
+        </p>
+        <form method="post" action="/manage/members/nomination/withdraw">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-secondary btn-sm">Withdraw the nomination</button>
+        </form>
+      <% } else { %>
+        <% if (lastNomination && lastNomination.status === 'rejected') { %>
+          <p class="alert alert-info">SASO did not approve <%= lastNomination.first_name %> <%= lastNomination.last_name %><% if (lastNomination.remarks) { %>: <%= lastNomination.remarks %><% } %></p>
+        <% } %>
+        <% if (nominees.length === 0) { %>
+          <p class="muted">Add active members first: your successor must be one of them.</p>
+        <% } else { %>
+          <p class="muted">Name your successor. If the SASO head approves, they become President and you become a member.</p>
+          <%- include('../../partials/form-errors', { errors: handover.errors }) %>
+          <form method="post" action="/manage/members/nominate" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="memberId">Successor</label>
+              <select id="memberId" name="memberId" required>
+                <option value="">Choose a member</option>
+                <% nominees.forEach((m) => { %>
+                  <option value="<%= m.id %>"<% if (String(m.id) === handover.memberId) { %> selected<% } %>><%= m.last_name %>, <%= m.first_name %> (<%= positionTitle(m.position, activeOrg) %>)</option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="reason">Reason for SASO (optional)</label>
+              <textarea id="reason" name="reason" rows="3" maxlength="500"><%= handover.reason %></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary">Send the nomination to SASO</button>
+          </form>
+        <% } %>
+      <% } %>
+    </section>
+  <% } %>
+
+  <%# Bulk invite (C50): only for the current school year %>
+  <% if (isCurrent) { %>
+    <details class="card section-gap"<% if (bulk.errors.length) { %> open<% } %>>
+      <summary><strong>Add many members at once</strong></summary>
+      <form method="post" action="/manage/members/bulk" class="section-gap-sm" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% if (bulk.errors.length) { %>
+          <div class="alert alert-error" role="alert">
+            <ul><% bulk.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul>
+          </div>
+        <% } %>
+        <div class="form-field">
+          <label for="studentNos">Student numbers</label>
+          <textarea id="studentNos" name="studentNos" rows="5" maxlength="4000" aria-describedby="studentNos-hint"><%= bulk.studentNos %></textarea>
+          <p class="hint" id="studentNos-hint">One per line (or separated by commas), up to 100. They must already have an account. Each one added is told by notification.</p>
+        </div>
+        <button type="submit" class="btn btn-secondary">Add as members</button>
+      </form>
+    </details>
+  <% } %>
+
+  <% if (members.length === 0) { %>
+    <div class="card empty-state">
+      <p>No members or requests for this school year yet.</p>
+    </div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Student number</th>
+            <th scope="col">Status</th>
+            <th scope="col">Position</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% members.forEach((m) => { %>
+            <tr>
+              <td><strong><%= m.first_name %> <%= m.last_name %></strong></td>
+              <td><%= m.student_no || '—' %></td>
+              <td><%- include('../../partials/status-pill', { status: m.status }) %></td>
+              <td>
+                <% if (isCurrent && m.status === 'active' && m.position !== 'president') { %>
+                  <form method="post" action="/manage/members/<%= m.id %>/position" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <label for="position-<%= m.id %>" class="visually-hidden">Position of <%= m.first_name %> <%= m.last_name %></label>
+                    <select id="position-<%= m.id %>" name="position">
+                      <% positions.forEach((p) => { %>
+                        <option value="<%= p %>"<% if (p === m.position) { %> selected<% } %>><%= positionTitle(p, activeOrg) %></option>
+                      <% }) %>
+                    </select>
+                    <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                  </form>
+                <% } else { %>
+                  <%= positionTitle(m.position, activeOrg) %>
+                <% } %>
+              </td>
+              <td class="actions">
+                <% if (!isCurrent) { %>
+                  <span class="muted">Past year (read-only)</span>
+                <% } else if (m.status === 'pending') { %>
+                  <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-secondary btn-sm">Approve</button>
+                  </form>
+                  <form method="post" action="/manage/members/<%= m.id %>/reject" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                  </form>
+                <% } else if (m.position !== 'president') { %>
+                  <details class="confirm">
+                    <summary class="btn btn-danger btn-sm">Remove<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></summary>
+                    <form method="post" action="/manage/members/<%= m.id %>/remove" class="confirm-box">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <p>Remove <%= m.first_name %> from this school year's roster?</p>
+                      <button type="submit" class="btn btn-danger btn-sm">Yes, remove</button>
+                    </form>
+                  </details>
+                <% } else { %>
+                  <span class="muted">—</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

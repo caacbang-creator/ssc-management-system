@@ -4,8 +4,8 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const t = transaction;
-  const canProcess = ['pro', 'president'].includes(currentUser.role);
-  const canDecide = ['vp_internal', 'president'].includes(currentUser.role);
+  const canProcess = ['pro', 'president'].includes(sscPosition);
+  const canDecide = ['vp_internal', 'president'].includes(sscPosition);
 
   let steps = ['Received', 'Under review', 'Approved', 'Completed'];
   let current = ['pending', 'under_review', 'approved', 'completed'].indexOf(t.status);
@@ -75,6 +75,7 @@
         <% if (t.status === 'pending') { %>
           <% if (canProcess) { %>
             <form method="post" action="/manage/transactions/<%= t.id %>/review" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
                 <label for="remarks">Remarks for the student <span class="optional">(optional)</span></label>
                 <textarea id="remarks" name="remarks" rows="3" maxlength="500"><%= oldRemarks %></textarea>
@@ -88,6 +89,7 @@
         <% } else if (t.status === 'under_review') { %>
           <% if (canDecide) { %>
             <form method="post" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
                 <label for="remarks">Remarks for the student</label>
                 <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="decision-hint"><%= oldRemarks %></textarea>
@@ -106,6 +108,7 @@
           <% if (canProcess) { %>
             <p class="hint">Once the appointment happened or the item came back, close it.</p>
             <form method="post" action="/manage/transactions/<%= t.id %>/complete">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-primary">Mark as completed</button>
             </form>
           <% } else { %>

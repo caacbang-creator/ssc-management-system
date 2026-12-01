@@ -2,10 +2,11 @@
 <%- include('../../partials/nav') %>
 
 <%
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
+  const canWrite = ['pro', 'president'].includes(orgPosition);
   const filters = [
     { value: '', label: 'All' },
     { value: 'pending', label: 'Waiting for approval' },
+    { value: 'saso_review', label: 'With SASO' },
     { value: 'draft', label: 'Drafts' },
     { value: 'published', label: 'Published' },
     { value: 'completed', label: 'Completed' },
@@ -54,7 +55,7 @@
               <td><a href="/manage/events/<%= e.id %>"><%= e.title %></a></td>
               <td><%- include('../../partials/status-pill', { status: e.status }) %></td>
               <td><%= formatDate(e.event_date) %></td>
-              <td class="num"><%= e.registered_count %> / <%= e.capacity %></td>
+              <td class="num"><%= e.registered_count %><%= e.capacity === null ? ' (no limit)' : ' / ' + e.capacity %></td>
             </tr>
           <% }) %>
         </tbody>

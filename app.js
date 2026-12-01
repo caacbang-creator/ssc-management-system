@@ -4,9 +4,24 @@ require('dotenv').config();
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
-const { loadUser, requireLogin, requireRole } = require('./middleware/auth');
+const crypto = require('crypto');
+const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended } = require('./middleware/auth');
+const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
-const officerRequestRoutes = require('./routes/officerRequests');
+const organizationRoutes = require('./routes/organizations');
+const manageMemberRoutes = require('./routes/manageMembers');
+const manageAccreditationRoutes = require('./routes/manageAccreditation');
+const sasoRoutes = require('./routes/saso');
+const sasoOrganizationRoutes = require('./routes/sasoOrganizations');
+const sasoAccreditationRoutes = require('./routes/sasoAccreditations');
+const sasoTrackerRoutes = require('./routes/sasoTracker');
+const sasoViolationRoutes = require('./routes/sasoViolations');
+const sasoActivityReportRoutes = require('./routes/sasoActivityReports');
+const sasoBudgetRoutes = require('./routes/sasoBudgets');
+const sasoStatisticsRoutes = require('./routes/sasoStatistics');
+const manageViolationRoutes = require('./routes/manageViolations');
+const sasoReviewRoutes = require('./routes/sasoReviews');
+const adminRoutes = require('./routes/adminAccounts');
 const aboutRoutes = require('./routes/about');
 const officerRoutes = require('./routes/officers');
 const manageAboutRoutes = require('./routes/manageAbout');
@@ -16,28 +31,57 @@ const announcementRoutes = require('./routes/announcements');
 const manageAnnouncementRoutes = require('./routes/manageAnnouncements');
 const eventRoutes = require('./routes/events');
 const manageEventRoutes = require('./routes/manageEvents');
+const managePartnerEventRoutes = require('./routes/managePartnerEvents');
 const concernRoutes = require('./routes/concerns');
 const manageConcernRoutes = require('./routes/manageConcerns');
 const transactionRoutes = require('./routes/transactions');
 const itemRoutes = require('./routes/items');
+const { sscOrg } = require('./middleware/publicOrg');
 const manageTransactionRoutes = require('./routes/manageTransactions');
 const manageItemRoutes = require('./routes/manageItems');
+const manageDutyRoutes = require('./routes/manageDuty');
+const officeRoutes = require('./routes/office');
 const documentRoutes = require('./routes/documents');
 const manageFinancialReportRoutes = require('./routes/manageFinancialReports');
 const manageResolutionRoutes = require('./routes/manageResolutions');
 const manageDocumentRoutes = require('./routes/manageDocuments');
 const dashboardRoutes = require('./routes/dashboard');
-const announcementModel = require('./models/announcementModel');
+const notificationRoutes = require('./routes/notifications');
+const calendarRoutes = require('./routes/calendar');
+const venueRoutes = require('./routes/venues');
+const complianceRoutes = require('./routes/compliance');
+const sasoMemoRoutes = require('./routes/sasoMemos');
+const manageMemoRoutes = require('./routes/manageMemos');
+const sasoReportRoutes = require('./routes/sasoReport');
+const sasoVenueRoutes = require('./routes/sasoVenues');
+const formRoutes = require('./routes/forms');
+const manageDuesRoutes = require('./routes/manageDues');
+const sasoArchiveRoutes = require('./routes/sasoArchive');
+const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
+const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
-const MySQLSessionStore = require('./models/sessionModel');
+const orgMemberModel = require('./models/orgMemberModel');
+const organizationModel = require('./models/organizationModel');
+const { SSC_ORG_ID } = organizationModel;
+const MySQLSessionStore = require('./models/sessionModel');   // sessions in MySQL (PR #2, deployment)
 
-if (!process.env.SESSION_SECRET) {
-  console.error('SESSION_SECRET is missing in .env. See .env.example.');
+// A short secret can be guessed, and then anyone could sign a session cookie (W12)
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
+  console.error('SESSION_SECRET is missing or shorter than 32 characters in .env. See .env.example.');
   process.exit(1);
 }
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const isProduction = process.env.NODE_ENV === 'production';
+
+// On the hosting service the app runs behind a proxy that handles HTTPS (W16). trust proxy makes
+// req.secure, req.ip and secure cookies use the proxy's headers. Only the first proxy is trusted,
+// so a visitor cannot fake their IP address (the login limit counts per IP).
+if (isProduction) app.set('trust proxy', 1);
+
+// Do not announce "X-Powered-By: Express"; send the security headers on every response
+app.disable('x-powered-by');
+app.use(securityHeaders);
 
 // EJS view engine; pages live in /views
 app.set('view engine', 'ejs');
@@ -59,22 +103,80 @@ app.locals.dateBadge = (value) => {
   return { month: MONTHS[Number(month) - 1].slice(0, 3), day: Number(day) };
 };
 
-// Role names shown to people (keys match the users.role ENUM)
+// System role names (keys match the users.role ENUM, C32)
 app.locals.roleLabels = {
   student: 'Student',
-  pro: 'Public Relations Officer',
+  saso_moderator: 'SASO Moderator',
+  saso_admin: 'SASO Administrator',
+  superadmin: 'System Administrator'
+};
+
+// Position names inside an organization (keys match the org_members.position ENUM, C28)
+app.locals.positionLabels = {
+  member: 'Member',
+  president: 'President',
   vp_internal: 'Vice President for Internal Affairs',
+  pro: 'Public Relations Officer',
   treasurer: 'Treasurer',
   secretary: 'Secretary',
-  president: 'President'
+  property_custodian: 'Property Custodian',
+  auditor: 'Auditor'
+};
+
+// C71: college student councils call their head "Governor" (their Constitutions and By-Laws). Same
+// permissions underneath; only the displayed title changes. org = any row with id / org_id and
+// category / org_category. The SSC and every other kind of organization keep the labels above.
+// "Jester Carl SJ. Sumpay" -> "JS": first letter of the first and the last word (officer cards)
+app.locals.initials = (name) => {
+  const words = String(name).split(' ').filter(Boolean);
+  return words.length === 0 ? '?' : (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+};
+
+const GOVERNOR_TITLES = { president: 'Governor', vp_internal: 'Vice-Governor for Internal Affairs' };
+app.locals.positionTitle = (position, org) => {
+  const id = org ? (org.org_id ?? org.id) : null;
+  const category = org ? (org.org_category ?? org.category) : null;
+  if (id && id !== SSC_ORG_ID && category === 'student_government' && GOVERNOR_TITLES[position]) {
+    return GOVERNOR_TITLES[position];
+  }
+  return app.locals.positionLabels[position] || position;
+};
+
+// Organization labels (keys match the organizations ENUMs)
+app.locals.orgCategoryLabels = {
+  student_government: 'Student government',
+  academic: 'Academic',
+  non_academic: 'Non-academic'
+};
+app.locals.orgStatusLabels = {
+  pending: 'Pending accreditation',
+  active: 'Active',
+  probation: 'On probation',
+  suspended: 'Suspended',
+  inactive: 'Inactive'
 };
 
 // Used in views: '12350.5' -> '₱12,350.50' and '-500' -> '-₱500.00'
+// Bar widths and heights (office duty charts) as a CSS class, e.g. 47 -> 'pct-45'.
+// The Content-Security-Policy forbids inline style="" attributes, so style.css has a class per 5%.
+app.locals.pctClass = (value) => `pct-${Math.round(Math.min(100, Math.max(0, Number(value) || 0)) / 5) * 5}`;
+
+// The post-activity report's due date: the event date + REPORT_DUE_DAYS ('YYYY-MM-DD')
+app.locals.reportDueDate = (eventDate) => {
+  const [y, m, d] = String(eventDate).slice(0, 10).split('-').map(Number);
+  const due = new Date(y, m - 1, d + eventModel.REPORT_DUE_DAYS);
+  return `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`;
+};
+
 app.locals.formatMoney = (value) => {
   const amount = Number(value);
   const text = Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (amount < 0 ? '-₱' : '₱') + text;
 };
+
+// The school year a date falls in, e.g. '2026-2027' (one definition, in orgMemberModel)
+app.locals.schoolYearOf = orgMemberModel.schoolYearOf;
+app.locals.SSC_ORG_ID = SSC_ORG_ID;
 
 // The three request types (decision C11). The keys match the ENUM in schema.sql and
 // are also the allow-list the routes check against.
@@ -85,6 +187,9 @@ app.locals.transactionTypes = {
 };
 
 // Used in views: '13:30:00' -> '1:30 PM'
+// '[mon,tue,...]' -> 'Monday to Saturday' (C64)
+app.locals.venueDays = require('./models/venueModel').daysLabel;
+
 app.locals.formatTime = (value) => {
   if (!value) return '';
   const [hours, minutes] = String(value).split(':').map(Number);
@@ -92,12 +197,17 @@ app.locals.formatTime = (value) => {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${suffix}`;
 };
 
+// The address as it may be written to the log: a password-reset code is a secret, so it is hidden
+function loggableUrl(req) {
+  return req.originalUrl.replace(/(\/reset-password\/)[^/?]+/, '$1[hidden]');
+}
+
 // Request logger: prints method, URL, status code and time taken once the response is sent
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
     const ms = Date.now() - start;
-    console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
+    console.log(`${new Date().toISOString()} ${req.method} ${loggableUrl(req)} ${res.statusCode} ${ms}ms`);
   });
   next();
 });
@@ -108,42 +218,64 @@ app.use(express.urlencoded({ extended: false }));
 // Serve CSS and images from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// The host puts a proxy in front of the app that handles HTTPS. Trusting ONE proxy hop
-// lets Express see the original https request (needed for the secure cookie below).
-app.set('trust proxy', 1);
-
 // Sessions: the browser keeps only a signed cookie with a random id; the data stays in MySQL
+// (models/sessionModel.js), so a restart or a new deployment does not log everyone out.
+// "trust proxy" for the host's HTTPS proxy is set near the top, in production only.
 app.use(session({
   name: 'ssc.sid',
   secret: process.env.SESSION_SECRET,
   store: new MySQLSessionStore(),
   resave: false,
   saveUninitialized: false,
+  rolling: true,              // the 2 hours count from the LAST request, so only inactivity logs you out
   cookie: {
     httpOnly: true,           // JavaScript in the page cannot read the cookie
     sameSite: 'lax',          // not sent on form posts from other websites
-    secure: process.env.NODE_ENV === 'production', // cookie sent over HTTPS only when live
+    secure: isProduction,     // deployed: the cookie travels only over HTTPS
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   }
 }));
+// (Expired sessions are deleted by the session store itself, models/sessionModel.js)
+
+// CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
+app.locals.csrfToken = '';   // fallback for a page rendered before the session exists
+app.use(csrfToken);
+app.use(verifyCsrf);
 
 // Values every view can use: the current path and a one-time flash message
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
+  res.locals.currentUrl = req.originalUrl;   // path + query, so the Menu button returns to the same view
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
+  // Light or dark theme (C54): only a saved, allowed value; null = nothing chosen, so the CSS
+  // follows the computer's own setting (prefers-color-scheme)
+  res.locals.theme = themeRoutes.THEMES.includes(req.session.theme) ? req.session.theme : null;
   next();
 });
 
 app.use(loadUser);
 
+// Officers get a left sidebar with their tools on My dashboard and the officer pages
+// (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check positions.
+app.use((req, res, next) => {
+  const toolPage = req.path === '/dashboard' || /^\/(manage|office|saso|admin)(\/|$)/.test(req.path);
+  const isOfficer = Boolean(req.org) || orgMemberModel.OFFICER_POSITIONS.includes(req.sscPosition);
+  const isOffice = Boolean(req.user && req.user.role !== 'student');   // SASO staff and administrators
+  res.locals.showSidebar = Boolean(req.user && (isOfficer || isOffice) && toolPage);
+  // Shown or hidden with the header's Menu button (POST /preferences/sidebar); hidden by default
+  res.locals.sidebarOpen = Boolean(req.session.sidebarOpen);
+  next();
+});
+
 // Routes
-// Home shows the newest news and the next few events, so the most useful information is on the first page
+// Home (SASO's front page): every recognized organization, then the next events and the newest news
+// from all of them, so the most useful information is on the first page
 app.get('/', async (req, res, next) => {
   try {
-    const announcements = (await announcementModel.listPublished()).slice(0, 2);
-    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published').slice(0, 3);
-    res.render('home', { title: 'Home', announcements, events });
+    // SASO's front page: the organizations only. Their news and events are inside each one (C46).
+    const organizations = await organizationModel.listPublic();
+    res.render('home', { title: 'Home', organizations });
   } catch (err) {
     next(err);
   }
@@ -151,38 +283,82 @@ app.get('/', async (req, res, next) => {
 
 app.use('/', authRoutes);
 
+// Privacy notice (RA 10173 right to be informed, FR-PRV-01)
+app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy notice' }));
+
+// The header's light / dark button (C54). Works with or without login.
+app.use('/theme', themeRoutes.router);
+
 // Public pages (no login)
 app.use('/about', aboutRoutes);
 app.use('/officers', officerRoutes);
 app.use('/announcements', announcementRoutes);
 app.use('/events', eventRoutes);
-app.use('/concerns', concernRoutes); // submit and "my concerns" need login; tracking is public
+app.use('/forms', formRoutes.publicForms);   // SASO's blank forms (FR-FRM-01)
+app.use('/calendar', calendarRoutes);   // every organization's events by month (FR-CAL-01)
+app.use('/venues', venueRoutes);   // each campus venue's days, hours and bookings (C64)
+app.use('/concerns', concernRoutes); // every council's (C52); submit and "my concerns" need login; tracking is public
 app.use('/documents', documentRoutes);
+app.use('/orgs', organizationRoutes);  // directory and organization pages; joining needs login (inside)
 
 // Logged-in pages
-app.use('/transactions', requireLogin, transactionRoutes);
-app.use('/items', requireLogin, itemRoutes);
-app.use(['/dashboard', '/profile'], requireLogin);
+app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
+app.use('/items', requireLogin, sscOrg, itemRoutes);
+app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
+app.use('/notifications', requireLogin, notificationRoutes);
+app.use(['/dashboard', '/profile', '/preferences', '/my-organizations'], requireLogin);
 app.use('/', dashboardRoutes);
 
-// Officer pages: the role check is attached here, so every route inside is protected
-app.use('/manage/officer-requests', requireRole('president'), officerRequestRoutes);
-app.use('/manage/about', requireRole('president'), manageAboutRoutes);
-app.use('/manage/committees', requireRole('pro', 'president'), manageCommitteeRoutes);
-app.use('/manage/officers', requireRole('pro', 'president'), manageOfficerRoutes);
-app.use('/manage/announcements', requireRole('pro', 'vp_internal', 'president'), manageAnnouncementRoutes);
-app.use('/manage/events', requireRole('pro', 'vp_internal', 'president'), manageEventRoutes);
-app.use('/manage/concerns', requireRole('pro', 'vp_internal', 'president'), manageConcernRoutes);
-app.use('/manage/transactions', requireRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
-app.use('/manage/items', requireRole('pro', 'president'), manageItemRoutes);
-app.use('/manage/financial-reports', requireRole('treasurer', 'vp_internal', 'president'), manageFinancialReportRoutes);
-app.use('/manage/resolutions', requireRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
-app.use('/manage/documents', requireRole('secretary', 'president'), manageDocumentRoutes);
+// Organization officer pages. The position check is attached here, so every route inside is
+// protected, and it is the position in the ACTIVE organization (req.org, see middleware/auth.js).
+// Every query inside uses req.org.id, so another organization's record is not found (404).
+app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
+app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
+app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
+app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
+app.use('/manage/violations', requireOrgRole('president'), manageViolationRoutes);   // own organization only, read-only (C67)
+app.use('/manage/org-profile', requireOrgRole('president'), manageOrgProfileRoutes);   // before multer (C13)
+app.use('/manage/dues', requireOrgRole('treasurer', 'president'), manageDuesRoutes);
+app.use('/manage/about', requireOrgRole('president'), manageAboutRoutes);
+app.use('/manage/committees', requireOrgRole('pro', 'president'), manageCommitteeRoutes);
+app.use('/manage/officers', requireOrgRole('pro', 'president'), manageOfficerRoutes);
+// C66: a suspended organization may not create or send news, events or financial reports. Finishing
+// a past event (its post-activity report, documentation, photos and videos) is still allowed.
+const FINISH_PAST_EVENT = /^\/\d+\/(complete|documentation|photos|videos)(\/|$)/;
+app.use('/manage/announcements', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(), manageAnnouncementRoutes);
+app.use('/manage/events', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(FINISH_PAST_EVENT), manageEventRoutes);
+// Events of other organizations that invited this one to co-host (C59); answering is VP / President inside
+app.use('/manage/partner-events', requireOrgRole('pro', 'vp_internal', 'president'), refuseWhenSuspended(), managePartnerEventRoutes);
+app.use('/manage/financial-reports', requireOrgRole('treasurer', 'vp_internal', 'president', 'auditor'), refuseWhenSuspended(), manageFinancialReportRoutes);
+app.use('/manage/resolutions', requireOrgRole('secretary', 'vp_internal', 'president'), manageResolutionRoutes);
+app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDocumentRoutes);
 
-// TEMPORARY: lets us test the 500 page. Remove before Round 1 submission.
-app.get('/error-test', (req, res) => {
-  throw new Error('Test error from /error-test');
-});
+// SSC campus services (C29): the position in the SSC counts, whatever organization is active
+app.use('/manage/concerns', requireOrgRole('pro', 'vp_internal', 'president'), manageConcernRoutes);   // own council (C52)
+app.use('/manage/transactions', requireSscRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
+app.use('/manage/items', requireSscRole('property_custodian', 'president'), manageItemRoutes);
+app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
+
+// SASO office (C30, C32): staff and head. Admin-only actions add requireRole('saso_admin') inside.
+const sasoStaff = requireRole('saso_moderator', 'saso_admin');
+app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
+app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
+app.use('/saso/tracker', sasoStaff, sasoTrackerRoutes);   // missing / expired documents, deadline (C65)
+app.use('/saso/violations', sasoStaff, sasoViolationRoutes);   // record (staff), lift (head only, inside) (C67)
+app.use('/saso/activity-reports', sasoStaff, sasoActivityReportRoutes);   // return (staff), verify (head only, inside) (C68)
+app.use('/saso/budgets', sasoStaff, sasoBudgetRoutes);   // return (staff), approve (head only, inside) (C69)
+app.use('/saso/statistics', sasoStaff, sasoStatisticsRoutes);   // statistics, ranking, CSV / PDF (C70)
+app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
+app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
+app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
+app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
+app.use('/saso/report', sasoStaff, sasoReportRoutes);   // SASO head and moderators (C62)
+app.use('/saso/venues', requireRole('saso_admin'), sasoVenueRoutes);
+app.use('/saso/forms', requireRole('saso_admin'), formRoutes.saso);   // role checked before multer (C13)
+app.use('/saso', sasoStaff, sasoRoutes);
+
+// System administrator (C32): accounts and the audit log only, never organization records
+app.use('/admin', requireRole('superadmin'), adminRoutes);
 
 // 404 handler: runs only when no route above matched
 app.use((req, res) => {
@@ -190,14 +366,18 @@ app.use((req, res) => {
 });
 
 // Error handler: 4 parameters so Express knows it handles errors. Registered LAST.
+// The details (stack, SQL message) go to the server log with a short reference id; the page shows
+// only the id, so a user can report it and we can find the log line, without seeing any internals.
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  const ref = crypto.randomBytes(4).toString('hex').toUpperCase();
+  console.error(`[error ${ref}] ${req.method} ${loggableUrl(req)}\n${err.stack}`);
   if (res.headersSent) {
     return next(err);
   }
-  res.status(500).render('errors/500', { title: 'Something went wrong' });
+  // A form that is too large (body-parser) is the visitor's mistake, not ours
+  const status = err.type === 'entity.too.large' ? 413 : 500;
+  res.status(status).render('errors/500', { title: 'Something went wrong', ref });
 });
 
-app.listen(PORT, () => {
-  console.log(`SSC system running at http://localhost:${PORT}`);
-});
+// server.js starts the app; the automated tests use it without opening a port (C38)
+module.exports = app;

@@ -1,0 +1,38 @@
+<%#
+  One organization's own menu bar (C46), under the SASO header. Shown on every page of that
+  organization: its overview, About, News, Events, Officers and Documents. The SSC also has
+  Services (C29). Every organization has "Send a concern" (C52). Usage: include('org-nav', { org, path })
+%>
+<%
+  const q = `?org=${org.id}`;
+  const orgLinks = [
+    { href: `/orgs/${org.id}`, label: 'Overview', exact: true },
+    { href: '/about' + q, base: '/about', label: 'About' },
+    { href: '/announcements' + q, base: '/announcements', label: 'News' },
+    { href: '/events' + q, base: '/events', label: 'Events' },
+    { href: '/officers' + q, base: '/officers', label: 'Officers' },
+    { href: '/documents' + q, base: '/documents', label: 'Documents' }
+  ];
+  // Any council takes concerns (C52): this link pre-selects it on the form
+  orgLinks.push({ href: `/concerns/new?org=${org.id}`, label: 'Send a concern' });
+  if (org.id === SSC_ORG_ID) {
+    orgLinks.push({ href: '/transactions', base: '/transactions', label: 'Services', also: '/items' });
+  }
+  const under = (base) => base && (path === base || path.startsWith(base + '/'));
+  const current = (l) => l.exact ? path === l.href : under(l.base) || under(l.also);
+%>
+<div class="org-bar">
+  <div class="container org-bar-inner">
+    <a class="org-bar-name" href="/orgs/<%= org.id %>">
+      <%- include('org-badge', { o: org }) %>
+      <span><%= org.acronym %><span class="visually-hidden">, <%= org.name %></span></span>
+    </a>
+    <nav aria-label="<%= org.acronym %> pages">
+      <ul class="org-bar-links">
+        <% orgLinks.forEach((l) => { %>
+          <li><a href="<%= l.href %>"<% if (current(l)) { %> aria-current="page"<% } %>><%= l.label %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+  </div>
+</div>

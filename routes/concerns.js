@@ -2,11 +2,25 @@
 const express = require('express');
 const concernModel = require('../models/concernModel');
 const { requireLogin } = require('../middleware/auth');
+const organizationModel = require('../models/organizationModel');
 
 const router = express.Router();
 
 const CATEGORIES = ['academic', 'facilities', 'student_services', 'other'];
 const REFERENCE_PATTERN = /^C-\d{4}-\d{4,}$/;
+
+// Label, icon and example for each category (used by every concerns page)
+const CATEGORY_INFO = {
+  academic: { label: 'Academic', icon: 'book', hint: 'Classes, grades, faculty' },
+  facilities: { label: 'Facilities', icon: 'building', hint: 'Rooms, restrooms, equipment' },
+  student_services: { label: 'Student services', icon: 'users', hint: 'Registrar, clinic, library' },
+  other: { label: 'Other', icon: 'chat', hint: 'Anything else on campus' }
+};
+
+router.use((req, res, next) => {
+  res.locals.categoryInfo = CATEGORY_INFO;
+  next();
+});
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -14,13 +28,31 @@ function parseId(value) {
 }
 
 // ---------- Hub page (public) ----------
-router.get('/', (req, res) => {
-  res.render('concerns/index', { title: 'Concerns' });
+router.get('/', async (req, res, next) => {
+  try {
+    // Logged in: show their three newest named concerns (anonymous ones have no owner)
+    const recent = req.user ? (await concernModel.listForUser(req.user.id)).slice(0, 3) : [];
+    res.render('concerns/index', { title: 'Concerns', recent });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ---------- Submit (login required) ----------
-router.get('/new', requireLogin, (req, res) => {
-  res.render('concerns/new', { title: 'Submit a concern', categories: CATEGORIES, errors: [], old: {} });
+// C52: the student chooses the council the concern goes to (any organization the public can see).
+// ?org= only pre-selects one; the server checks the choice again against the list on submit.
+async function renderNew(res, status, old, errors) {
+  const organizations = await organizationModel.listPublicNames();
+  return res.status(status).render('concerns/new', { title: 'Submit a concern', categories: CATEGORIES, organizations, errors, old });
+}
+
+router.get('/new', requireLogin, async (req, res, next) => {
+  try {
+    const orgId = /^[1-9]\d{0,9}$/.test(String(req.query.org ?? '')) ? String(req.query.org) : String(organizationModel.SSC_ORG_ID);
+    await renderNew(res, 200, { orgId }, []);
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/', requireLogin, async (req, res, next) => {
@@ -29,9 +61,16 @@ router.post('/', requireLogin, async (req, res, next) => {
       category: String(req.body.category ?? '').trim(),
       subject: String(req.body.subject ?? '').trim(),
       message: String(req.body.message ?? '').trim(),
-      anonymous: req.body.anonymous === '1'
+      anonymous: req.body.anonymous === '1',
+      orgId: String(req.body.orgId ?? '').trim()
     };
     const errors = [];
+    // Allow-list: only an organization the public can see (never trust the id in the form)
+    const organizations = await organizationModel.listPublicNames();
+    const org = organizations.find((o) => String(o.id) === old.orgId);
+    if (!org) {
+      errors.push('Choose the council to send it to.');
+    }
     if (!CATEGORIES.includes(old.category)) {
       errors.push('Choose a category from the list.');
     }
@@ -42,20 +81,18 @@ router.post('/', requireLogin, async (req, res, next) => {
       errors.push('Message is required (up to 5,000 characters).');
     }
     if (errors.length > 0) {
-      return res.status(422).render('concerns/new', {
-        title: 'Submit a concern', categories: CATEGORIES, errors, old
-      });
+      return await renderNew(res, 422, old, errors);
     }
 
     // Anonymous: the concern is saved WITHOUT the user's id
     const userId = old.anonymous ? null : req.user.id;
-    const referenceNo = await concernModel.create(old, userId);
+    const referenceNo = await concernModel.create({ ...old, orgId: org.id }, userId);
 
     req.session.flash = {
       type: 'success',
       message: old.anonymous
-        ? `Anonymous concern submitted. Your reference number is ${referenceNo}. Write it down: it is the ONLY way to track this concern.`
-        : `Concern submitted. Your reference number is ${referenceNo}.`
+        ? `Anonymous concern sent to ${org.acronym}. Your reference number is ${referenceNo}. Write it down: it is the ONLY way to track this concern.`
+        : `Concern sent to ${org.acronym}. Your reference number is ${referenceNo}.`
     };
     res.redirect(303, old.anonymous ? `/concerns/track?ref=${encodeURIComponent(referenceNo)}` : '/concerns/my');
   } catch (err) {

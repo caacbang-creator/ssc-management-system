@@ -1,0 +1,268 @@
+// All SQL for org_members: who belongs to which organization, with which position, per school year (C28).
+const pool = require('../db');
+const { SSC_ORG_ID } = require('./organizationModel');
+
+// Positions an organization President may give. 'president' is assigned only by the SASO admin
+// (FR-OR-06); 'property_custodian' exists only in the SSC, which lends items (C19, C29).
+// auditor (C69): checks financial reports before the President sends them to SASO
+const OFFICER_POSITIONS = ['president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor'];
+const POSITIONS = ['member', ...OFFICER_POSITIONS];
+
+// The school year a date falls in, e.g. '2026-2027'. A school year runs June to May,
+// so July 2026 -> '2026-2027' and March 2027 -> '2026-2027'.
+function schoolYearOf(date = new Date()) {
+  const start = date.getMonth() >= 5 ? date.getFullYear() : date.getFullYear() - 1;
+  return `${start}-${start + 1}`;
+}
+
+// Every membership of one user this school year (any status), with the organization.
+// Organizations SASO made inactive are left out, so their officers lose their tools.
+async function listForUser(userId, schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT m.id, m.org_id, m.position, m.status, o.name AS org_name, o.acronym AS org_acronym,
+            o.status AS org_status, o.status_reason AS org_status_reason, o.category AS org_category
+     FROM org_members m
+     JOIN organizations o ON o.id = m.org_id
+     WHERE m.user_id = ? AND m.school_year = ? AND o.status <> 'inactive'
+     ORDER BY m.org_id = ? DESC, o.name`,
+    [userId, schoolYear, SSC_ORG_ID]
+  );
+  return rows;
+}
+
+// A student asks to join. UNIQUE (org_id, user_id, school_year) refuses a second request:
+// the route catches ER_DUP_ENTRY.
+async function requestJoin(orgId, userId, schoolYear) {
+  const [result] = await pool.query(
+    `INSERT INTO org_members (org_id, user_id, school_year, position, status)
+     VALUES (?, ?, ?, 'member', 'pending')`,
+    [orgId, userId, schoolYear]
+  );
+  return result.insertId;
+}
+
+// The organization President's member list. Every query below has org_id in its WHERE,
+// so a member id from another organization matches nothing (404).
+async function listForOrg(orgId, schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT m.id, m.user_id, m.position, m.status, m.created_at, m.decided_at,
+            u.student_no, u.first_name, u.last_name
+     FROM org_members m
+     JOIN users u ON u.id = m.user_id
+     WHERE m.org_id = ? AND m.school_year = ?
+     ORDER BY FIELD(m.status, 'pending', 'active', 'rejected'),
+              FIELD(m.position, 'president', 'vp_internal', 'secretary', 'treasurer', 'auditor', 'pro',
+                    'property_custodian', 'member'),
+              u.last_name, u.first_name`,
+    [orgId, schoolYear]
+  );
+  return rows;
+}
+
+async function findInOrg(orgId, memberId) {
+  const [rows] = await pool.query(
+    `SELECT m.id, m.user_id, m.position, m.status, m.school_year, u.first_name, u.last_name
+     FROM org_members m JOIN users u ON u.id = m.user_id
+     WHERE m.id = ? AND m.org_id = ?`,
+    [memberId, orgId]
+  );
+  return rows[0] || null;
+}
+
+// pending -> active / rejected. The current status is in the WHERE: deciding twice changes nothing.
+async function decide(orgId, memberId, status, deciderId) {
+  const [result] = await pool.query(
+    `UPDATE org_members SET status = ?, decided_by = ?, decided_at = NOW()
+     WHERE id = ? AND org_id = ? AND status = 'pending'`,
+    [status, deciderId, memberId, orgId]
+  );
+  return result.affectedRows;
+}
+
+// Changes an ACTIVE member's position. Neither the old nor the new position may be
+// 'president' (that is the SASO admin's job), so a President cannot demote themselves by mistake.
+async function setPosition(orgId, memberId, position) {
+  const [result] = await pool.query(
+    `UPDATE org_members SET position = ?
+     WHERE id = ? AND org_id = ? AND status = 'active' AND position <> 'president' AND ? <> 'president'`,
+    [position, memberId, orgId, position]
+  );
+  return result.affectedRows;
+}
+
+// Removes a member from this year's roster (never the President). Earlier years are kept.
+async function remove(orgId, memberId) {
+  const [result] = await pool.query(
+    `DELETE FROM org_members WHERE id = ? AND org_id = ? AND position <> 'president'`,
+    [memberId, orgId]
+  );
+  return result.affectedRows;
+}
+
+// The current President of each given organization (to tell them a memo arrived, FR-MEM-01)
+async function listPresidents(orgIds, schoolYear) {
+  if (orgIds.length === 0) return [];
+  const [rows] = await pool.query(
+    `SELECT org_id, user_id FROM org_members
+     WHERE org_id IN (?) AND school_year = ? AND position = 'president' AND status = 'active'`,
+    [orgIds, schoolYear]
+  );
+  return rows;
+}
+
+// ---------- Officer terms (FR-TRM-01) ----------
+// The school year before, e.g. '2026-2027' -> '2025-2026'
+function previousSchoolYear(schoolYear) {
+  const start = Number(schoolYear.slice(0, 4)) - 1;
+  return `${start}-${start + 1}`;
+}
+
+// The school years this organization has members in (newest first), for the year selector
+async function listYears(orgId) {
+  const [rows] = await pool.query(
+    'SELECT DISTINCT school_year FROM org_members WHERE org_id = ? ORDER BY school_year DESC',
+    [orgId]
+  );
+  return rows.map((r) => r.school_year);
+}
+
+// A new school year: last year's ACTIVE members join this year as plain members, so the President
+// gives positions again (an officer may have graduated). Earlier years are never changed.
+// INSERT IGNORE + UNIQUE (org_id, user_id, school_year): someone already in this year is skipped,
+// and a second click adds nobody. Locked accounts are not carried over.
+async function carryOver(orgId, fromYear, toYear, deciderId) {
+  const [result] = await pool.query(
+    `INSERT IGNORE INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+     SELECT m.org_id, m.user_id, ?, 'member', 'active', ?, NOW()
+     FROM org_members m JOIN users u ON u.id = m.user_id
+     WHERE m.org_id = ? AND m.school_year = ? AND m.status = 'active' AND u.is_active = 1`,
+    [toYear, deciderId, orgId, fromYear]
+  );
+  return result.affectedRows;
+}
+
+// Bulk invite (C50): the President adds students by student number as active members of THIS
+// organization for this school year. Only active student accounts are found. A student who asked to
+// join (pending) is approved by this; an active or rejected row of this year is left as it is.
+// Returns { added: [{ studentNo, userId }], already: [student_no], notFound: [student_no] }.
+async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
+  const [found] = await pool.query(
+    "SELECT id, student_no FROM users WHERE student_no IN (?) AND role = 'student' AND is_active = 1",
+    [studentNos]
+  );
+  const byNo = new Map(found.map((u) => [u.student_no.toUpperCase(), u]));
+  const result = { added: [], already: [], notFound: [] };
+  for (const no of studentNos) {
+    const user = byNo.get(no.toUpperCase());
+    if (!user) {
+      result.notFound.push(no);
+      continue;
+    }
+    let added = false;
+    try {
+      // No row this year yet: a new active member. UNIQUE (org, user, year) refuses a second row.
+      await pool.query(
+        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+         VALUES (?, ?, ?, 'member', 'active', ?, NOW())`,
+        [orgId, user.id, schoolYear, deciderId]
+      );
+      added = true;
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      // A row exists: approve it only if it is a pending request (the current status is in the WHERE)
+      const [upd] = await pool.query(
+        `UPDATE org_members SET status = 'active', decided_by = ?, decided_at = NOW()
+         WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'pending'`,
+        [deciderId, orgId, user.id, schoolYear]
+      );
+      added = upd.affectedRows === 1;
+    }
+    if (added) result.added.push({ studentNo: user.student_no, userId: user.id });
+    else result.already.push(user.student_no);
+  }
+  return result;
+}
+
+// SASO admin assigns or replaces an organization's President for a school year (FR-OR-06).
+// In one transaction: the current President becomes a member, then the chosen student becomes
+// the active President (a new row, or their existing row of that year is updated).
+async function assignPresident(orgId, userId, schoolYear, deciderId) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await setPresident(conn, orgId, userId, schoolYear, deciderId);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+// The two statements of assignPresident, on a connection that is already in a transaction
+// (also used by an approved handover, C51, so both changes are saved together or not at all)
+async function setPresident(conn, orgId, userId, schoolYear, deciderId) {
+  await conn.query(
+    `UPDATE org_members SET position = 'member'
+     WHERE org_id = ? AND school_year = ? AND position = 'president' AND user_id <> ?`,
+    [orgId, schoolYear, userId]
+  );
+  await conn.query(
+    `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+     VALUES (?, ?, ?, 'president', 'active', ?, NOW())
+     ON DUPLICATE KEY UPDATE position = 'president', status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
+    [orgId, userId, schoolYear, deciderId]
+  );
+}
+
+// ---------- SSC officers (office duty C25, appointments C26) ----------
+// A user's current SSC officer position, as a column of a query that has the users row as "u".
+// SSC_ORG_ID is a number written in our own code, never user input, so it is safe in the SQL text.
+const SSC_POSITION_SQL = `(SELECT sm.position FROM org_members sm
+  WHERE sm.user_id = u.id AND sm.org_id = ${SSC_ORG_ID} AND sm.status = 'active' AND sm.position <> 'member'
+  ORDER BY sm.school_year DESC LIMIT 1)`;
+
+// Active SSC officers this school year, with their directory photo and title.
+const SSC_OFFICER_SQL = `
+  SELECT u.id, u.first_name, u.last_name, m.position AS org_position, o.photo_path, o.position
+  FROM org_members m
+  JOIN users u ON u.id = m.user_id
+  LEFT JOIN officers o ON o.user_id = u.id AND o.org_id = m.org_id
+  WHERE m.org_id = ? AND m.school_year = ? AND m.status = 'active' AND m.position <> 'member'`;
+
+async function listSscOfficers() {
+  const [rows] = await pool.query(
+    `${SSC_OFFICER_SQL} ORDER BY COALESCE(o.sort_order, 999), u.first_name`,
+    [SSC_ORG_ID, schoolYearOf()]
+  );
+  return rows;
+}
+
+async function findSscOfficer(userId) {
+  const [rows] = await pool.query(`${SSC_OFFICER_SQL} AND u.id = ?`, [SSC_ORG_ID, schoolYearOf(), userId]);
+  return rows[0] || null;
+}
+
+module.exports = {
+  setPresident,
+  addByStudentNumbers,
+  SSC_POSITION_SQL,
+  OFFICER_POSITIONS,
+  POSITIONS,
+  schoolYearOf,
+  listForUser,
+  requestJoin,
+  listForOrg,
+  findInOrg,
+  decide,
+  setPosition,
+  remove,
+  assignPresident,
+  previousSchoolYear,
+  listYears,
+  carryOver,
+  listPresidents,
+  listSscOfficers,
+  findSscOfficer
+};

@@ -1,0 +1,33 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Event scheduling</p>
+      <h1>Campus venues</h1>
+      <p class="page-lead">Each venue has its own open days and hours. Choose a venue to see what is already booked before you plan an event.</p>
+    </div>
+    <a class="btn btn-secondary" href="/calendar">Campus calendar</a>
+  </div>
+
+  <% if (venues.length === 0) { %>
+    <div class="card empty-state"><p>No campus venues yet.</p></div>
+  <% } else { %>
+    <div class="card-grid-3">
+      <% venues.forEach((v) => { %>
+        <a class="card feature-card" href="/venues/<%= v.id %>">
+          <span class="icon-tile"><%- include('../partials/icon', { name: 'building' }) %></span>
+          <h2 class="venue-card-title"><%= v.name %></h2>
+          <dl class="venue-rules-list">
+            <div><dt>Open</dt><dd><%= venueDays(v.open_days) %></dd></div>
+            <div><dt>Hours</dt><dd><%= formatTime(v.open_time) %> to <%= formatTime(v.close_time) %></dd></div>
+          </dl>
+          <span class="card-link">See the schedule <span class="arrow" aria-hidden="true">&rarr;</span></span>
+        </a>
+      <% }) %>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

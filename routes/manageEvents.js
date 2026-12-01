@@ -1,19 +1,31 @@
 // Officers: event drafts, approval, completion, documentation and registrants.
-// Mounted in app.js with requireRole('pro', 'vp_internal', 'president').
+// Mounted in app.js with requireOrgRole('pro', 'vp_internal', 'president').
 // Each action adds its own, narrower role check:
 //   writers (PRO, President): create, edit, delete drafts, submit, complete, documentation
 //   reviewers (VP Internal, President): approve, return with remarks, cancel
 const express = require('express');
+const { notify, notifyAuthor } = require('../notify');
 const eventModel = require('../models/eventModel');
+const reviewHistoryModel = require('../models/reviewHistoryModel');
+const eventPartnerModel = require('../models/eventPartnerModel');
+const organizationModel = require('../models/organizationModel');
+const venueModel = require('../models/venueModel');
+const attendanceModel = require('../models/attendanceModel');
+const evaluationModel = require('../models/evaluationModel');
+const crypto = require('crypto');
 const eventPhotoModel = require('../models/eventPhotoModel');
-const { requireRole } = require('../middleware/auth');
-const { photoUpload, isRealImage, removeFiles, removeUploadedPhoto, MAX_FILES } = require('../middleware/upload');
+const eventVideoModel = require('../models/eventVideoModel');
+const { requireOrgRole } = require('../middleware/auth');
+const {
+  photoUpload, videoUpload, isRealImage, isRealVideo, removeFiles, removeUploadedPhoto, MAX_FILES
+} = require('../middleware/upload');
 
 const router = express.Router();
 
-const STATUSES = ['draft', 'pending', 'published', 'completed', 'cancelled'];
-const writersOnly = requireRole('pro', 'president');
-const reviewersOnly = requireRole('vp_internal', 'president');
+const STATUSES = ['draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled'];
+const writersOnly = requireOrgRole('pro', 'president');
+const reviewersOnly = requireOrgRole('vp_internal', 'president');
+const presidentOnly = requireOrgRole('president');
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
 function parseId(value) {
@@ -48,6 +60,7 @@ function validate(body) {
     title: String(body.title ?? '').trim(),
     description: String(body.description ?? '').trim(),
     venue: String(body.venue ?? '').trim(),
+    venue_id: String(body.venue_id ?? '').trim(),   // '' = off-campus or not decided (free text below)
     event_date: String(body.event_date ?? '').trim(),
     start_time: String(body.start_time ?? '').trim(),
     end_time: String(body.end_time ?? '').trim(),
@@ -60,13 +73,17 @@ function validate(body) {
   if (old.description === '' || old.description.length > 5000) {
     errors.push('Description is required (up to 5,000 characters).');
   }
-  if (old.venue === '' || old.venue.length > 150) {
-    errors.push('Venue is required (up to 150 characters).');
+  // Venue and capacity are optional (C22): no venue = "to be announced", no capacity = no limit
+  if (old.venue.length > 150) {
+    errors.push('Venue must be 150 characters or fewer.');
   }
+  if (old.venue_id !== '' && !/^[1-9]\d*$/.test(old.venue_id)) {
+    errors.push('Choose a venue from the list.');
+  }
+  // Past dates are allowed (C20): the PRO can post an event that already happened, to document it.
+  // It still needs approval, and students cannot register (registration needs a date of today or later).
   if (!isValidDate(old.event_date)) {
     errors.push('Enter a valid event date.');
-  } else if (old.event_date < today()) {
-    errors.push('The event date cannot be in the past.');
   }
   if (!isValidTime(old.start_time)) {
     errors.push('Enter a valid start time.');
@@ -78,8 +95,8 @@ function validate(body) {
       errors.push('End time must be later than the start time.');
     }
   }
-  if (!/^\d{1,4}$/.test(old.capacity) || Number(old.capacity) < 1) {
-    errors.push('Capacity must be a whole number from 1 to 9999.');
+  if (old.capacity !== '' && (!/^\d{1,4}$/.test(old.capacity) || Number(old.capacity) < 1)) {
+    errors.push('Capacity must be a whole number from 1 to 9999, or leave it empty for no limit.');
   }
   return { old, errors };
 }
@@ -88,11 +105,12 @@ function toRecord(old) {
   return {
     title: old.title,
     description: old.description,
-    venue: old.venue,
+    venue: old.venue || null,
+    venueId: old.venue_id === '' ? null : Number(old.venue_id),
     eventDate: old.event_date,
     startTime: old.start_time,
     endTime: old.end_time || null,
-    capacity: Number(old.capacity)
+    capacity: old.capacity === '' ? null : Number(old.capacity)
   };
 }
 
@@ -102,29 +120,71 @@ function toFormValues(event) {
     ...event,
     start_time: event.start_time ? event.start_time.slice(0, 5) : '',
     end_time: event.end_time ? event.end_time.slice(0, 5) : '',
-    capacity: String(event.capacity)
+    venue: event.venue_id ? '' : (event.venue || ''),
+    venue_id: event.venue_id ? String(event.venue_id) : '',
+    capacity: event.capacity === null ? '' : String(event.capacity)
   };
+}
+
+// Campus venue from the list (FR-ACT-02) and the double-booking check (FR-ACT-01).
+// Returns an error message, or null when the venue is free. A campus venue's name is copied
+// into old.venue, so every page that prints the venue keeps working.
+async function checkVenue(req, old, excludeId) {
+  if (old.venue_id === '') return null;
+  const venue = await venueModel.findActive(Number(old.venue_id));
+  if (!venue) return 'Choose a venue from the list.';
+  old.venue = venue.name;
+  if (!isValidDate(old.event_date) || !isValidTime(old.start_time)) return null;
+  // C64: the venue's own open days and hours
+  const closed = venueModel.checkHours(venue, old.event_date, old.start_time,
+    isValidTime(old.end_time) ? old.end_time : null, req.app.locals.formatTime);
+  if (closed) return closed;
+  const clash = await eventModel.findVenueConflict(venue.id, old.event_date, old.start_time,
+    isValidTime(old.end_time) ? old.end_time : null, excludeId);
+  return clash ? conflictMessage(req, venue.name, old.event_date, clash) : null;
+}
+
+// Names the other event only when it is already public; otherwise just says the time is taken
+function conflictMessage(req, venueName, date, clash) {
+  const { formatDate, formatTime } = req.app.locals;
+  const when = `${formatDate(date)}, ${formatTime(clash.start_time)} to ${formatTime(clash.end_time)}`;
+  return clash.status === 'published'
+    ? `${venueName} is already booked on ${when} for "${clash.title}" (${clash.org_acronym}). Choose another time or venue.`
+    : `${venueName} is already reserved on ${when} by an event waiting for approval. Choose another time or venue.`;
+}
+
+// Before submit or approval: someone may have booked the venue since this event was saved
+async function venueTakenNow(req, event) {
+  if (!event || !event.venue_id) return null;
+  const clash = await eventModel.findVenueConflict(event.venue_id, event.event_date,
+    event.start_time, event.end_time, event.id);
+  return clash ? conflictMessage(req, event.venue, event.event_date, clash) : null;
 }
 
 // A status change matched 0 rows: 404 if the event does not exist,
 // otherwise refuse with a message.
 async function refuseOrNotFound(req, res, id, message) {
-  const existing = await eventModel.findById(id);
+  const existing = await eventModel.findById(req.org.id, id);
   if (!existing) return notFound(res);
   req.session.flash = { type: 'error', message };
   res.redirect(303, `/manage/events/${id}`);
 }
 
 // live = editing a published event (the form warns that saving sends it back for approval)
-function renderForm(res, status, title, action, errors, old, remarks, live = false) {
-  res.status(status).render('manage/events/form', { title, action, errors, old, remarks, live, minDate: today() });
+async function renderForm(res, status, title, action, errors, old, remarks, live = false) {
+  // Each venue with its open days and hours in words, shown under the venue field (C64)
+  const { formatTime } = res.app.locals;
+  const venues = (await venueModel.listActive()).map((v) => ({
+    ...v, rules: `${venueModel.daysLabel(v.open_days)}, ${formatTime(v.open_time)} to ${formatTime(v.close_time)}`
+  }));
+  res.status(status).render('manage/events/form', { title, action, errors, old, remarks, live, venues });
 }
 
 // ---------- List ----------
 router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
-    const events = await eventModel.listForManage(status);
+    const events = await eventModel.listForManage(req.org.id, status);
     res.render('manage/events/index', { title: 'Manage events', events, status });
   } catch (err) {
     next(err);
@@ -132,17 +192,25 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---------- Create ----------
-router.get('/new', writersOnly, (req, res) => {
-  renderForm(res, 200, 'New event', '/manage/events', [], {}, null);
+router.get('/new', writersOnly, async (req, res, next) => {
+  try {
+    await renderForm(res, 200, 'New event', '/manage/events', [], {}, null);
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.post('/', writersOnly, async (req, res, next) => {
   try {
     const { old, errors } = validate(req.body);
-    if (errors.length > 0) {
-      return renderForm(res, 422, 'New event', '/manage/events', errors, old, null);
+    if (errors.length === 0) {
+      const venueError = await checkVenue(req, old, null);
+      if (venueError) errors.push(venueError);
     }
-    const id = await eventModel.create(toRecord(old), req.user.id);
+    if (errors.length > 0) {
+      return await renderForm(res, 422, 'New event', '/manage/events', errors, old, null);
+    }
+    const id = await eventModel.create(req.org.id, toRecord(old), req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it for approval when it is ready.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
@@ -150,13 +218,31 @@ router.post('/', writersOnly, async (req, res, next) => {
   }
 });
 
+// The lead's event page. extra: { partnerErrors, oldPartner } after a refused partner form (C59).
+async function renderEventPage(req, res, status, event, extra = {}) {
+  // The attendance code is shown only here, to the organization's own officers
+  const attendanceCode = await attendanceModel.findCode(req.org.id, event.id);
+  // Organizations that can be invited: every public one except this organization itself
+  const partnerOrgs = (await organizationModel.listPublic()).filter((o) => o.id !== req.org.id);
+  res.status(status).render('manage/events/show', {
+    title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode,
+    reviewTrail: await reviewHistoryModel.listFor('event', event.id, req.org.id),
+    partners: await eventPartnerModel.listForEvent(event.id),
+    partnerOrgs,
+    partnerTypes: eventPartnerModel.TYPES,
+    partnersOpen: eventPartnerModel.OPEN_STATUSES.includes(event.status),
+    partnerErrors: extra.partnerErrors || [],
+    oldPartner: extra.oldPartner || { partner_type: 'co-host' }
+  });
+}
+
 // ---------- View one ----------
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
-    res.render('manage/events/show', { title: event.title, event, errors: [], oldRemarks: '', today: today() });
+    await renderEventPage(req, res, 200, event);
   } catch (err) {
     next(err);
   }
@@ -169,13 +255,13 @@ const NOT_EDITABLE = 'Only drafts and published events can be edited. Pending ev
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     if (!EDITABLE.includes(event.status)) {
       req.session.flash = { type: 'error', message: NOT_EDITABLE };
       return res.redirect(303, `/manage/events/${id}`);
     }
-    renderForm(res, 200, 'Edit event', `/manage/events/${id}`, [], toFormValues(event), event.review_remarks,
+    await renderForm(res, 200, 'Edit event', `/manage/events/${id}`, [], toFormValues(event), event.review_remarks,
       event.status === 'published');
   } catch (err) {
     next(err);
@@ -185,24 +271,28 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
 router.post('/:id', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const existing = id ? await eventModel.findById(id) : null;
+    const existing = id ? await eventModel.findById(req.org.id, id) : null;
     if (!existing) return notFound(res);
     if (!EDITABLE.includes(existing.status)) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     const live = existing.status === 'published';
 
     const { old, errors } = validate(req.body);
     // Students may already be registered: the new capacity must still fit them
-    if (errors.length === 0 && Number(old.capacity) < existing.registered_count) {
+    if (errors.length === 0 && old.capacity !== '' && Number(old.capacity) < existing.registered_count) {
       errors.push(`Capacity cannot be lower than the ${existing.registered_count} students already registered.`);
     }
+    if (errors.length === 0) {
+      const venueError = await checkVenue(req, old, id);
+      if (venueError) errors.push(venueError);
+    }
     if (errors.length > 0) {
-      return renderForm(res, 422, 'Edit event', `/manage/events/${id}`, errors, old, existing.review_remarks, live);
+      return await renderForm(res, 422, 'Edit event', `/manage/events/${id}`, errors, old, existing.review_remarks, live);
     }
 
     // The status is checked again inside the SQL, in case it changed since we read it
     const changed = live
-      ? await eventModel.updatePublished(id, toRecord(old))
-      : await eventModel.updateDraft(id, toRecord(old));
+      ? await eventModel.updatePublished(req.org.id, id, toRecord(old))
+      : await eventModel.updateDraft(req.org.id, id, toRecord(old));
     if (changed === 0) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
     req.session.flash = {
       type: 'success',
@@ -221,8 +311,12 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.deleteDraft(id);
+    // A draft may already have photos and videos: note their files before the rows are deleted
+    const media = [...await eventPhotoModel.listForEvent(id), ...await eventVideoModel.listForEvent(id)];
+    const changed = await eventModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published events are cancelled instead.');
+    // The rows went with the event (ON DELETE CASCADE); delete the uploaded files too
+    media.forEach((m) => removeUploadedPhoto(m.file_path));
     req.session.flash = { type: 'success', message: 'Draft deleted.' };
     res.redirect(303, '/manage/events');
   } catch (err) {
@@ -235,7 +329,12 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.submit(id);
+    const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
+    if (taken) {
+      req.session.flash = { type: 'error', message: taken };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    const changed = await eventModel.submit(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be submitted for approval.');
     req.session.flash = { type: 'success', message: 'Submitted for approval.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -244,17 +343,34 @@ router.post('/:id/submit', writersOnly, async (req, res, next) => {
   }
 });
 
-// ---------- Approve: pending -> published ----------
+// ---------- Approve: pending -> saso_review (SASO publishes it, C30b) ----------
 router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.approve(id, req.user.id);
-    if (changed === 0) {
-      return refuseOrNotFound(req, res, id,
-        'Only pending events with a date of today or later can be approved. Return past-dated events to draft.');
+    const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
+    if (taken) {
+      req.session.flash = { type: 'error', message: taken };
+      return res.redirect(303, `/manage/events/${id}`);
     }
-    req.session.flash = { type: 'success', message: 'Event approved and published. Students can now register.' };
+    // Co-hosts (C59): SASO gets the proposal only after every invited organization answered
+    const unanswered = await eventPartnerModel.countUnanswered(id);
+    if (unanswered > 0) {
+      req.session.flash = {
+        type: 'error',
+        message: `${unanswered} invited organization${unanswered === 1 ? ' has' : 's have'} not answered yet. Wait for the answer, or remove the invitation, before sending it to SASO.`
+      };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    const changed = await eventModel.approve(req.org.id, id, req.user.id);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be approved.');
+    await reviewHistoryModel.record({ itemType: 'event', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
+    const decided = await eventModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was approved and sent to SASO.`, `/manage/events/${decided.id}`);
+    req.session.flash = {
+      type: 'success',
+      message: 'Approved and sent to SASO. It is published when the SASO head approves the activity.'
+    };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
     next(err);
@@ -268,15 +384,18 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     if (!id) return notFound(res);
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks === '' || remarks.length > 500) {
-      const event = await eventModel.findById(id);
+      const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
       return res.status(422).render('manage/events/show', {
         title: event.title, event, today: today(), oldRemarks: remarks,
         errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
-    const changed = await eventModel.returnToDraft(id, req.user.id, remarks);
+    const changed = await eventModel.returnToDraft(req.org.id, id, req.user.id, remarks);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only pending events can be returned.');
+    await reviewHistoryModel.record({ itemType: 'event', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'returned', remarks });
+    const decided = await eventModel.findById(req.org.id, id);
+    if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was returned to you with remarks.`, `/manage/events/${decided.id}`);
     req.session.flash = { type: 'success', message: 'Returned to draft with your remarks.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
@@ -289,7 +408,7 @@ router.post('/:id/cancel', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.cancel(id, req.user.id);
+    const changed = await eventModel.cancel(req.org.id, id, req.user.id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only published events can be cancelled.');
     req.session.flash = { type: 'success', message: 'Event cancelled. It stays visible to students as cancelled.' };
     res.redirect(303, `/manage/events/${id}`);
@@ -298,17 +417,85 @@ router.post('/:id/cancel', reviewersOnly, async (req, res, next) => {
   }
 });
 
-// ---------- Complete: published -> completed ----------
+// ---------- Complete: published -> completed, with the post-activity report ----------
 router.post('/:id/complete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const changed = await eventModel.complete(id);
+    // The post-activity report (FR-ACT-03): what happened and how many attended
+    const oldReport = {
+      documentation: String(req.body.documentation ?? '').trim(),
+      attendance: String(req.body.attendance ?? '').trim()
+    };
+    const errors = [];
+    if (oldReport.documentation === '' || oldReport.documentation.length > 5000) {
+      errors.push('Write what happened at the event (up to 5,000 characters).');
+    }
+    if (!/^\d{1,5}$/.test(oldReport.attendance)) {
+      errors.push('Enter how many people attended, as a whole number (0 to 99999).');
+    }
+    if (errors.length > 0) {
+      const event = await eventModel.findById(req.org.id, id);
+      if (!event) return notFound(res);
+      return res.status(422).render('manage/events/show', {
+        title: event.title, event, errors, oldRemarks: '', oldReport, today: today()
+      });
+    }
+    const changed = await eventModel.complete(req.org.id, id, oldReport.documentation, Number(oldReport.attendance));
     if (changed === 0) {
       return refuseOrNotFound(req, res, id, 'Only published events can be completed, on or after the event date.');
     }
-    req.session.flash = { type: 'success', message: 'Event marked as completed. You can now add documentation.' };
+    req.session.flash = { type: 'success', message: 'Post-activity report filed. The event is completed; you can add photos now.' };
     res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Attendance (FR-ATT-01): open on the event day, show the code at the venue ----------
+// Letters and digits that cannot be mixed up when read from a screen (no 0/O, 1/I/L)
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newAttendanceCode() {
+  return Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+}
+
+router.post('/:id/attendance/open', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const changed = await attendanceModel.open(req.org.id, id, newAttendanceCode());
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Attendance can be opened only on the day of a published event.');
+    req.session.flash = { type: 'success', message: 'Attendance is open. Show the code at the venue; registered students type it on the event page.' };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/attendance/close', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const changed = await attendanceModel.close(req.org.id, id);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Attendance is not open.');
+    req.session.flash = { type: 'success', message: 'Attendance closed.' };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Evaluation results (FR-EVL-02): averages and comments, never names ----------
+router.get('/:id/evaluations', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event) return notFound(res);
+    const summary = await evaluationModel.summary(id);
+    res.render('evaluations/summary', {
+      title: `Evaluations: ${event.title}`, event, summary, questions: evaluationModel.QUESTIONS,
+      backHref: `/manage/events/${id}`, backLabel: 'Back to the event'
+    });
   } catch (err) {
     next(err);
   }
@@ -318,14 +505,15 @@ router.post('/:id/complete', writersOnly, async (req, res, next) => {
 router.get('/:id/documentation', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     if (event.status !== 'completed') {
       req.session.flash = { type: 'error', message: 'Documentation can only be added to completed events.' };
       return res.redirect(303, `/manage/events/${id}`);
     }
     res.render('manage/events/documentation', {
-      title: 'Event documentation', event, errors: [], old: { documentation: event.documentation || '' }
+      title: 'Event documentation', event, errors: [],
+      old: { documentation: event.documentation || '', attendance: event.actual_attendance === null ? '' : String(event.actual_attendance) }
     });
   } catch (err) {
     next(err);
@@ -336,18 +524,119 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const old = { documentation: String(req.body.documentation ?? '').trim() };
-    if (old.documentation === '' || old.documentation.length > 5000) {
-      const event = await eventModel.findById(id);
+    const old = {
+      documentation: String(req.body.documentation ?? '').trim(),
+      attendance: String(req.body.attendance ?? '').trim()   // C68: may be corrected when SASO returns the report
+    };
+    const errors = [];
+    if (old.documentation === '' || old.documentation.length > 5000) errors.push('Documentation is required (up to 5,000 characters).');
+    if (old.attendance !== '' && !/^\d{1,5}$/.test(old.attendance)) errors.push('Attendance must be a whole number (0 to 99999).');
+    if (errors.length > 0) {
+      const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
-      return res.status(422).render('manage/events/documentation', {
-        title: 'Event documentation', event, old,
-        errors: ['Documentation is required (up to 5,000 characters).']
+      return res.status(422).render('manage/events/documentation', { title: 'Event documentation', event, old, errors });
+    }
+    const before = await eventModel.findById(req.org.id, id);
+    if (!before) return notFound(res);
+    const changed = await eventModel.saveDocumentation(req.org.id, id, old.documentation, old.attendance === '' ? null : Number(old.attendance));
+    if (changed === 0) {
+      return refuseOrNotFound(req, res, id, before.report_review === 'verified'
+        ? 'SASO verified this report, so it can no longer be changed.'
+        : 'Documentation can only be added to completed events.');
+    }
+    req.session.flash = {
+      type: 'success',
+      message: before.report_review === 'returned'
+        ? 'Report fixed and sent back to SASO.'
+        : 'Documentation saved. It is shown on the public event page.'
+    };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Co-hosts and partners (C59): the LEAD organization's PRO / President ----------
+// The event must be this organization's own (findById with req.org.id): a co-host's officers get 404.
+// Partners change only while the event is a draft or waiting for the organization's approval.
+const PARTNER_CLOSED = 'Partners can only be changed while the event is a draft or waiting for approval.';
+
+router.post('/:id/partners', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event) return notFound(res);
+    if (!eventPartnerModel.OPEN_STATUSES.includes(event.status)) {
+      req.session.flash = { type: 'error', message: PARTNER_CLOSED };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    const old = {
+      partner_org: String(req.body.partner_org ?? '').trim(),
+      partner_name: String(req.body.partner_name ?? '').trim(),
+      partner_type: String(req.body.partner_type ?? '').trim()
+    };
+    const errors = [];
+    if (!eventPartnerModel.TYPES.includes(old.partner_type)) errors.push('Choose co-host or partner.');
+    const orgId = /^[1-9]\d*$/.test(old.partner_org) ? Number(old.partner_org) : null;
+    let invited = null;
+    if (old.partner_org !== '' && old.partner_name !== '') {
+      errors.push('Choose an organization OR type the name of an outside group, not both.');
+    } else if (old.partner_org !== '') {
+      if (orgId === req.org.id) {
+        errors.push('An organization cannot invite itself.');
+      } else {
+        // Allow-list: only an organization the public can see (accredited, not inactive)
+        invited = (await organizationModel.listPublic()).find((o) => o.id === orgId) || null;
+        if (!invited) errors.push('Choose an organization from the list.');
+      }
+    } else if (old.partner_name === '' || old.partner_name.length > 150) {
+      errors.push('Choose an organization, or type the name of an outside group (up to 150 characters).');
+    }
+    if (errors.length > 0) return renderEventPage(req, res, 422, event, { partnerErrors: errors, oldPartner: old });
+
+    try {
+      if (invited) await eventPartnerModel.inviteOrg(id, invited.id, old.partner_type, req.user.id);
+      else await eventPartnerModel.addOutside(id, old.partner_name, old.partner_type, req.user.id);
+    } catch (err) {
+      // UNIQUE (event_id, org_id) / (event_id, partner_name): the same partner twice
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      return renderEventPage(req, res, 422, event, {
+        partnerErrors: ['That organization or group is already a partner of this event.'], oldPartner: old
       });
     }
-    const changed = await eventModel.saveDocumentation(id, old.documentation);
-    if (changed === 0) return refuseOrNotFound(req, res, id, 'Documentation can only be added to completed events.');
-    req.session.flash = { type: 'success', message: 'Documentation saved. It is shown on the public event page.' };
+    if (invited) {
+      // The invited organization's President and VP for Internal Affairs answer it
+      const answerers = await eventPartnerModel.listAnswerers(invited.id, req.app.locals.schoolYearOf());
+      for (const userId of answerers) {
+        await notify(userId, `${req.org.acronym} invited ${invited.acronym} to ${old.partner_type === 'co-host' ? 'co-host' : 'partner in'} "${event.title}".`,
+          '/manage/partner-events', ['Open Co-hosted events to accept or decline.']);
+      }
+    }
+    req.session.flash = {
+      type: 'success',
+      message: invited ? `${invited.acronym} was invited. It must accept or decline before the event goes to SASO.` : `${old.partner_name} was added as a ${old.partner_type}.`
+    };
+    res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/partners/:partnerId/delete', writersOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const partnerId = parseId(req.params.partnerId);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event || !partnerId) return notFound(res);
+    const changed = await eventPartnerModel.remove(req.org.id, id, partnerId);
+    if (changed === 0) {
+      if (!eventPartnerModel.OPEN_STATUSES.includes(event.status)) {
+        req.session.flash = { type: 'error', message: PARTNER_CLOSED };
+        return res.redirect(303, `/manage/events/${id}`);
+      }
+      return notFound(res);
+    }
+    req.session.flash = { type: 'success', message: 'Partner removed.' };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
     next(err);
@@ -358,9 +647,9 @@ router.post('/:id/documentation', writersOnly, async (req, res, next) => {
 router.get('/:id/registrants', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const event = id ? await eventModel.findById(id) : null;
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
-    const registrants = await eventModel.listRegistrants(id);
+    const registrants = await eventModel.listRegistrants(req.org.id, id);
     res.render('manage/events/registrants', { title: 'Registrants', event, registrants });
   } catch (err) {
     next(err);
@@ -368,30 +657,39 @@ router.get('/:id/registrants', async (req, res, next) => {
 });
 
 // ---------- Photos (completed events only, PRO and President) ----------
-// Photos are part of the documentation, so they follow the same rule as the write-up:
-// only completed events, no new approval needed.
+// Photos and videos can be prepared on a DRAFT (before it is sent for approval) and added to a
+// COMPLETED event (documentation, no new approval needed). Pending and published events are
+// locked so nothing changes while the reviewer looks at it or while it is live.
+// The public page shows them only once the event is completed.
+const MEDIA_STATUSES = ['draft', 'completed'];
 const uploadEventPhotos = photoUpload('events');
 
 // Finds the event for a photo page. Sends the 404 / refusal itself and returns null.
 async function findPhotoEvent(req, res) {
   const id = parseId(req.params.id);
-  const event = id ? await eventModel.findById(id) : null;
+  const event = id ? await eventModel.findById(req.org.id, id) : null;
   if (!event) {
     notFound(res);
     return null;
   }
-  if (event.status !== 'completed') {
-    req.session.flash = { type: 'error', message: 'Photos can only be added to completed events.' };
+  if (!MEDIA_STATUSES.includes(event.status)) {
+    req.session.flash = {
+      type: 'error',
+      message: 'Photos and videos can be added to a draft, or after the event is marked completed.'
+    };
     res.redirect(303, `/manage/events/${id}`);
     return null;
   }
   return event;
 }
 
-async function renderPhotos(res, status, event, errors) {
+// The photos page also manages videos. extra: { videoErrors, videoTitle } after a failed video upload.
+async function renderPhotos(res, status, event, errors, extra = {}) {
   const photos = await eventPhotoModel.listForEvent(event.id);
+  const videos = await eventVideoModel.listForEvent(event.id);
   res.status(status).render('manage/events/photos', {
-    title: `Photos: ${event.title}`, event, photos, errors, maxFiles: MAX_FILES
+    title: `Photos and videos: ${event.title}`, event, photos, videos, errors, maxFiles: MAX_FILES,
+    videoErrors: extra.videoErrors || [], videoTitle: extra.videoTitle || ''
   });
 }
 
@@ -478,6 +776,101 @@ router.post('/:id/photos/:photoId/delete', writersOnly, async (req, res, next) =
     removeUploadedPhoto(filePath);
     req.session.flash = { type: 'success', message: 'Photo removed.' };
     res.redirect(303, `/manage/events/${event.id}/photos`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Delete a public event permanently (President only, C23) ----------
+// Published, completed or cancelled. Step 1 shows what will be lost; step 2 deletes it.
+const PUBLIC_STATUSES = ['published', 'completed', 'cancelled'];
+
+async function findPublicEvent(req, res) {
+  const id = parseId(req.params.id);
+  const event = id ? await eventModel.findById(req.org.id, id) : null;
+  if (!event) {
+    notFound(res);
+    return null;
+  }
+  if (!PUBLIC_STATUSES.includes(event.status)) {
+    req.session.flash = { type: 'error', message: 'Only published, completed or cancelled events can be deleted this way.' };
+    res.redirect(303, `/manage/events/${id}`);
+    return null;
+  }
+  return event;
+}
+
+router.get('/:id/remove', presidentOnly, async (req, res, next) => {
+  try {
+    const event = await findPublicEvent(req, res);
+    if (!event) return;
+    const photos = await eventPhotoModel.listForEvent(event.id);
+    const videos = await eventVideoModel.listForEvent(event.id);
+    res.render('manage/events/remove', {
+      title: `Delete: ${event.title}`, event, photoCount: photos.length, videoCount: videos.length
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/remove', presidentOnly, async (req, res, next) => {
+  try {
+    const event = await findPublicEvent(req, res);
+    if (!event) return;
+    // Note the uploaded files first: their rows are deleted with the event
+    const media = [...await eventPhotoModel.listForEvent(event.id), ...await eventVideoModel.listForEvent(event.id)];
+    const deleted = await eventModel.deletePublic(req.org.id, event.id);
+    if (deleted === 0) return refuseOrNotFound(req, res, event.id, 'Only published, completed or cancelled events can be deleted this way.');
+    media.forEach((m) => removeUploadedPhoto(m.file_path));
+    req.session.flash = { type: 'success', message: `"${event.title}" was deleted permanently.` };
+    res.redirect(303, '/manage/events');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Videos (completed events only, PRO and President, C21) ----------
+const uploadEventVideo = videoUpload('events');
+
+// writersOnly runs BEFORE the upload, so no file is saved for the wrong role
+router.post('/:id/videos', writersOnly, uploadEventVideo, async (req, res, next) => {
+  const file = req.file || null;
+  try {
+    const event = await findPhotoEvent(req, res);
+    if (!event) return removeFiles(file ? [file] : []);
+
+    const title = String(req.body.title ?? '').trim();
+    const errors = [];
+    if (req.uploadError) errors.push(req.uploadError);
+    if (req.skippedFiles) errors.push('Only MP4, WebM or MOV videos can be uploaded.');
+    if (file && !isRealVideo(file.path)) errors.push('That file is not a real MP4, WebM or MOV video.');
+    if (!file && errors.length === 0) errors.push('Choose a video to upload.');
+    if (title === '' || title.length > 150) errors.push('Give the video a title (up to 150 characters).');
+    if (errors.length > 0) {
+      removeFiles(file ? [file] : []); // all or nothing
+      return renderPhotos(res, 422, event, [], { videoErrors: errors, videoTitle: title });
+    }
+
+    await eventVideoModel.add(event.id, `/uploads/events/${file.filename}`, title);
+    req.session.flash = { type: 'success', message: 'Video added.' };
+    res.redirect(303, `/manage/events/${event.id}/photos#videos`);
+  } catch (err) {
+    removeFiles(file ? [file] : []);
+    next(err);
+  }
+});
+
+router.post('/:id/videos/:videoId/delete', writersOnly, async (req, res, next) => {
+  try {
+    const event = await findPhotoEvent(req, res);
+    if (!event) return;
+    const videoId = parseId(req.params.videoId);
+    const filePath = videoId ? await eventVideoModel.remove(event.id, videoId) : null;
+    if (!filePath) return notFound(res);
+    removeUploadedPhoto(filePath);
+    req.session.flash = { type: 'success', message: 'Video removed.' };
+    res.redirect(303, `/manage/events/${event.id}/photos#videos`);
   } catch (err) {
     next(err);
   }

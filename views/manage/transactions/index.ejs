@@ -27,7 +27,7 @@
       <h1>Requests</h1>
       <p class="page-lead">Appointments and item borrowing from students.</p>
     </div>
-    <% if (['pro', 'president'].includes(currentUser.role)) { %>
+    <% if (['pro', 'president'].includes(sscPosition)) { %>
       <a class="btn btn-secondary" href="/manage/items">Manage items</a>
     <% } %>
   </div>

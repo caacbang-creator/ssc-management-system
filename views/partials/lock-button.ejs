@@ -1,0 +1,22 @@
+<%#
+  Lock / unlock one account (superadmin). Usage: include('partials/lock-button', { u, q })
+  Locking logs the person out at once, so it asks once more (heuristic 5, error prevention).
+  Unlocking is harmless and needs one click. q keeps the search when coming back.
+%>
+<% if (u.is_active) { %>
+  <details class="confirm">
+    <summary class="btn btn-danger btn-sm">Lock<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></summary>
+    <form method="post" action="/admin/accounts/<%= u.id %>/lock" class="confirm-box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="q" value="<%= q %>">
+      <p><%= u.first_name %> will be logged out and cannot log in until unlocked.</p>
+      <button type="submit" class="btn btn-danger btn-sm">Yes, lock</button>
+    </form>
+  </details>
+<% } else { %>
+  <form method="post" action="/admin/accounts/<%= u.id %>/unlock" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="q" value="<%= q %>">
+    <button type="submit" class="btn btn-secondary btn-sm">Unlock<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></button>
+  </form>
+<% } %>

@@ -1,0 +1,68 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const ACC = { draft: 'Draft', submitted: 'Sent', under_review: 'Under review', returned: 'Returned', approved: 'Accredited', rejected: 'Rejected' }; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">School year <%= year %> &middot; counts only, no personal data</p>
+      <h1>Statistics</h1>
+      <p class="page-lead">Membership, activities and participation of every organization, and what each still owes SASO.</p>
+    </div>
+    <div class="action-row">
+      <a class="btn btn-secondary" href="/saso/statistics/csv?year=<%= year %>" download>Download CSV</a>
+      <a class="btn btn-primary" href="/saso/statistics/ranking?year=<%= year %>">Ranking</a>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <div class="card stat-card"><span class="stat-number"><%= totals.members %></span><span class="stat-label">Active members</span></div>
+    <div class="card stat-card"><span class="stat-number"><%= totals.officers %></span><span class="stat-label">Officers</span></div>
+    <div class="card stat-card"><span class="stat-number"><%= totals.events %></span><span class="stat-label">Activities approved</span></div>
+    <div class="card stat-card"><span class="stat-number"><%= totals.completed %></span><span class="stat-label">Activities completed</span></div>
+    <div class="card stat-card"><span class="stat-number"><%= percent(totals.registrations ? totals.checkedIn / totals.registrations : null) %></span><span class="stat-label">Registrants who checked in</span></div>
+  </div>
+
+  <% if (rows.length === 0) { %>
+    <div class="card empty-state section-gap"><p>No public organizations.</p></div>
+  <% } else { %>
+    <div class="card table-wrap section-gap">
+      <table>
+        <caption class="visually-hidden">Statistics per organization, school year <%= year %></caption>
+        <thead>
+          <tr>
+            <th scope="col">Organization</th>
+            <th scope="col" class="num">Members</th>
+            <th scope="col" class="num">Officers</th>
+            <th scope="col" class="num">Activities<br><span class="meta">approved / completed</span></th>
+            <th scope="col" class="num">Checked in<br><span class="meta">of registered</span></th>
+            <th scope="col">Accreditation</th>
+            <th scope="col" class="num">Reports sent</th>
+            <th scope="col" class="num">Overdue</th>
+            <th scope="col" class="num">Open violations</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+            <tr>
+              <th scope="row"><a href="/saso/organizations/<%= r.id %>"><%= r.acronym %></a><% if (r.status === 'suspended') { %> <span class="doc-tag doc-tag-missing">Suspended</span><% } %></th>
+              <td class="num"><%= r.members %><% if (r.pending_members) { %><span class="meta"> (+<%= r.pending_members %>)</span><% } %></td>
+              <td class="num"><%= r.officers %></td>
+              <td class="num"><%= r.events_approved %> / <%= r.events_completed %></td>
+              <td class="num"><%= r.checked_in %> / <%= r.registrations %> <span class="meta"><%= percent(r.participation) %></span></td>
+              <td><%= r.accreditation_status ? ACC[r.accreditation_status] : 'Not started' %></td>
+              <td class="num"><%= r.reports_sent %></td>
+              <td class="num"><%= r.overdue_reports %></td>
+              <td class="num"><%= r.open_warnings + r.open_violations %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">Members in brackets: requests waiting for the President. Overdue: published activities more than 7 days past with no post-activity report.</p>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

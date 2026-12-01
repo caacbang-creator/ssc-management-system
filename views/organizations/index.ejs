@@ -1,0 +1,55 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Student organizations</p>
+      <h1>Find your organization</h1>
+      <p class="page-lead">Every organization here is recognized by the Student Affairs and Services Office (SASO).</p>
+    </div>
+  </div>
+
+  <%# A plain GET form: the filter and search stay in the address, so the page can be bookmarked %>
+  <form method="get" action="/orgs" class="card org-search" role="search">
+    <div class="form-field">
+      <label for="q">Search by name or acronym</label>
+      <input id="q" name="q" type="search" maxlength="80" value="<%= search %>">
+    </div>
+    <div class="form-field">
+      <label for="category">Category</label>
+      <select id="category" name="category">
+        <option value="">All categories</option>
+        <% categories.forEach((c) => { %>
+          <option value="<%= c %>"<% if (c === category) { %> selected<% } %>><%= orgCategoryLabels[c] %></option>
+        <% }) %>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+
+  <% if (organizations.length === 0) { %>
+    <div class="card empty-state section-gap">
+      <p>No organization matches that search. <a href="/orgs">Show all organizations</a></p>
+    </div>
+  <% } else { %>
+    <ul class="org-grid section-gap">
+      <% organizations.forEach((o) => { %>
+        <li>
+          <a class="card feature-card org-card" href="/orgs/<%= o.id %>">
+            <%- include('../partials/org-badge', { o }) %>
+            <h2><%= o.name %></h2>
+            <p class="meta">
+              <%= orgCategoryLabels[o.category] || o.category %>
+              <% if (o.status === 'probation') { %> &middot; <%= orgStatusLabels.probation %><% } %>
+            </p>
+            <% if (o.description) { %><p class="org-card-text"><%= o.description %></p><% } %>
+            <span class="card-link">View <span class="arrow" aria-hidden="true">&rarr;</span></span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

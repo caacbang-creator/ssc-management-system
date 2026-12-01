@@ -1,8 +1,13 @@
-# CLAUDE.md — SSC Student Organization Management System
+# CLAUDE.md — CSPC Student Organization Management System
 
 You are the development assistant, tutor, and code reviewer for a **three-person student team** building
-the **Supreme Student Council (SSC) Student Organization Management System** for **CCIT 106 — Campus System,
-Round 1** (CSPC, SY 2026–2027).
+the **CSPC Student Organization Management System** for **CCIT 106 — Campus System, Round 2**
+(CSPC, SY 2026–2027).
+
+**Client (from Round 2, decision C28):** the **Student Affairs and Services Office (SASO)**, which oversees
+every student-led organization in CSPC. The Supreme Student Council (SSC), the Round 1 client, is now
+**one organization among many**. Sections 3–6 below describe the SSC's internal workflows, which still apply
+**inside each organization**; section 4a adds the SASO layer.
 
 The goal is a **working, understandable, defensible** student project — not a production enterprise system.
 The team must be able to explain every line during the showcase defence.
@@ -13,7 +18,8 @@ The team must be able to explain every line during the showcase defence.
 
 ## 1. Technical boundary (course materials = the limit)
 
-The CCIT 106 Student Handout, Weeks 2–9, is the technical boundary. A copy can be placed in `course-materials/`.
+The CCIT 106 Student Handout, **Weeks 2–16** (decision C31), is the technical boundary. A copy can be placed
+in `course-materials/`.
 
 ### Allowed
 | Technology / concept | Handout source |
@@ -31,34 +37,46 @@ The CCIT 106 Student Handout, Weeks 2–9, is the technical boundary. A copy can
 | **express-session** and **bcrypt** (cost 12), `requireLogin` / `requireRole` middleware | W11 — **approved by the team** |
 | Plain CSS in `public/css/` | W5 |
 | Git branches, PRs, reviews, issues, Conventional Commits, MIT licence | W3, W7 |
+| **multer** for photo/video/PDF uploads, under the rules in C13 (role check before multer, type + first-bytes check, server-chosen names) | Team decision C13 |
+| Session regeneration on login, logout as POST that destroys the session, login **rate limiting** | W11 |
+| **CSRF token** on every POST form, `sameSite` cookies, security headers + **Content-Security-Policy**, validation helpers, safe error page with a reference id, audit log (never passwords or session ids) | W12 |
+| Heuristic evaluation, WCAG 2.2 checks, one third-party service (**e-mail notification**), wrapped so its failure never breaks the main action | W13 |
+| Manual test cases and defect log; **Vitest + SuperTest** against a separate test database; `app.js` exports the app, `server.js` listens | W14–15 |
+| Deployment: `process.env.PORT`, database-backed session store, `trust proxy`, README, user guide, turnover note | W16 |
+
+**Ask before every install.** Packages for the W11–16 rows (for example a rate limiter, helmet, nodemailer,
+vitest, supertest, a session store) are allowed, but each one is still proposed and recorded in
+`docs/decisions.md` **before** `npm install`. `csurf` is deprecated: propose a maintained alternative or a
+hand-written token middleware instead.
 
 ### Not allowed unless the team explicitly authorises it
 React, Vue, Angular, Next.js, TypeScript, Tailwind, Bootstrap, MongoDB, Firebase, Sequelize, Prisma, any ORM,
-JWT, Passport, multer or any file-upload library, express-validator, helmet, csurf, express-rate-limit,
-nodemailer, client-side frameworks, REST/JSON API layers, complex MVC frameworks or design patterns.
+JWT, Passport, client-side frameworks, REST/JSON API layers, complex MVC frameworks or design patterns.
 
 If something outside the boundary seems necessary, **STOP** and explain: what it is, why it helps,
 whether the course covers it, whether it conflicts with the assignment, and a simpler course-compatible
-alternative. Never add it silently. Never `npm install` a package that is not listed above without asking.
+alternative. Never add it silently.
 
-### Deferred to Round 2 (do not build now)
-CSRF tokens, helmet/CSP, rate limiting, express-validator (W12); e-mail (W13); automated Vitest/SuperTest
-tests (W14–15); deployment (W16); file uploads; account-management UI.
+### Still out of scope (Won't list unless the team changes it)
+Advisers logging in; SMS; online payments; account-management UI beyond the user's own profile.
 
 ---
 
-## 2. Round 1 must-haves (Week 9 showcase)
+## 2. Round 2 must-haves (Week 18 rematch)
 
-1. Running Node + Express app with real pages
-2. Working forms with **server-side** validation
-3. Data stored in and retrieved from **MySQL**
-4. Basic access control — **students see only their own records**
-5. GitHub history: branches, PRs and reviews from **all three** members
-6. Requirements Document (`docs/requirements.md`, Week 4 structure)
-7. AI-Assisted Development Log (`docs/ai-log.md`)
+Everything from Round 1 (running app, server-side validation, MySQL, students see only their own records,
+GitHub history from all three members, Requirements Document, AI log) **plus**:
+
+1. The SASO client: many organizations, SASO oversight (C30), and **organization-scoped access control**:
+   an officer of one organization cannot read or change another organization's records (404)
+2. The W12 security checklist (CSRF, headers/CSP, rate limit, no stack traces, audit log, `npm audit` clean)
+3. Heuristic evaluation and accessibility fixes, one third-party integration (e-mail)
+4. Manual test cases + defect log; a passing Vitest + SuperTest suite; mutation check on key functions
+5. A deployed URL, README, user guide, turnover note
+6. The **critique-to-change table** (Round 1 critique → issue → PR → test) and UAT with real users
 
 Every major workflow needs a working **exception path** (invalid form, duplicate submission, another
-user's record, page reached without login, wrong role).
+user's record, **another organization's record**, page reached without login, wrong role).
 
 ---
 
@@ -77,12 +95,22 @@ user's record, page reached without login, wrong role).
   The domain check proves format only, not mailbox ownership.
 - **C11** Transaction types: **Clearance Appointment, Item Borrowing, SSC Appointment**. No fixed time slots;
   dates must not be in the past.
-- **President (PST)** is the first admin, created by the seed script. Users may request an officer role at
+- **Round 2 (C32):** the **superadmin** is the first account, created by the seed script; it creates the SASO
+  accounts. Inside the SSC, the **President (PST)** still approves officer requests. Users may request an officer role at
   registration; the **President approves or rejects** it.
 - Defaults accepted: "Event" is not an announcement category; directory entries are separate from logins;
-  public pages (About, Directory, published Announcements/Events/Documents) are viewable without login;
+  public pages (About, Directory, published Announcements/Events/Documents) are viewable without login,
+  except published financial reports, which need a login (C62);
   concerns and transactions are never deleted; published content is unpublished, not deleted;
   officers can also use student features.
+
+- Later decisions C12–C27 (uploads, real SSC officers, portraits, budgets, Property Custodian, office duty,
+  service pages, item photos) are in `docs/decisions.md`.
+- **C28** The client is SASO; many organizations; positions live in `org_members`, not `users.role`.
+- **C29** Concerns, transactions, items and office duty stay **SSC-only**; the other modules are per organization.
+- **C30** SASO oversight: accreditation, activity proposal approval, financial report review, officer roster
+  and adviser — **each to be confirmed in the SASO interview** (`docs/saso-interview.md`).
+- **C31** Boundary is Weeks 2–16; still ask before each new package.
 
 ### Pending confirmation (assume the default until the team says otherwise)
 - Pending officer requests: the user logs in as a **student** until approved (default: yes).
@@ -93,7 +121,11 @@ user's record, page reached without login, wrong role).
 
 ## 4. Roles and permissions
 
-Roles: `student`, `pro`, `vp_internal`, `treasurer`, `secretary`, `president`.
+> **Round 2 (C28):** the table below is the set of permissions **inside one organization**. The roles in it
+> become `org_members.position` values for that organization. `property_custodian` (C19) exists only in the SSC.
+> System-wide roles are in section 4a.
+
+Positions: `member`, `pro`, `vp_internal`, `treasurer`, `secretary`, `property_custodian` (SSC only), `president`.
 
 | Module | Student | PRO | VP Internal | Treasurer | Secretary | President |
 |---|---|---|---|---|---|---|
@@ -117,6 +149,35 @@ Roles: `student`, `pro`, `vp_internal`, `treasurer`, `secretary`, `president`.
 - A record the user does not own → **404** (not 403). Ownership goes **inside the SQL**:
   `WHERE id = ? AND user_id = ?`.
 - Status transitions are checked on the server; illegal transitions are refused.
+- **Round 2 (C34):** officer pages stay under `/manage/...` and act on the user's **active organization**
+  (`req.org`). `loadUser` reads `req.session.orgId` and accepts it only if the user is an active officer
+  of that organization **right now** (`org_members`, current school year); otherwise it falls back to their
+  first officer organization. Mounts use `requireOrgRole(...positions)` (position in `req.org`) or
+  `requireSscRole(...)` for the SSC services (C29). Every query on those pages includes `AND org_id = ?`
+  with `req.org.id`. A record of another organization → **404**. Never trust an `org_id` sent in a form
+  body or URL; the organization switcher (POST `/preferences/organization`) only accepts an organization
+  the user is an officer of.
+
+## 4a. System roles and the SASO layer (Round 2, C28/C30)
+
+`users.role` (C32): `student` (default), `saso_moderator` (SASO staff), `saso_admin` (SASO head),
+`superadmin` (system administrator **outside SASO**, e.g. the CSPC IT office).
+
+| Module | Student / member | Org officers | SASO moderator (staff) | SASO admin (head) | Superadmin (external) |
+|---|---|---|---|---|---|
+| Organization registry | view active orgs | edit own org profile | view all | create, set status | – |
+| Membership / positions | request to join | org President approves members and assigns positions | view rosters | assign or replace an org's President | – |
+| Accreditation (per school year) | – | org President submits | review, tick checklist, return with remarks | approve / reject | – |
+| Activity proposals (events) | view published | as today, then send to SASO | review, return with remarks | approve | – |
+| Financial reports | view published | as today, then send to SASO | review, return with remarks | acknowledge (publish) | – |
+| SASO accounts (moderators, admin) | – | – | – | view list | **create / deactivate / change role** |
+| Audit log | – | – | – | view SASO decisions | **view all** |
+| Lock / unlock any user account | – | – | – | – | **yes** |
+
+**Separation of duties (C32):** the moderator reviews and returns; only the SASO admin gives the final approval;
+the superadmin manages accounts and the system but **never** reviews, approves or edits organization records.
+The SASO interview was not held; the team confirmed these rows itself (C62). The semester report is open to
+SASO moderators too, and published financial reports need a login.
 
 ---
 
@@ -130,6 +191,10 @@ Roles: `student`, `pro`, `vp_internal`, `treasurer`, `secretary`, `president`.
 | transactions | pending → under_review → approved / rejected → completed; pending → cancelled | PRO: under_review, completed; VP/President: approve/reject; owner: cancel |
 | concerns | submitted → under_review → responded (response required) → resolved | PRO, VP, President |
 | officer requests | none → pending → approved (role set) / rejected | user requests; President decides |
+| org membership (R2) | pending → active / rejected | student requests; org President decides |
+| accreditations (R3, C35) | draft → submitted → under_review → approved / returned (→ submitted) / rejected | org President submits; SASO moderator takes for review, ticks documents, returns; SASO admin approves (all documents in) / rejects |
+| events (R3, C35) | … pending → **saso_review** → published (saso_review → draft + "SASO:" remarks) | org VP/President approve → SASO; moderator endorses; admin approves only endorsed |
+| financial_reports (R3, C35) | draft → pending → **saso_review** → published | org President sends to SASO; moderator endorses; admin acknowledges (= published) or returns |
 
 Only **draft** records may be edited or deleted. Concerns and transactions are never deleted.
 Event registration is open when the event is published, the date is today or later, and capacity is not full.
@@ -143,7 +208,11 @@ Reference numbers: concerns `C-2026-0001`, transactions `T-2026-0001`. The publi
 ## 6. Database (MySQL, utf8mb4)
 
 Tables: `users`, `committees`, `officers`, `announcements`, `events`, `event_registrations`, `concerns`,
-`items`, `transactions`, `financial_reports`, `resolutions`, `documents`.
+`items`, `transactions`, `financial_reports`, `resolutions`, `documents` (see `database/schema.sql` for the
+full list added by C12–C27).
+
+Round 2 (C28, built in R1): `organizations`, `org_members`, `accreditations` (+ its checklist items), and an
+`org_id` foreign key on every per-organization content table. SSC-only tables (C29) keep no `org_id`.
 
 Key rules:
 - `users`: `student_no` UNIQUE, `email` UNIQUE, `password_hash`, `role` ENUM (default `student`),
@@ -319,6 +388,29 @@ Rules:
 | M12 | Rubric review, AI log, demo script, rehearsed failure cases | All |
 
 M3 must be merged before any `/manage` routes are built.
+
+### Round 2 milestones (owners to be agreed by the team)
+| # | Milestone | Week |
+|---|---|---|
+| R0 | Requirements Document for the SASO client, SASO interview, critique-to-change table, CLAUDE.md + decisions | W3–4, W17 |
+| R1 | Schema: `organizations`, `org_members`, `org_id` on content tables; seed SSC as organization #1 | W6 |
+| R2 | System roles, `requireOrgRole` / `requireSscRole`, active organization (C34), cross-organization 404 checks | W11 |
+| R3 | SASO features: registry, accreditation, activity proposal and financial report review (as confirmed) | W4, W6 |
+| R4 | Security hardening: CSRF, headers/CSP, login rate limit, audit log, error reference ids | W12 |
+| R5 | Heuristic evaluation, accessibility fixes, e-mail notification | W13 |
+| R6 | Manual test cases + defect log; Vitest + SuperTest; mutation check | W14–15 |
+| R7 | Deployment, README, user guide, turnover note, UAT | W16–17 |
+
+R1 and R2 must be merged before any R3 page is built.
+
+### Round 2 feature milestones (C33, after R3; built inside R3–R7 time)
+| # | Features (requirements §4.5) | Priority |
+|---|---|---|
+| F1 | Calendar, venue conflicts, post-activity report, notifications, compliance list, officer terms, privacy notice + My data, change password | Must |
+| F2 | Attendance + certificate, evaluations, memos, password reset (after R5 e-mail), semester report, search/pagination, directory, audit viewer | Should |
+| F3 | SASO notes, session-expiry message, forms, dues, archive, PDF (package approval), PWA (client-JS approval) | Could |
+
+Rows marked **Interview** in §4.5 wait for SASO's confirmation. An unfinished Could item goes to Known issues.
 
 ---
 

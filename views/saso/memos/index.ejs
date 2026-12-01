@@ -1,0 +1,36 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO</p>
+      <h1>Memos</h1>
+      <p class="page-lead">Notices to organizations. Each President acknowledges a memo once; you see who has.</p>
+    </div>
+    <a class="btn btn-primary" href="/saso/memos/new">New memo</a>
+  </div>
+
+  <% if (memos.length === 0) { %>
+    <div class="card empty-state"><p>No memos sent yet.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th scope="col">Memo</th><th scope="col">Sent</th><th scope="col">By</th><th scope="col">Acknowledged</th></tr></thead>
+        <tbody>
+          <% memos.forEach((m) => { %>
+            <tr>
+              <td><a href="/saso/memos/<%= m.id %>"><%= m.title %></a></td>
+              <td><%= formatDate(m.created_at) %></td>
+              <td><%= m.author_name %></td>
+              <td><%= m.acknowledged %> of <%= m.recipients %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

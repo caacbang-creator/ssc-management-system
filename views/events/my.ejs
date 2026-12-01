@@ -8,13 +8,13 @@
       <h1>My events</h1>
       <p class="page-lead">Everything you've signed up for.</p>
     </div>
-    <a class="btn btn-primary" href="/events">Find more events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <a class="btn btn-primary" href="/calendar">Find more events <span class="arrow" aria-hidden="true">&rarr;</span></a>
   </div>
 
   <% if (registrations.length === 0) { %>
     <div class="card empty-state">
       <p>You haven't joined any events yet.</p>
-      <a class="btn btn-secondary" href="/events">Browse events</a>
+      <a class="btn btn-secondary" href="/calendar">Browse events</a>
     </div>
   <% } else { %>
     <div class="card table-wrap">
@@ -32,7 +32,7 @@
             <tr>
               <td><a href="/events/<%= r.id %>"><%= r.title %></a></td>
               <td><%= formatDate(r.event_date) %>, <%= formatTime(r.start_time) %></td>
-              <td><%= r.venue %></td>
+              <td><%= r.venue || 'To be announced' %></td>
               <td>
                 <% if (r.status === 'published') { %>
                   <span class="pill pill-published">Upcoming</span>
@@ -46,6 +46,20 @@
       </table>
     </div>
   <% } %>
+
+  <%# Waitlists (C47): full events this student is waiting for %>
+  <section class="section-gap" aria-labelledby="wait-title">
+    <div class="section-heading"><h2 id="wait-title">Waiting for a spot</h2></div>
+    <% if (waiting.length === 0) { %>
+      <p class="muted">You are not on any waitlist.</p>
+    <% } else { %>
+      <ul class="plain-list">
+        <% waiting.forEach((w) => { %>
+          <li><a href="/events/<%= w.id %>"><%= w.title %></a> <span class="meta"><%= w.org_acronym %> &middot; <%= formatDate(w.event_date) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
 </main>
 
 <%- include('../partials/foot') %>

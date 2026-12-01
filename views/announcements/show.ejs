@@ -2,7 +2,7 @@
 <%- include('../partials/nav') %>
 
 <main id="main" class="container">
-  <a class="back-link" href="/announcements"><span aria-hidden="true">&larr;</span> All news</a>
+  <a class="back-link" href="/announcements?org=<%= announcement.org_id %>"><span aria-hidden="true">&larr;</span> All <%= announcement.org_acronym %> news</a>
 
   <article class="card<%= photos.length > 0 ? ' news-post' : '' %>">
     <%# Poster on the left (first slide big, the other slides as thumbnails), text on the right %>
@@ -24,11 +24,15 @@
     <% } %>
 
     <div class="news-post-text">
-      <p class="meta"><span class="tag"><%= announcement.category.charAt(0).toUpperCase() + announcement.category.slice(1) %></span> Posted <%= formatDate(announcement.published_at) %></p>
+      <p class="meta"><span class="tag"><%= announcement.category.charAt(0).toUpperCase() + announcement.category.slice(1) %></span><% if (announcement.audience === 'members') { %> <span class="tag">Members only</span><% } %> <%= formatDate(announcement.news_date) %></p>
       <h1><%= announcement.title %></h1>
       <p class="keep-lines prose"><%= announcement.body %></p>
     </div>
   </article>
+
+  <% if (videos.length > 0) { %>
+    <%- include('../partials/video-list', { videos }) %>
+  <% } %>
 
   <% if (photos.length > 0) { %>
     <%- include('../partials/photo-viewer', { photos, title: announcement.title, label: 'Poster' }) %>

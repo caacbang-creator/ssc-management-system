@@ -2,7 +2,7 @@
 <%- include('../partials/nav') %>
 
 <main id="main" class="container">
-  <a class="back-link" href="/documents"><span aria-hidden="true">&larr;</span> Reports and documents</a>
+  <a class="back-link" href="/documents?org=<%= doc.org_id %>"><span aria-hidden="true">&larr;</span> <%= doc.org_acronym %> reports and documents</a>
 
   <article class="card">
     <p class="meta"><span class="tag"><%= doc.doc_type.charAt(0).toUpperCase() + doc.doc_type.slice(1) %></span> Published <%= formatDate(doc.published_at) %></p>

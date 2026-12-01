@@ -1,0 +1,34 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %> &middot; School year <%= schoolYear %></p>
+      <h1>What SASO still needs</h1>
+      <p class="page-lead">The same checks SASO sees for your organization.</p>
+    </div>
+  </div>
+
+  <ul class="card plain-list">
+    <li>
+      <strong>Post-activity reports:</strong>
+      <%= row.overdue_reports > 0 ? row.overdue_reports + ' overdue (see below)' : 'none overdue' %>
+    </li>
+    <li>
+      <strong>Accreditation <%= schoolYear %>:</strong>
+      <%- include('../partials/status-pill', { status: row.accreditation_status || 'none' }) %>
+      <% if (row.accreditation_status !== 'approved') { %> &middot; <a href="/manage/accreditation">Go to accreditation</a><% } %>
+    </li>
+    <li>
+      <strong>Financial reports sent to SASO this school year:</strong>
+      <%= row.reports_sent > 0 ? row.reports_sent : 'none yet' %>
+      <% if (row.reports_sent === 0) { %> &middot; <a href="/manage/financial-reports">Financial reports</a><% } %>
+    </li>
+    <li><strong>Overall:</strong> <%= row.problems === 0 ? 'Compliant. Nothing is missing.' : row.problems + ' item' + (row.problems === 1 ? '' : 's') + ' to fix' %></li>
+  </ul>
+
+  <%- include('../partials/overdue-events', { overdue, dueDays, showOrg: false }) %>
+</main>
+
+<%- include('../partials/foot') %>

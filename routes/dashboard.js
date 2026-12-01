@@ -1,28 +1,35 @@
 // Dashboard and profile for logged-in users.
 // Mounted in app.js with requireLogin.
 const express = require('express');
+const bcrypt = require('bcrypt');
 const dashboardModel = require('../models/dashboardModel');
+const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
+const { loginLimiter } = require('../middleware/security');
+const { destroyUserSessions } = require('../models/sessionModel');
+const duesModel = require('../models/duesModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
+const organizationModel = require('../models/organizationModel');
+const { viewerOf } = require('../middleware/auth');
 
 const router = express.Router();
 
-// What each officer role should act on: [label, count field, link].
-// Every role sees only its own list; the links lead to pages that check the role again.
-const OFFICER_TASKS = {
+// What each officer should act on: [label, count field, link].
+// ORG_TASKS: by position in the ACTIVE organization (counts use that organization only).
+// SSC_TASKS: by position in the SSC, for the campus services (C29).
+// The links lead to pages that check the position again on the server.
+const ORG_TASKS = {
   pro: [
-    ['Announcement drafts', 'announcements_draft', '/manage/announcements?status=draft'],
-    ['Event drafts', 'events_draft', '/manage/events?status=draft'],
-    ['Past events to mark completed', 'events_to_complete', '/manage/events?status=published'],
     ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
     ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review'],
-    ['New requests to review', 'transactions_pending', '/manage/transactions?status=pending'],
-    ['Approved requests to complete', 'transactions_approved', '/manage/transactions?status=approved']
+    ['Announcement drafts', 'announcements_draft', '/manage/announcements?status=draft'],
+    ['Event drafts', 'events_draft', '/manage/events?status=draft'],
+    ['Post-activity reports to file', 'events_to_complete', '/manage/events?status=published']
   ],
   vp_internal: [
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
     ['Events to approve', 'events_pending', '/manage/events?status=pending'],
-    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
     ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted'],
     ['Concerns waiting for a response', 'concerns_under_review', '/manage/concerns?status=under_review']
   ],
@@ -37,61 +44,222 @@ const OFFICER_TASKS = {
     ['Documents waiting for the President', 'documents_pending', '/manage/documents?status=pending']
   ],
   president: [
-    ['Officer role requests', 'officer_requests_pending', '/manage/officer-requests'],
-    ['Financial reports to publish', 'financial_pending', '/manage/financial-reports?status=pending'],
+    ['Membership requests', 'members_pending', '/manage/members'],
+    ['Memos from SASO to acknowledge', 'memos_unacknowledged', '/manage/memos'],
+    ['Financial reports to send to SASO', 'financial_pending', '/manage/financial-reports?status=pending'],
     ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
     ['Documents to publish', 'documents_pending', '/manage/documents?status=pending'],
     ['Announcements to approve', 'announcements_pending', '/manage/announcements?status=pending'],
     ['Events to approve', 'events_pending', '/manage/events?status=pending'],
-    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review'],
     ['New concerns to review', 'concerns_submitted', '/manage/concerns?status=submitted']
   ]
 };
 
-// Management pages each officer role can open (shortcut links on the dashboard)
-const OFFICER_LINKS = {
-  pro: [['Announcements', '/manage/announcements'], ['Events', '/manage/events'], ['Concerns', '/manage/concerns'],
-    ['Requests', '/manage/transactions'], ['Items', '/manage/items'], ['Officer directory', '/manage/officers']],
-  vp_internal: [['Announcements', '/manage/announcements'], ['Events', '/manage/events'], ['Concerns', '/manage/concerns'],
-    ['Requests', '/manage/transactions'], ['Financial reports', '/manage/financial-reports'], ['Resolutions', '/manage/resolutions']],
-  treasurer: [['Financial reports', '/manage/financial-reports']],
-  secretary: [['Resolutions', '/manage/resolutions'], ['Documents', '/manage/documents']],
-  president: [['Officer requests', '/manage/officer-requests'], ['About SSC', '/manage/about'],
-    ['Officer directory', '/manage/officers'], ['Announcements', '/manage/announcements'], ['Events', '/manage/events'],
-    ['Concerns', '/manage/concerns'], ['Requests', '/manage/transactions'], ['Items', '/manage/items'],
-    ['Financial reports', '/manage/financial-reports'], ['Resolutions', '/manage/resolutions'], ['Documents', '/manage/documents']]
+const SSC_TASKS = {
+  pro: [
+    ['New requests to review', 'transactions_pending', '/manage/transactions?status=pending'],
+    ['Approved requests to complete', 'transactions_approved', '/manage/transactions?status=approved']
+  ],
+  vp_internal: [
+    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review']
+  ],
+  property_custodian: [
+    ['Approved requests to hand over', 'loans_to_release', '/manage/items/loans'],
+    ['Overdue returns', 'loans_overdue', '/manage/items/loans'],
+    ['Items out on loan', 'loans_out', '/manage/items/loans']
+  ],
+  president: [
+    ['Requests to approve or reject', 'transactions_under_review', '/manage/transactions?status=under_review']
+  ]
 };
+
+// Turns a task list into [{ label, count, href }]
+function toTasks(list, counts) {
+  return (list || []).map(([label, field, href]) => ({ label, count: Number(counts[field]), href }));
+}
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// "Good morning" / "Good afternoon" / "Good evening" by the server's local time
+function greeting(date) {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+// 'YYYY-MM-DD' in local time (toISOString would give the UTC date: yesterday before 8 AM here)
+function localDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+// Whole days from today to 'YYYY-MM-DD' (0 = today). Both dates at midnight, so no time-of-day error.
+function daysUntil(dateText) {
+  const [y, m, d] = String(dateText).slice(0, 10).split('-').map(Number);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((new Date(y, m - 1, d) - today) / 86400000);
+}
 
 router.get('/dashboard', async (req, res, next) => {
   try {
+    // Office accounts have their own home page: SASO staff the SASO office, the superadmin the accounts
+    if (['saso_moderator', 'saso_admin'].includes(req.user.role)) return res.redirect(303, '/saso');
+    if (req.user.role === 'superadmin') return res.redirect(303, '/admin/accounts');
     const summary = await dashboardModel.getStudentSummary(req.user.id);
-    const announcements = (await announcementModel.listPublished()).slice(0, 3);
-    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published').slice(0, 3);
+    // Only the student's own organizations (C46): the SSC (every student's council) and the ones they are an active member of
+    const myOrgIds = new Set([organizationModel.SSC_ORG_ID,
+      ...(res.locals.memberships || []).filter((m) => m.status === 'active').map((m) => m.org_id)]);
+    const announcements = (await announcementModel.listPublished(null, { viewer: viewerOf(req) }))
+      .filter((a) => myOrgIds.has(a.org_id)).slice(0, 3);
+    const events = (await eventModel.listUpcoming()).filter((e) => e.status === 'published' && myOrgIds.has(e.org_id));
 
-    // Officer section: only for officer roles, and only that role's tasks
+    // The soonest event gets a spotlight card; is this user already registered?
+    const nextEvent = events[0] || null;
+    if (nextEvent) {
+      nextEvent.days_left = daysUntil(nextEvent.event_date);
+      nextEvent.registered = await eventModel.isRegistered(nextEvent.id, req.user.id);
+    }
+
+    const now = new Date();
+
+    // Officer section: the active organization's tasks for this position, then the SSC
+    // service tasks for the SSC position. Only what needs doing (count above 0) is shown.
     let tasks = [];
-    const role = req.user.role;
-    if (OFFICER_TASKS[role]) {
-      const counts = await dashboardModel.getOfficerCounts();
-      tasks = OFFICER_TASKS[role].map(([label, field, href]) => ({ label, count: counts[field], href }));
+    if (req.org && ORG_TASKS[req.org.position]) {
+      const counts = await dashboardModel.getOrgCounts(req.org.id, req.app.locals.schoolYearOf());
+      tasks = tasks.concat(toTasks(ORG_TASKS[req.org.position], counts));
+    }
+    if (SSC_TASKS[req.sscPosition]) {
+      const counts = await dashboardModel.getSscServiceCounts();
+      // A task with the same link is listed once (e.g. a President of the SSC)
+      tasks = tasks.concat(toTasks(SSC_TASKS[req.sscPosition], counts).filter((task) => !tasks.some((x) => x.href === task.href)));
     }
 
     res.render('dashboard/index', {
       title: 'Dashboard',
       summary,
       announcements,
-      events,
-      tasks,
-      officerLinks: OFFICER_LINKS[role] || []
+      nextEvent,
+      hello: greeting(now),
+      todayText: `${DAYS[now.getDay()]}, ${res.app.locals.formatDate(localDate(now))}`,
+      tasks
     });
   } catch (err) {
     next(err);
   }
 });
 
-router.get('/profile', (req, res) => {
-  // req.user comes from loadUser and never includes the password hash
-  res.render('dashboard/profile', { title: 'My profile' });
+// The header's "Menu" button: show or hide the officer sidebar. The choice is kept in the
+// session, so it stays the same on every page until changed (no JavaScript, no cookie code).
+router.post('/preferences/sidebar', (req, res) => {
+  req.session.sidebarOpen = req.body.show === '1';
+  // Back to the page the button was on. Only a path on THIS site is accepted ('/manage/...');
+  // anything else ('//evil.example', 'https://...') goes to the dashboard (no open redirect).
+  const back = String(req.body.returnTo ?? '');
+  const safe = /^\/(?!\/)[A-Za-z0-9/_\-.?=&%]*$/.test(back) ? back : '/dashboard';
+  res.redirect(303, safe);
+});
+
+// The header's organization switcher: which organization's officer pages to work in.
+// Only an organization where the user is an officer RIGHT NOW is accepted; anything else
+// (another organization's id, a typed value) is refused. loadUser checks it again on every request.
+router.post('/preferences/organization', (req, res) => {
+  const orgId = Number(req.body.orgId);
+  const officerOrgs = res.locals.officerOrgs;
+  const choice = officerOrgs.find((m) => m.org_id === orgId);
+  if (!choice) return res.status(403).render('errors/403', { title: 'Access denied' });
+  req.session.orgId = choice.org_id;
+  req.session.flash = { type: 'success', message: `You are now working in ${choice.org_name}.` };
+  res.redirect(303, '/dashboard');
+});
+
+// ---------- My organizations (C48): every membership this school year, with each one's latest news ----------
+// Only the student's own memberships (loadUser reads them with user_id = ?); nothing comes from the address.
+router.get('/my-organizations', async (req, res, next) => {
+  try {
+    const organizations = [];
+    for (const m of res.locals.memberships || []) {
+      const org = await organizationModel.findPublicById(m.org_id);
+      if (!org) continue;   // a pending (not yet accredited) organization has no public page
+      const news = m.status === 'active' ? (await announcementModel.listPublished(org.id, { limit: 2, viewer: viewerOf(req) })) : [];
+      organizations.push({ org, membership: m, news });
+    }
+    res.render('dashboard/my-organizations', { title: 'My organizations', organizations });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/profile', async (req, res, next) => {
+  try {
+    // req.user comes from loadUser and never includes the password hash.
+    // The member's own dues this school year (FR-DUE-01): only user_id = ? in the SQL
+    const dues = await duesModel.listForUser(req.user.id, req.app.locals.schoolYearOf());
+    res.render('dashboard/profile', { title: 'My profile', dues });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- My data (FR-PRV-02): a copy of everything stored about me, as a file ----------
+// A download for the user to keep, not an API: the browser saves it as my-data.json.
+router.get('/profile/data', async (req, res, next) => {
+  try {
+    const data = await userModel.exportOwnData(req.user.id);
+    await auditModel.record(req, 'privacy.data_export', { targetType: 'user', targetId: req.user.id });
+    res.set('Content-Disposition', 'attachment; filename="my-data.json"');
+    res.set('Cache-Control', 'no-store');   // personal data: the browser must not keep a cached copy
+    res.type('application/json').send(JSON.stringify(data, null, 2));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Change password (FR-ACC-01) ----------
+function renderPassword(res, status, errors) {
+  return res.status(status).render('dashboard/password', { title: 'Change password', errors });
+}
+
+router.get('/profile/password', (req, res) => renderPassword(res, 200, []));
+
+router.post('/profile/password', async (req, res, next) => {
+  try {
+    const current = String(req.body.currentPassword ?? '');
+    const password = String(req.body.password ?? '');
+    const confirm = String(req.body.confirmPassword ?? '');
+
+    // Guessing the current password counts toward the same limit as the login page
+    if (loginLimiter.blockedMinutes(req, req.user.email) > 0) {
+      return renderPassword(res, 429, ['Too many wrong tries. Please wait a few minutes and try again.']);
+    }
+    const errors = [];
+    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    if (password !== confirm) errors.push('The two new passwords do not match.');
+    if (password === current) errors.push('Choose a new password that is different from the current one.');
+    // Checked last, so a wrong current password is never confused with a short new one
+    const hash = await userModel.findPasswordHash(req.user.id);
+    if (!hash || !(await bcrypt.compare(current, hash))) {
+      loginLimiter.fail(req, req.user.email);
+      errors.unshift('Your current password is not correct.');
+    }
+    // The password fields are never sent back to the form
+    if (errors.length > 0) return renderPassword(res, 422, errors);
+
+    await userModel.setPassword(req.user.id, await bcrypt.hash(password, 12));
+    await auditModel.record(req, 'auth.password_change', { targetType: 'user', targetId: req.user.id });
+    // Every OTHER device is logged out; this one gets a new session id (like a login)
+    await destroyUserSessions(req.user.id, req.sessionID);
+    const userId = req.user.id;
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.userId = userId;
+      req.session.flash = { type: 'success', message: 'Password changed. Other devices were logged out.' };
+      res.redirect(303, '/profile');
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

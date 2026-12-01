@@ -3,26 +3,41 @@
   const user = locals.currentUser || null;
   const path = locals.currentPath || '';
 
-  // Kept short on purpose: seven links are easy to scan. Officers is reached from About and the footer.
+  // SASO's menu (C46): only what belongs to every organization. One organization's News, Events,
+  // Documents (and the SSC's Concerns and Services) are in that organization's own bar (org-nav.ejs).
+  const org = locals.publicOrg || null;
   const links = [
     { href: '/', label: 'Home' },
-    { href: '/about', label: 'About' },
-    { href: '/announcements', label: 'News' },
-    { href: '/events', label: 'Events' },
-    { href: '/concerns', label: 'Concerns' },
-    { href: '/transactions', label: 'Services' },
-    { href: '/documents', label: 'Documents' }
+    { href: '/orgs', label: 'Organizations', inOrg: true },
+    { href: '/calendar', label: 'Calendar' },
+    { href: '/concerns', label: 'Concerns' },   // every council's (C52)
+    { href: '/forms', label: 'SASO forms' }
   ];
   // A section stays underlined on its inner pages too (e.g. /events/3 keeps "Events" active)
   const isActive = (href) => href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+  // Inside an organization's pages, "Organizations" stays underlined
+  const linkActive = (link) => isActive(link.href) || (link.inOrg && org !== null);
 %>
 <header class="site-header">
   <div class="container header-inner">
+    <%# Officer pages: show or hide the left sidebar. A small POST form that saves the choice in the
+        session and comes back to this page (no JavaScript). %>
+    <% if (locals.showSidebar) { %>
+      <form method="post" action="/preferences/sidebar" class="sidebar-toggle">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="show" value="<%= locals.sidebarOpen ? '0' : '1' %>">
+        <input type="hidden" name="returnTo" value="<%= locals.currentUrl || path %>">
+        <button type="submit" aria-pressed="<%= locals.sidebarOpen ? 'true' : 'false' %>">
+          <span aria-hidden="true"><%= locals.sidebarOpen ? '✕' : '☰' %></span>
+          <span class="sidebar-toggle-text"><%= locals.sidebarOpen ? 'Hide menu' : 'Menu' %></span>
+        </button>
+      </form>
+    <% } %>
     <a class="brand" href="/">
-      <img class="logo-img" src="/img/SSC.png" alt="SSC logo" width="34" height="44">
+      <img class="logo-img" src="/img/dagitab-logo.png" alt="DAGITAB logo" width="31" height="44">
       <span class="wordmark">
-        <span class="wordmark-title">Supreme Student Council</span>
-        <span class="wordmark-sub">Camarines Sur Polytechnic Colleges</span>
+        <span class="wordmark-title">DAGITAB</span>
+        <span class="wordmark-sub">CSPC Student Organizations</span>
       </span>
     </a>
 
@@ -31,14 +46,18 @@
     <nav class="site-nav nav-desktop" aria-label="Main">
       <ul>
         <% links.forEach((link) => { %>
-          <li><a href="<%= link.href %>"<% if (isActive(link.href)) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+          <li><a href="<%= link.href %>"<% if (linkActive(link)) { %> aria-current="page"<% } %>><%= link.label %></a></li>
         <% }) %>
+        <li><%- include('theme-toggle') %></li>
+        <%# Office check-in is in the officer sidebar and on the dashboard, so the top menu stays one line %>
         <% if (user) { %>
           <li class="nav-user">
+            <%- include('notification-link', { path }) %>
             <form method="post" action="/logout" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="link-button">Log out</button>
             </form>
-            <a class="nav-cta" href="/dashboard"<% if (path === '/dashboard') { %> aria-current="page"<% } %>>Hi, <%= user.first_name %></a>
+            <a class="nav-cta" href="/dashboard"<% if (path === '/dashboard') { %> aria-current="page"<% } %>><span class="visually-hidden">Hi, <%= user.first_name %>. </span>My dashboard</a>
           </li>
         <% } else { %>
           <li><a href="/login"<% if (path === '/login') { %> aria-current="page"<% } %>>Log in</a></li>
@@ -61,12 +80,19 @@
             <li><a href="/dashboard"<% if (path === '/dashboard') { %> aria-current="page"<% } %>>My dashboard</a></li>
           <% } %>
           <% links.forEach((link) => { %>
-            <li><a href="<%= link.href %>"<% if (isActive(link.href)) { %> aria-current="page"<% } %>><%= link.label %></a></li>
+            <li><a href="<%= link.href %>"<% if (linkActive(link)) { %> aria-current="page"<% } %>><%= link.label %></a></li>
           <% }) %>
+          <% if (user && locals.sscPosition && locals.sscPosition !== 'member') { %>
+            <li><a href="/office/check-in"<% if (isActive('/office')) { %> aria-current="page"<% } %>>Office check-in</a></li>
+          <% } %>
+          <li><%- include('theme-toggle') %></li>
           <% if (user) { %>
             <li class="nav-user">
               <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
+              <a href="/my-organizations"<% if (path === '/my-organizations') { %> aria-current="page"<% } %>>My organizations</a>
+              <a href="/notifications"<% if (path === '/notifications') { %> aria-current="page"<% } %>>Notifications<% if (locals.unreadCount > 0) { %> (<%= unreadCount %> unread)<% } %></a>
               <form method="post" action="/logout" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="link-button">Log out</button>
               </form>
             </li>
@@ -79,8 +105,27 @@
     </details>
   </div>
 </header>
+<% if (org) { %><%- include('org-nav', { org, path }) %><% } %>
+<%# Officer pages: sidebar on the left, the page on the right. foot.ejs closes these two divs. %>
+<% if (locals.showSidebar) { %>
+<div class="app-shell<%= locals.sidebarOpen ? ' app-shell-open' : '' %>">
+  <aside class="app-sidebar">
+    <%- include('sidebar', { user, path }) %>
+  </aside>
+  <div class="app-content">
+<% } %>
 <% if (locals.flash) { %>
   <div class="container">
     <p class="flash flash-<%= flash.type %>" role="status"><%= flash.message %></p>
+  </div>
+<% } %>
+<%# C66: officers of a suspended organization see why sending is refused (the server enforces it) %>
+<% if (locals.activeOrg && activeOrg.status === 'suspended') { %>
+  <div class="container">
+    <div class="alert alert-warning">
+      <p><strong><%= activeOrg.acronym %> is suspended by SASO.</strong>
+        <% if (activeOrg.statusReason) { %>Reason: <%= activeOrg.statusReason %>.<% } %>
+        You can view your records and finish the reports of past activities, but nothing new can be sent until SASO lifts it.</p>
+    </div>
   </div>
 <% } %>

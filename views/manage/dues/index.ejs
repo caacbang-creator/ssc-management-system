@@ -1,0 +1,66 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Treasurer and President &middot; <%= activeOrg.acronym %> &middot; School year <%= schoolYear %></p>
+      <h1>Membership dues</h1>
+      <p class="page-lead">A record of who paid, entered after you receive the money. No payment happens here.</p>
+      <% if (locals.fee) { %><p class="meta">Membership fee: <strong><%= formatMoney(fee) %> per semester</strong> (Constitution and By-Laws).</p><% } %>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <div class="card stat-card"><span class="stat-number"><%= paidCount %> / <%= members.length %></span><span class="stat-label">Members paid</span></div>
+    <div class="card stat-card"><span class="stat-number"><%= formatMoney(total) %></span><span class="stat-label">Total recorded</span></div>
+  </div>
+
+  <%- include('../../partials/form-errors') %>
+
+  <% if (members.length === 0) { %>
+    <div class="card empty-state section-gap"><p>No active members this school year.</p></div>
+  <% } else { %>
+    <div class="card table-wrap section-gap">
+      <table>
+        <thead>
+          <tr><th scope="col">Member</th><th scope="col">Paid</th><th scope="col">Record a payment</th></tr>
+        </thead>
+        <tbody>
+          <% members.forEach((m) => { %>
+            <% const mine = old.userId === m.user_id; %>
+            <tr>
+              <td><strong><%= m.last_name %>, <%= m.first_name %></strong><span class="meta"> &middot; <%= m.student_no || '' %></span></td>
+              <td>
+                <% if (m.amount !== null) { %>
+                  <%= formatMoney(m.amount) %> on <%= formatDate(m.paid_on) %>
+                  <span class="meta"> &middot; <%= m.recorded_by_name %></span>
+                  <form method="post" action="/manage/dues/<%= m.user_id %>/clear" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="link-button">Remove<span class="visually-hidden"> the payment of <%= m.first_name %> <%= m.last_name %></span></button>
+                  </form>
+                <% } else { %>
+                  Not yet
+                <% } %>
+              </td>
+              <td>
+                <form method="post" action="/manage/dues/<%= m.user_id %>" class="inline-form dues-form" novalidate>
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <label for="amount-<%= m.user_id %>" class="visually-hidden">Amount paid by <%= m.first_name %> <%= m.last_name %></label>
+                  <input type="text" id="amount-<%= m.user_id %>" name="amount" inputmode="decimal" placeholder="Amount"
+                    value="<%= mine ? old.amount : (m.amount !== null ? Number(m.amount).toFixed(2) : (locals.fee ? fee.toFixed(2) : '')) %>">
+                  <label for="paid-<%= m.user_id %>" class="visually-hidden">Date paid by <%= m.first_name %> <%= m.last_name %></label>
+                  <input type="date" id="paid-<%= m.user_id %>" name="paid_on" max="<%= today %>"
+                    value="<%= mine ? old.paid_on : (m.paid_on ? String(m.paid_on).slice(0, 10) : today) %>">
+                  <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

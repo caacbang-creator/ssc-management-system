@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">Officer tools</p>
       <h1>Officer directory</h1>
-      <p class="page-lead">Who students see on the <a href="/officers">Officers page</a>.</p>
+      <p class="page-lead">Who students see on the <a href="/officers?org=<%= activeOrg.id %>">Officers page</a>.</p>
     </div>
     <a class="btn btn-primary" href="/manage/officers/new">Add an officer <span class="arrow" aria-hidden="true">&rarr;</span></a>
   </div>
@@ -39,6 +39,7 @@
               <td class="actions">
                 <a class="btn btn-secondary btn-sm" href="/manage/officers/<%= o.id %>/edit">Edit</a>
                 <form method="post" action="/manage/officers/<%= o.id %>/delete" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </form>
               </td>

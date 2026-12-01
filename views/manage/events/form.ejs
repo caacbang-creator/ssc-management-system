@@ -25,6 +25,7 @@
     <%- include('../../partials/form-errors') %>
 
     <form method="post" action="<%= action %>" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="title">Title</label>
         <input type="text" id="title" name="title" value="<%= old.title || '' %>" maxlength="150" required>
@@ -32,7 +33,9 @@
       <div class="form-row">
         <div class="form-field">
           <label for="event_date">Date</label>
-          <input type="date" id="event_date" name="event_date" value="<%= old.event_date || '' %>" min="<%= minDate %>" required>
+          <input type="date" id="event_date" name="event_date" value="<%= old.event_date || '' %>"
+            aria-describedby="date-hint" required>
+          <p class="hint" id="date-hint">A past date is fine for an event that already happened. Once it is approved, mark it completed to add photos and a write-up.</p>
         </div>
         <div class="form-field">
           <label for="start_time">Start time</label>
@@ -44,17 +47,41 @@
         </div>
       </div>
       <div class="form-row">
+        <%# A campus venue is checked for double-booking (FR-ACT-01); off-campus places are typed below %>
         <div class="form-field">
-          <label for="venue">Venue</label>
-          <input type="text" id="venue" name="venue" value="<%= old.venue || '' %>" maxlength="150" required>
+          <label for="venue_id">Campus venue</label>
+          <select id="venue_id" name="venue_id" aria-describedby="venue-id-hint">
+            <option value="">Off-campus or not decided yet</option>
+            <% venues.forEach((v) => { %>
+              <option value="<%= v.id %>"<% if (String(v.id) === String(old.venue_id || '')) { %> selected<% } %>><%= v.name %></option>
+            <% }) %>
+          </select>
+          <p class="hint" id="venue-id-hint">A campus venue cannot be booked by two events at the same time.</p>
         </div>
         <div class="form-field">
-          <label for="capacity">Capacity</label>
+          <label for="venue">Other venue <span class="optional">(optional)</span></label>
+          <input type="text" id="venue" name="venue" value="<%= old.venue_id ? '' : (old.venue || '') %>" maxlength="150" aria-describedby="venue-hint">
+          <p class="hint" id="venue-hint">Only when the campus venue is "Off-campus or not decided". Empty shows as "To be announced".</p>
+        </div>
+        <div class="form-field">
+          <label for="capacity">Capacity <span class="optional">(optional)</span></label>
           <input type="text" id="capacity" name="capacity" value="<%= old.capacity || '' %>" inputmode="numeric"
-            maxlength="4" aria-describedby="capacity-hint" required>
-          <p class="hint" id="capacity-hint">How many can join (1 to 9999)</p>
+            maxlength="4" aria-describedby="capacity-hint">
+          <p class="hint" id="capacity-hint">How many can join (1 to 9999). Leave empty for no limit.</p>
         </div>
       </div>
+      <%# C64: every campus venue has its own open days and hours; the server checks them on save %>
+      <% if (venues.length > 0) { %>
+        <div class="venue-rules hint" id="venue-rules">
+          <p><strong>When each campus venue can be booked</strong></p>
+          <ul>
+            <% venues.forEach((v) => { %>
+              <li><%= v.name %>: <%= v.rules %></li>
+            <% }) %>
+          </ul>
+          <p><a class="text-link" href="/venues" target="_blank" rel="noopener">See what is already booked <span class="visually-hidden">(opens in a new tab)</span></a></p>
+        </div>
+      <% } %>
       <div class="form-field">
         <label for="description">Description</label>
         <textarea id="description" name="description" rows="6" maxlength="5000" required><%= old.description || '' %></textarea>

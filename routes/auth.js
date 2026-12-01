@@ -1,14 +1,29 @@
 // Registration, login and logout
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
+const passwordResetModel = require('../models/passwordResetModel');
+const mailer = require('../mailer');
+const { loginLimiter } = require('../middleware/security');
+const { destroyUserSessions } = require('../models/sessionModel');
 
 const router = express.Router();
 
+// Compared against when the e-mail is unknown, so every login takes about the same time.
+// It is the hash of random bytes made at start-up: no password can ever match it.
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
+
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@my\.cspc\.edu\.ph$/;
 const STUDENT_NO_PATTERN = /^[A-Za-z0-9-]{4,20}$/;
-// Roles a student may request at registration (never president)
-const REQUESTABLE_ROLES = ['pro', 'vp_internal', 'treasurer', 'secretary'];
+
+// After login, go back to the page the user was sent away from (FR-SES-01), but only to a
+// path on THIS site: '//evil.example' or 'https://...' would be an open redirect.
+function safeReturnTo(value) {
+  const path = String(value ?? '');
+  return /^\/(?!\/)[A-Za-z0-9\/_.?=&%-]*$/.test(path) ? path : '/dashboard';
+}
 
 // Already logged in? Login and register pages are not needed.
 function redirectIfLoggedIn(req, res, next) {
@@ -30,7 +45,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
       firstName: String(req.body.firstName ?? '').trim(),
       lastName: String(req.body.lastName ?? '').trim(),
       email: String(req.body.email ?? '').trim().toLowerCase(),
-      requestedRole: String(req.body.requestedRole ?? '').trim()
+      consent: req.body.consent === 'yes'
     };
     // Passwords are NOT trimmed and NOT sent back to the form
     const password = String(req.body.password ?? '');
@@ -56,8 +71,9 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
     if (password !== confirmPassword) {
       errors.push('Passwords do not match.');
     }
-    if (old.requestedRole !== '' && !REQUESTABLE_ROLES.includes(old.requestedRole)) {
-      errors.push('Choose a valid officer role.');
+    // RA 10173: the user must be told what is collected and agree before an account exists (FR-PRV-01)
+    if (!old.consent) {
+      errors.push('Please read the privacy notice and tick the box to agree.');
     }
 
     if (errors.length === 0) {
@@ -81,8 +97,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
         firstName: old.firstName,
         lastName: old.lastName,
         email: old.email,
-        passwordHash,
-        requestedRole: old.requestedRole || null
+        passwordHash
       });
     } catch (err) {
       // Two sign-ups at the same moment: the UNIQUE key is the final check
@@ -98,9 +113,7 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
 
     req.session.flash = {
       type: 'success',
-      message: old.requestedRole
-        ? 'Account created. Your officer role request is waiting for the President. You can log in as a student now.'
-        : 'Account created. You can log in now.'
+      message: 'Account created. You can log in now, then join your organizations from the Organizations page.'
     };
     res.redirect(303, '/login');
   } catch (err) {
@@ -126,24 +139,56 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
       });
     }
 
-    const user = await userModel.findByEmailForLogin(old.email);
-    const passwordOk = user ? await bcrypt.compare(password, user.password_hash) : false;
+    // Too many wrong tries (W12): refuse before even checking the password
+    const waitMinutes = loginLimiter.blockedMinutes(req, old.email);
+    if (waitMinutes > 0) {
+      await auditModel.record(req, 'auth.login_blocked');
+      return res.status(429).render('auth/login', {
+        title: 'Log in',
+        errors: [`Too many tries. Please wait ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'} and try again.`],
+        old
+      });
+    }
 
-    // Same message for "no such e-mail" and "wrong password"
-    if (!passwordOk) {
+    const user = await userModel.findByEmailForLogin(old.email);
+    // bcrypt runs even when the e-mail does not exist, so the answer takes the same time
+    // and its speed does not tell anyone which e-mails are registered
+    const passwordOk = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
+
+    // Same message for "no such e-mail", "wrong password" and "locked account", so the page
+    // never tells anyone which e-mails exist (account enumeration)
+    if (!user || !passwordOk || !user.is_active) {
+      loginLimiter.fail(req, old.email);
+      // The e-mail typed is not logged (it may be someone's password typed in the wrong box)
+      await auditModel.record(req, 'auth.login_failed', { targetType: user ? 'user' : null, targetId: user ? user.id : null });
       return res.status(401).render('auth/login', {
         title: 'Log in',
         errors: ['Incorrect e-mail or password.'],
         old
       });
     }
+    loginLimiter.succeed(req, old.email);
 
-    // New session id on login prevents session fixation
-    req.session.regenerate((err) => {
+    // New session id on login prevents session fixation. regenerate() empties the session,
+    // so the page to return to (and the light/dark choice, C54) is read first.
+    const returnTo = safeReturnTo(req.session.returnTo);
+    const theme = req.session.theme;
+    req.session.regenerate(async (err) => {
       if (err) return next(err);
-      req.session.userId = user.id;
-      req.session.flash = { type: 'success', message: 'You are now logged in.' };
-      res.redirect(303, '/dashboard');
+      try {
+        req.session.userId = user.id;
+        if (theme) req.session.theme = theme;   // a display preference only, not a secret
+        req.session.flash = { type: 'success', message: 'You are now logged in.' };
+        await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
+        // A marker only (no id, no secret): if it is still here when the session is gone, the
+        // session timed out and the login page can say so (FR-SES-01). Removed at logout.
+        res.cookie('ssc.seen', '1', {
+          httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 24 * 60 * 60 * 1000
+        });
+        res.redirect(303, returnTo);
+      } catch (auditErr) {
+        next(auditErr);
+      }
     });
   } catch (err) {
     next(err);
@@ -151,13 +196,109 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
 });
 
 // ---------- Logout (POST, because it changes state) ----------
-router.post('/logout', (req, res, next) => {
-  // regenerate() throws away all session data, including userId
+router.post('/logout', async (req, res, next) => {
+  if (req.user) {
+    try {
+      await auditModel.record(req, 'auth.logout', { targetType: 'user', targetId: req.user.id });
+    } catch (err) {
+      return next(err);
+    }
+  }
+  // regenerate() destroys the old session (userId, CSRF token, everything) and starts an empty one.
+  // Only the light/dark choice (C54) is carried over, so the page does not change colour on logout.
+  const theme = req.session.theme;
   req.session.regenerate((err) => {
     if (err) return next(err);
+    if (theme) req.session.theme = theme;
+    res.clearCookie('ssc.seen');   // logged out on purpose: no "session expired" message later
     req.session.flash = { type: 'success', message: 'You have been logged out.' };
     res.redirect(303, '/');
   });
+});
+
+// ---------- Forgot password (FR-ACC-02) ----------
+// The page ALWAYS says the same thing, whether or not the e-mail has an account (no account
+// enumeration). The link carries a random code; only its SHA-256 hash is stored.
+const RESET_SENT = 'If that e-mail has an account, a link to choose a new password was sent to it. The link works for 30 minutes.';
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+router.get('/forgot-password', redirectIfLoggedIn, (req, res) => {
+  res.render('auth/forgot', { title: 'Forgot password', errors: [], old: {}, sent: false });
+});
+
+router.post('/forgot-password', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const old = { email: String(req.body.email ?? '').trim().toLowerCase() };
+    if (old.email === '' || old.email.length > 120) {
+      return res.status(422).render('auth/forgot', { title: 'Forgot password', errors: ['Enter your e-mail.'], old, sent: false });
+    }
+    // Shares the login limit, so the page cannot be used to flood someone's mailbox
+    const key = `reset:${old.email}`;
+    if (loginLimiter.blockedMinutes(req, key) > 0) {
+      return res.status(429).render('auth/forgot', { title: 'Forgot password', errors: ['Too many requests. Please wait a few minutes.'], old, sent: false });
+    }
+    loginLimiter.fail(req, key);
+
+    const user = await userModel.findByEmailForLogin(old.email);
+    if (user && user.is_active) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await passwordResetModel.create(user.id, sha256(token));
+      await auditModel.record(req, 'auth.reset_requested', { targetType: 'user', targetId: user.id });
+      const link = `/reset-password/${token}`;
+      mailer.notify(old.email, 'Choose a new password', [
+        'Someone (hopefully you) asked to reset the password of this account.',
+        `Open the link below within ${passwordResetModel.VALID_MINUTES} minutes. If it was not you, ignore this e-mail.`
+      ], link);
+      // On your own computer without a mail server, the link is shown in the server log so the
+      // feature can be tried. Never in production: there it only travels by e-mail.
+      if (!mailer.configured && process.env.NODE_ENV !== 'production') {
+        console.log(`[dev] password reset link for ${old.email}: ${link}`);
+      }
+    }
+    res.render('auth/forgot', { title: 'Forgot password', errors: [], old: {}, sent: true, message: RESET_SENT });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The code must be 64 hex characters; anything else is the same "expired" page (no detail given)
+async function findReset(token) {
+  return /^[0-9a-f]{64}$/.test(token) ? passwordResetModel.findValid(sha256(token)) : null;
+}
+
+function renderReset(res, status, token, errors) {
+  return res.status(status).render('auth/reset', { title: 'Choose a new password', token, errors });
+}
+
+router.get('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    if (!(await findReset(req.params.token))) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    renderReset(res, 200, req.params.token, []);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const { token } = req.params;
+    if (!(await findReset(token))) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    const password = String(req.body.password ?? '');
+    const errors = [];
+    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    if (password !== String(req.body.confirmPassword ?? '')) errors.push('The two passwords do not match.');
+    if (errors.length > 0) return renderReset(res, 422, token, errors);
+
+    const userId = await passwordResetModel.resetPassword(sha256(token), await bcrypt.hash(password, 12));
+    if (!userId) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    // Whoever may have been logged in with the old password is logged out everywhere
+    await destroyUserSessions(userId);
+    await auditModel.record({ user: { id: userId }, ip: req.ip }, 'auth.reset_done', { targetType: 'user', targetId: userId });
+    req.session.flash = { type: 'success', message: 'Password changed. Log in with your new password.' };
+    res.redirect(303, '/login');
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

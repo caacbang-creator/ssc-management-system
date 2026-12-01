@@ -1,54 +1,58 @@
-// All SQL for the committees table
+// All SQL for the committees table. Every query has org_id in its WHERE (C28),
+// so a committee of another organization is never found or changed.
 const pool = require('../db');
 
 // Includes how many officers are in each committee
-async function listAll() {
+async function listAll(orgId) {
   const [rows] = await pool.query(
     `SELECT c.id, c.name, c.description, COUNT(o.id) AS officer_count
      FROM committees c
      LEFT JOIN officers o ON o.committee_id = c.id
+     WHERE c.org_id = ?
      GROUP BY c.id, c.name, c.description
-     ORDER BY c.name ASC`
+     ORDER BY c.name ASC`,
+    [orgId]
   );
   return rows;
 }
 
-async function findById(id) {
+async function findById(orgId, id) {
   const [rows] = await pool.query(
-    'SELECT id, name, description FROM committees WHERE id = ?',
-    [id]
+    'SELECT id, name, description FROM committees WHERE id = ? AND org_id = ?',
+    [id, orgId]
   );
   return rows[0] || null;
 }
 
-// Used to give a clear "name already used" message; excludeId skips the record being edited
-async function nameExists(name, excludeId) {
+// Used to give a clear "name already used" message; excludeId skips the record being edited.
+// Names are unique per organization: two organizations may both have a "Finance" committee.
+async function nameExists(orgId, name, excludeId) {
   const [rows] = await pool.query(
-    'SELECT id FROM committees WHERE name = ? AND id <> ?',
-    [name, excludeId || 0]
+    'SELECT id FROM committees WHERE org_id = ? AND name = ? AND id <> ?',
+    [orgId, name, excludeId || 0]
   );
   return rows.length > 0;
 }
 
-async function create(committee) {
+async function create(orgId, committee) {
   const [result] = await pool.query(
-    'INSERT INTO committees (name, description) VALUES (?, ?)',
-    [committee.name, committee.description]
+    'INSERT INTO committees (org_id, name, description) VALUES (?, ?, ?)',
+    [orgId, committee.name, committee.description]
   );
   return result.insertId;
 }
 
-async function update(id, committee) {
+async function update(orgId, id, committee) {
   const [result] = await pool.query(
-    'UPDATE committees SET name = ?, description = ? WHERE id = ?',
-    [committee.name, committee.description, id]
+    'UPDATE committees SET name = ?, description = ? WHERE id = ? AND org_id = ?',
+    [committee.name, committee.description, id, orgId]
   );
   return result.affectedRows;
 }
 
 // Officers in this committee are kept; their committee becomes empty (ON DELETE SET NULL)
-async function remove(id) {
-  const [result] = await pool.query('DELETE FROM committees WHERE id = ?', [id]);
+async function remove(orgId, id) {
+  const [result] = await pool.query('DELETE FROM committees WHERE id = ? AND org_id = ?', [id, orgId]);
   return result.affectedRows;
 }
 

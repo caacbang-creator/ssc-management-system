@@ -9,14 +9,22 @@
     <h1>How did it go?</h1>
     <p class="muted">This appears on the public event page.</p>
 
+    <% if (event.report_review === 'returned' && event.report_saso_remarks) { %>
+      <div class="alert alert-warning"><p><strong>SASO returned the report:</strong> <%= event.report_saso_remarks %></p><p>Saving sends it back to SASO.</p></div>
+    <% } %>
     <%- include('../../partials/form-errors') %>
 
     <form method="post" action="/manage/events/<%= event.id %>/documentation" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="documentation">Write-up</label>
         <textarea id="documentation" name="documentation" rows="8" maxlength="5000"
           aria-describedby="documentation-hint" required><%= old.documentation %></textarea>
         <p class="hint" id="documentation-hint">For example: how many came, highlights, what came out of it.</p>
+      </div>
+      <div class="form-field">
+        <label for="attendance">How many attended</label>
+        <input type="number" id="attendance" name="attendance" min="0" max="99999" inputmode="numeric" value="<%= old.attendance || '' %>">
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save write-up</button>

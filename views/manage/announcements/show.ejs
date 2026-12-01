@@ -4,8 +4,8 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const a = announcement;
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
-  const canReview = ['vp_internal', 'president'].includes(currentUser.role);
+  const canWrite = ['pro', 'president'].includes(orgPosition);
+  const canReview = ['vp_internal', 'president'].includes(orgPosition);
 %>
 
 <main id="main" class="container">
@@ -13,7 +13,8 @@
 
   <div class="page-heading">
     <div>
-      <p class="eyebrow"><%= a.category.charAt(0).toUpperCase() + a.category.slice(1) %></p>
+      <p class="eyebrow"><%= a.category.charAt(0).toUpperCase() + a.category.slice(1) %>
+        &middot; <%= a.audience === 'members' ? 'Members only' : 'All students' %></p>
       <h1><%= a.title %></h1>
     </div>
     <%- include('../../partials/status-pill', { status: a.status }) %>
@@ -21,6 +22,14 @@
 
   <div class="split">
     <div>
+      <%# Scheduled publishing (C56): is_scheduled is worked out by the database clock %>
+      <% if (a.publish_at) { %>
+        <div class="alert alert-info" role="note">
+          <p><strong><%= a.status === 'published' && a.is_scheduled ? 'Scheduled' : 'Publishing date' %>:</strong>
+            <%= a.is_scheduled ? 'appears' : 'set for' %> on <%= formatDate(a.publish_at) %> at <%= formatTime(String(a.publish_at).slice(11)) %>.
+            <% if (a.status === 'published' && a.is_scheduled) { %>Approved, and hidden from students until then.<% } %></p>
+        </div>
+      <% } %>
       <% if (a.review_remarks) { %>
         <div class="alert alert-info">
           <p><strong>Notes from the reviewer:</strong></p>
@@ -32,7 +41,8 @@
       </article>
       <p class="meta">
         By <%= a.author_name %> &middot; updated <%= formatDate(a.updated_at) %>
-        <% if (a.published_at) { %> &middot; published <%= formatDate(a.published_at) %><% } %>
+        &middot; news date <%= formatDate(a.news_date) %>
+        <% if (a.published_at) { %> &middot; published here <%= formatDate(a.published_at) %><% } %>
         <% if (a.reviewer_name) { %> &middot; reviewed by <%= a.reviewer_name %><% } %>
       </p>
     </div>
@@ -49,12 +59,14 @@
         <% if (a.status === 'draft' && canWrite) { %>
           <p class="hint">Ready? Send it to the VP or President for approval.</p>
           <form method="post" action="/manage/announcements/<%= a.id %>/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Send for approval <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
           <div class="action-row section-gap">
             <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/edit">Edit draft</a>
-            <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/photos">Posters</a>
+            <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/photos">Posters and videos</a>
             <form method="post" action="/manage/announcements/<%= a.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Delete draft</button>
             </form>
           </div>
@@ -64,12 +76,14 @@
 
         <% if (a.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/announcements/<%= a.id %>/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Approve and publish <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
 
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/announcements/<%= a.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>
@@ -87,18 +101,24 @@
             <p class="hint">Changing a live post sends it back for approval.</p>
             <div class="action-row">
               <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/edit">Edit post</a>
-              <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/photos">Change posters</a>
+              <a class="btn btn-secondary btn-sm" href="/manage/announcements/<%= a.id %>/photos">Posters and videos</a>
             </div>
           <% } %>
           <% if (canReview) { %>
             <form method="post" action="/manage/announcements/<%= a.id %>/unpublish">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-secondary">Unpublish</button>
             </form>
+          <% } %>
+          <%# President only (C23): leads to a confirmation page, nothing is deleted yet %>
+          <% if (orgPosition === 'president') { %>
+            <a class="btn btn-danger btn-sm section-gap" href="/manage/announcements/<%= a.id %>/remove">Delete permanently&hellip;</a>
           <% } %>
         <% } %>
       </div>
     </aside>
   </div>
+  <%- include('../../partials/review-history') %>
 </main>
 
 <%- include('../../partials/foot') %>

@@ -9,10 +9,27 @@
      green = done, amber = waiting, red = stop / cannot undo.
    - Only five text sizes (see --text-* below). */
 
-:root {
-  /* Tell the browser this is a dark page, so date pickers, dropdowns and scrollbars are dark too */
-  color-scheme: dark;
+/* ---------- Themes (C54) ----------
+   Every colour on the site comes from the variables below. Two palettes:
+   - DARK (the default look): navy and gold.
+   - LIGHT: a light page with navy text. The header, the footer, the hero bands, the navy cover of
+     a past event without photos and the photo viewer stay navy in both themes, so they always use
+     the dark palette (listed in the selector).
+   Which palette is used:
+   1. <html data-theme="light"> or <html data-theme="dark">: the visitor chose it with the theme
+      button (POST /theme saves it in the session, views/partials/head.ejs writes it on <html>).
+   2. No data-theme at all (nothing chosen yet): the computer's own setting, prefers-color-scheme.
+   The light palette is written twice (for 1 and for 2) because CSS cannot share it between a
+   selector and a media query without JavaScript. Change both copies together. */
 
+/* DARK palette: the default, and always inside the navy areas */
+:root,
+.site-header,
+.site-footer,
+.hero-band,
+.photo-hero,
+.event-cover,
+.lightbox {
   /* Background blues, from the bright centre of the banner to its dark edges */
   --royal-glow: #1A3AD6;
   --royal: #0B1D99;
@@ -26,25 +43,130 @@
   --field: #060E48;
   --line: rgba(197, 206, 236, 0.18);
   --field-line: #7F8FD0;  /* input borders: 5:1 against the card */
+  --tint: rgba(255, 255, 255, 0.03);        /* faint background of tiles and chips */
+  --tint-hover: rgba(255, 255, 255, 0.05);  /* row and link hover */
+  --tint-strong: rgba(255, 255, 255, 0.1);  /* button hover, thin dividers */
+  --sidebar-bg: rgba(2, 5, 31, 0.35);
 
   /* Text */
-  --white: #FFFFFF;       /* body text (14:1 on a card) */
-  --silver: #E6EAF4;      /* headings */
+  --ink: #FFFFFF;         /* body text (14:1 on a card) */
+  --on-dark: #FFFFFF;     /* text on blue, red or navy fills: white in BOTH themes */
+  --heading: #E6EAF4;     /* headings */
   --silver-dark: #AEB7CA;
   --muted: #C5CEEC;       /* secondary text (about 9:1 on a card) */
   --link: #AFC3FF;        /* links (about 8:1 on a card) */
+  --placeholder: #9AA6D6;
+  --danger-text: #FCA5A5; /* red text and red edges on the page */
+  --ok-text: #6EE7B7;     /* green text on the page */
 
   /* Buttons */
   --blue: #2A48D8;        /* primary button (white text 7:1) */
   --blue-bright: #3557F0;
+  --outline: rgba(255, 255, 255, 0.6);   /* border of outlined (secondary) buttons */
   --danger: #C62828;      /* delete / reject (white text 5.6:1) */
   --danger-dark: #A11F1F;
 
   /* Gold is the accent only: glows, underlines, focus ring, small borders and gold text on blue */
   --gold: #F2C14E;
+  --gold-text: #F2C14E;   /* gold used as TEXT (about 7:1 on navy) */
   --gold-soft: rgba(242, 193, 78, 0.35);
   --gold-glow: 0 0 18px rgba(242, 193, 78, 0.35);
 
+  /* SASO dashboard charts (C53): checked against the card #0C1868 */
+  --chart-1: #6E8BF5;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
+  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
+}
+
+/* Things of the whole page (not repeated inside the navy areas) */
+:root {
+  /* Tell the browser this is a dark page, so date pickers, dropdowns and scrollbars are dark too */
+  color-scheme: dark;
+  --page: var(--night);
+  --page-glow: radial-gradient(ellipse 90% 70% at 50% 25%,
+    var(--royal) 0%, var(--navy) 40%, var(--night) 75%, var(--night-deep) 100%);
+  --hero-bg: transparent;   /* the dark page shows through the home hero */
+  /* The theme button shows the theme you can switch TO (views/partials/theme-toggle.ejs) */
+  --theme-to-light: inline-flex;
+  --theme-to-dark: none;
+}
+
+/* LIGHT palette, copy 1: chosen with the theme button.
+   Contrast on white (WCAG 2.2, 4.5:1 for text): ink 17:1, headings 15.8:1, muted 7.3:1,
+   links 9:1, gold text #8A6100 5.5:1 (5.2:1 on the page colour). The bright gold stays for
+   borders, underlines and fills, never as text on white (it is only 1.7:1). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --theme-to-light: none;
+  --theme-to-dark: inline-flex;
+  --page: #F4F7FB;
+  --page-glow: none;
+  --hero-bg: var(--night-deep);
+  --panel: #FFFFFF;
+  --panel-top: #FFFFFF;
+  --field: #FFFFFF;
+  --line: #D5DCEB;
+  --field-line: #5A6690;  /* input borders: 5.6:1 on white */
+  --tint: rgba(7, 18, 112, 0.03);
+  --tint-hover: rgba(7, 18, 112, 0.05);
+  --tint-strong: rgba(7, 18, 112, 0.08);
+  --sidebar-bg: rgba(7, 18, 112, 0.03);
+  --ink: #0F1A3D;
+  --heading: #071270;
+  --muted: #4A5578;
+  --link: #1F3BB3;
+  --placeholder: #5A6690;
+  --danger-text: #991B1B;
+  --ok-text: #047857;
+  --outline: #5A6690;
+  --gold-text: #8A6100;
+  --gold-soft: rgba(184, 134, 11, 0.45);
+  --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
+  --chart-1: #3557F0;     /* 5.6:1 on white */
+  --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
+  --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
+  --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
+}
+
+/* LIGHT palette, copy 2: nothing chosen yet and the computer is set to light mode */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --theme-to-light: none;
+    --theme-to-dark: inline-flex;
+    --page: #F4F7FB;
+    --page-glow: none;
+    --hero-bg: var(--night-deep);
+    --panel: #FFFFFF;
+    --panel-top: #FFFFFF;
+    --field: #FFFFFF;
+    --line: #D5DCEB;
+    --field-line: #5A6690;
+    --tint: rgba(7, 18, 112, 0.03);
+    --tint-hover: rgba(7, 18, 112, 0.05);
+    --tint-strong: rgba(7, 18, 112, 0.08);
+    --sidebar-bg: rgba(7, 18, 112, 0.03);
+    --ink: #0F1A3D;
+    --heading: #071270;
+    --muted: #4A5578;
+    --link: #1F3BB3;
+    --placeholder: #5A6690;
+    --danger-text: #991B1B;
+    --ok-text: #047857;
+    --outline: #5A6690;
+    --gold-text: #8A6100;
+    --gold-soft: rgba(184, 134, 11, 0.45);
+    --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
+    --chart-1: #3557F0;
+    --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
+    --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
+    --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
+  }
+}
+
+:root {
   /* Five text sizes - nothing else on the site uses font-size */
   --text-sm: 0.875rem;                                  /* labels, dates, pills */
   --text-base: 1rem;                                    /* body text, small titles */
@@ -57,10 +179,7 @@
 
   --tap: 44px;            /* smallest touch target (WCAG 2.5.5) */
   --radius: 10px;
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
-  --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
-  --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
-  --speed: 200ms;         /* all transitions stay between 150 and 300ms */
+  --speed: 200ms;        /* all transitions stay between 150 and 300ms */
 }
 
 /* ---------- Base ---------- */
@@ -75,11 +194,11 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.6;
-  color: var(--white);
-  background-color: var(--night);
-  /* The banner look: a bright royal-blue centre that fades to almost black at the edges */
-  background-image: radial-gradient(ellipse 90% 70% at 50% 25%,
-    var(--royal) 0%, var(--navy) 40%, var(--night) 75%, var(--night-deep) 100%);
+  color: var(--ink);
+  /* Dark theme: the banner look, a bright royal-blue centre that fades to almost black at the edges.
+     Light theme: a plain light page (see the light palette at the top) */
+  background-color: var(--page);
+  background-image: var(--page-glow);
   background-attachment: fixed;
   display: flex;
   flex-direction: column;
@@ -102,7 +221,7 @@ main {
 h1,
 h2 {
   font-family: var(--font-serif);
-  color: var(--silver);
+  color: var(--heading);
   line-height: 1.25;
   letter-spacing: 0.01em;
 }
@@ -118,7 +237,7 @@ h2 {
 
 h3 {
   font-size: var(--text-base);
-  color: var(--white);
+  color: var(--ink);
   line-height: 1.35;
 }
 
@@ -127,7 +246,7 @@ a {
 }
 
 a:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 /* Keyboard focus ring everywhere: gold outside, a dark ring against the element */
@@ -167,7 +286,7 @@ a:hover {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 /* ---------- Skip link ---------- */
@@ -176,7 +295,7 @@ a:hover {
   left: 1rem;
   top: -3rem;
   padding: 0.5rem 1rem;
-  background: var(--white);
+  background: #FFFFFF;
   color: var(--night-deep);
   border: 2px solid var(--gold);
   z-index: 100;
@@ -215,19 +334,29 @@ a:hover {
 }
 
 /* ---------- Header and nav ---------- */
+/* WCAG 2.2 "Focus not obscured" (2.4.11): when Tab or a #link scrolls the page, stop below the sticky
+   header so the focused field is never hidden under it */
+html {
+  scroll-padding-top: 6rem;
+}
+
 /* Top line of the Z: logo on the left, the account button (Register / Dashboard) on the far right */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 50;
   background: linear-gradient(180deg, var(--night-deep) 0%, var(--night) 100%);
-  color: var(--white);
+  color: var(--ink);
   border-bottom: 1px solid var(--gold-soft);
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.5), 0 1px 12px rgba(242, 193, 78, 0.15);
 }
 
+/* The header uses the full screen width: the Menu button (or the logo) sits in the left corner and
+   the links in the right corner, on every screen size */
 .header-inner {
-  max-width: 1240px;
+  max-width: none;
+  padding-left: clamp(1rem, 2vw, 2rem);
+  padding-right: clamp(1rem, 2vw, 2rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -240,13 +369,13 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   flex-shrink: 0;
 }
 
 .brand:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .brand .logo-img {
@@ -264,7 +393,7 @@ a:hover {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .wordmark-sub {
@@ -289,7 +418,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
 }
 
@@ -312,7 +441,7 @@ a:hover {
 
 .site-nav a:hover,
 .site-nav .link-button:hover {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .site-nav a:hover::after,
@@ -354,8 +483,29 @@ a:hover {
   border: none;
   padding: 0;
   font: inherit;
-  color: var(--white);
+  color: var(--ink);
   cursor: pointer;
+}
+
+/* Light / dark theme button (C54): looks like a nav link with a small sun or moon icon.
+   Only one of the two buttons shows, chosen by the palette (--theme-to-light / --theme-to-dark)
+   (button.… makes these win over ".nav-mobile .site-nav .link-button", which sets display too.) */
+.site-nav .theme-toggle button.theme-to-light {
+  display: var(--theme-to-light);
+}
+
+.site-nav .theme-toggle button.theme-to-dark {
+  display: var(--theme-to-dark);
+}
+
+.theme-toggle button {
+  gap: 0.4rem;
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 /* Desktop shows the full nav; small screens use the "Menu" disclosure instead */
@@ -368,8 +518,10 @@ a:hover {
     display: none;
   }
 
+  /* The Menu button sits in the top-left corner, the logo right after it */
   .nav-mobile {
     display: block;
+    order: -1;
   }
 }
 
@@ -423,7 +575,7 @@ a:hover {
 }
 
 .nav-mobile .site-nav li {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--tint-strong);
 }
 
 .nav-mobile .site-nav a,
@@ -508,7 +660,7 @@ a:hover {
   border: 1px solid var(--line);
   border-left: 3px solid var(--gold);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint);
 }
 
 .page-end p {
@@ -520,7 +672,7 @@ a:hover {
    The eye reads the title, jumps right to the action, then reads down. */
 .split {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* minmax: a wide table scrolls inside its card instead of widening the page */
   gap: 1rem;
   align-items: start;
 }
@@ -632,13 +784,13 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
 }
 
 .link-card:hover {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold-soft);
   transform: translateY(-3px);
   box-shadow: var(--shadow-md), var(--gold-glow);
@@ -653,7 +805,7 @@ a:hover {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-lg);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .link-card p {
@@ -735,27 +887,7 @@ a:hover {
   font-size: var(--text-sm);
 }
 
-/* ---------- Officers ---------- */
-.officer-card {
-  text-align: center;
-}
-
-.officer-initials {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 0.5rem;
-  border-radius: 50%;
-  border: 1px solid var(--gold-soft);
-  background: rgba(242, 193, 78, 0.10);
-  color: var(--gold);
-  font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: var(--text-lg);
-}
-
+/* ---------- Officers (portrait cards are further down) ---------- */
 .officer-name {
   margin: 0;
   font-family: var(--font-sans);
@@ -764,13 +896,9 @@ a:hover {
 
 .officer-position {
   margin: 0 0 0.25rem;
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-.officer-card p {
-  margin: 0;
 }
 
 /* ---------- Dashboard numbers ---------- */
@@ -780,14 +908,14 @@ a:hover {
   gap: 0.25rem;
   margin: 0;
   text-decoration: none;
-  color: var(--white);
+  color: var(--ink);
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
 }
 
 /* Only cards that ARE links react to hover - a moving card that does nothing would mislead */
 a.stat-card:hover {
   border-color: var(--gold-soft);
-  color: var(--white);
+  color: var(--ink);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md), var(--gold-glow);
 }
@@ -805,7 +933,7 @@ a.stat-card:active {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--silver);
+  color: var(--heading);
   line-height: 1;
 }
 
@@ -831,8 +959,8 @@ a.stat-card:active {
   padding: 0 1rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--white);
+  background: var(--tint);
+  color: var(--ink);
   text-decoration: none;
   transition: border-color var(--speed) ease, background-color var(--speed) ease;
 }
@@ -859,8 +987,8 @@ a.stat-card:active {
   margin-right: 0.35rem;
   border: 1px solid var(--line);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--silver);
+  background: var(--tint-hover);
+  color: var(--heading);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -937,7 +1065,7 @@ a.stat-card:active {
   padding: 0 0.9rem;
   border: 1px solid var(--line);
   border-radius: 999px;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -998,7 +1126,7 @@ a.stat-card:active {
 }
 
 .step-done {
-  color: var(--white);
+  color: var(--ink);
 }
 
 .step-done .step-dot {
@@ -1016,7 +1144,7 @@ a.stat-card:active {
 }
 
 .step-current {
-  color: var(--white);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -1034,7 +1162,7 @@ a.stat-card:active {
 }
 
 .step-stopped .step-dot {
-  border-color: #FCA5A5;
+  border-color: var(--danger-text);
   background: #991B1B;
   box-shadow: none;
 }
@@ -1051,9 +1179,10 @@ a.stat-card:active {
 .hero-band {
   position: relative;
   overflow: hidden;
-  color: var(--white);
+  color: var(--ink);
+  background-color: var(--hero-bg);
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.5px),
+    radial-gradient(var(--tint-hover) 1px, transparent 1.5px),
     radial-gradient(ellipse 65% 60% at 70% 35%, var(--royal-glow) 0%, var(--royal) 40%, transparent 100%);
   background-size: 22px 22px, 100% 100%;
 }
@@ -1133,7 +1262,7 @@ a.stat-card:active {
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 0.02em;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* Silver effect painted inside the letters */
@@ -1206,11 +1335,11 @@ a.stat-card:active {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .contact-line a {
-  color: var(--white);
+  color: var(--ink);
   text-decoration-color: rgba(255, 255, 255, 0.35);
   text-underline-offset: 3px;
 }
@@ -1276,7 +1405,7 @@ a.stat-card:active {
   flex-direction: column;
   gap: 0.5rem;
   margin: 0;
-  color: var(--white);
+  color: var(--ink);
   text-decoration: none;
   box-shadow: var(--shadow-md);
   transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
@@ -1298,7 +1427,7 @@ a.stat-card:active {
 
 .feature-card:hover,
 .feature-card:focus-visible {
-  color: var(--white);
+  color: var(--ink);
   border-color: var(--gold-soft);
   transform: translateY(-4px);
   box-shadow: var(--shadow-lg), var(--gold-glow);
@@ -1320,7 +1449,7 @@ a.stat-card:active {
 .feature-card h3 {
   margin: 0.25rem 0 0;
   font-size: var(--text-lg);
-  color: var(--silver);
+  color: var(--heading);
 }
 
 .feature-card p {
@@ -1339,7 +1468,7 @@ a.stat-card:active {
   border-radius: 12px;
   background: rgba(242, 193, 78, 0.10);
   border: 1px solid var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .icon-tile svg {
@@ -1398,7 +1527,7 @@ a.stat-card:active {
 }
 
 .date-badge-month {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   font-weight: 700;
   text-transform: uppercase;
@@ -1408,14 +1537,14 @@ a.stat-card:active {
   font-family: var(--font-serif);
   font-size: var(--text-xl);
   font-weight: 700;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* "12 spots left" / "Full" line */
 .spots {
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--white);
+  color: var(--ink);
 }
 
 /* ---------- Empty state ---------- */
@@ -1507,40 +1636,40 @@ a.stat-card:active {
 .btn-primary {
   background: var(--blue);
   border-color: var(--gold-soft);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 .btn-primary:hover {
   background: var(--blue-bright);
   border-color: var(--gold);
-  color: var(--white);
+  color: var(--on-dark);
   box-shadow: var(--shadow-md), var(--gold-glow);
 }
 
 /* Secondary actions are outlined */
 .btn-secondary {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.6);
-  color: var(--white);
+  border-color: var(--outline);
+  color: var(--ink);
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--white);
-  color: var(--white);
+  background: var(--tint-strong);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Red means "stop / cannot undo" and is used for nothing else */
 .btn-danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 .btn-danger:hover {
   background: var(--danger-dark);
   border-color: var(--danger-dark);
-  color: var(--white);
+  color: var(--on-dark);
 }
 
 /* Silver button for the hero */
@@ -1559,13 +1688,13 @@ a.stat-card:active {
 .btn-outline-light {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.85);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .btn-outline-light:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: var(--white);
-  color: var(--white);
+  background: var(--tint-strong);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 /* Small buttons inside table rows (still 36px tall) */
@@ -1585,12 +1714,16 @@ a.stat-card:active {
   white-space: nowrap;
 }
 
-.pill-draft { background: #E2E8F0; color: #334155; }
+.pill-draft,
+.pill-none { background: #E2E8F0; color: #334155; }
 .pill-pending,
 .pill-submitted { background: #FEF3C7; color: #92400E; }
-.pill-under-review { background: #DBEAFE; color: #1E3A8A; }
+.pill-under-review,
+.pill-saso-review { background: #DBEAFE; color: #1E3A8A; }
+.pill-returned { background: #FEF3C7; color: #92400E; }
 .pill-responded { background: #E0E7FF; color: #3730A3; }
 .pill-approved,
+.pill-active,
 .pill-resolved,
 .pill-completed { background: #DCFCE7; color: #166534; }
 .pill-rejected,
@@ -1633,7 +1766,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--tint-hover);
 }
 
 td a {
@@ -1701,7 +1834,7 @@ textarea {
   min-height: var(--tap);
   padding: 0.55rem 0.75rem;
   font: inherit;
-  color: var(--white);
+  color: var(--ink);
   background: var(--field);
   border: 1px solid var(--field-line);
   border-radius: 6px;
@@ -1710,7 +1843,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: #9AA6D6;
+  color: var(--placeholder);
 }
 
 input:hover,
@@ -1735,7 +1868,7 @@ textarea:focus {
 .form-group legend {
   padding: 0 0.35rem;
   font-weight: 600;
-  color: var(--silver);
+  color: var(--heading);
 }
 
 /* Checkbox beside its label */
@@ -1814,7 +1947,7 @@ textarea:focus {
 .flash-error {
   background: #FEE2E2;
   color: #991B1B;
-  border-color: #FCA5A5;
+  border-color: var(--danger-text);
 }
 
 .alert-info {
@@ -1845,7 +1978,7 @@ textarea:focus {
   background: linear-gradient(180deg, var(--night) 0%, var(--night-deep) 100%);
   border-top: 1px solid var(--gold-soft);
   box-shadow: 0 -1px 14px rgba(242, 193, 78, 0.12);
-  color: var(--white);
+  color: var(--ink);
 }
 
 .footer-grid {
@@ -1877,7 +2010,7 @@ textarea:focus {
 .site-footer h2 {
   margin: 0 0 0.75rem;
   font-family: var(--font-sans);
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: var(--text-sm);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1901,7 +2034,7 @@ textarea:focus {
 }
 
 .site-footer a {
-  color: var(--white);
+  color: var(--ink);
   text-decoration: underline;
   text-decoration-color: rgba(255, 255, 255, 0.35);
   text-underline-offset: 3px;
@@ -1909,7 +2042,7 @@ textarea:focus {
 }
 
 .site-footer a:hover {
-  color: var(--white);
+  color: var(--ink);
   text-decoration-color: var(--gold);
 }
 
@@ -1931,7 +2064,7 @@ textarea:focus {
   height: 20px;
   margin-top: 0.15rem;
   flex-shrink: 0;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 
 .footer-contact small {
@@ -1941,7 +2074,7 @@ textarea:focus {
 }
 
 .footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid var(--tint-strong);
 }
 
 .footer-bottom .container {
@@ -2000,7 +2133,7 @@ textarea:focus {
   display: grid;
   place-items: center;
   background: rgba(2, 5, 31, 0.65);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-xl);
   font-weight: 700;
 }
@@ -2074,7 +2207,7 @@ textarea:focus {
   flex-direction: column;
   gap: 0.25rem;
   margin-top: 0.75rem;
-  color: var(--white);
+  color: var(--ink);
 }
 
 .lightbox-count {
@@ -2093,7 +2226,7 @@ textarea:focus {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
-  color: var(--white);
+  color: var(--ink);
   font-weight: 600;
   text-decoration: none;
   transition: background var(--speed) ease;
@@ -2195,7 +2328,7 @@ a.poster-frame:hover {
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
   background: rgba(2, 5, 31, 0.8);
-  color: var(--white);
+  color: var(--on-dark);
   font-size: var(--text-sm);
   font-weight: 700;
 }
@@ -2329,6 +2462,1703 @@ a.poster-frame:hover {
   flex: 1 1 220px;
 }
 
+/* ---------- Concerns ---------- */
+/* Wide two-column layout: main content + help panel (uses the full container width) */
+.wide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* minmax: a wide table scrolls inside its card instead of widening the page */
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .wide-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .wide-aside {
+    position: sticky;
+    top: 90px;
+  }
+}
+
+.wide-split > .card,
+.wide-aside .card {
+  margin-bottom: 1rem;
+}
+
+.aside-title {
+  margin: 0 0 0.75rem;
+  font-size: var(--text-lg);
+}
+
+.section-gap-sm {
+  margin-top: 0.75rem;
+}
+
+/* List with gold check marks */
+.check-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-list li {
+  position: relative;
+  padding-left: 1.6rem;
+  color: var(--muted);
+}
+
+.check-list li::before {
+  content: "\2713";
+  position: absolute;
+  left: 0;
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+.check-list strong {
+  color: var(--ink);
+}
+
+/* Topic tiles: each is a <label> around a real radio button */
+.tile-picker {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.tile-picker legend {
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+@media (min-width: 700px) {
+  .tile-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.choice-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--tint);
+  cursor: pointer;
+  transition: border-color var(--speed) ease, background-color var(--speed) ease;
+}
+
+.choice-tile:hover {
+  border-color: var(--gold-soft);
+}
+
+/* The radio stays visible in the corner, so "chosen" never depends on colour alone */
+.choice-tile input {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--gold);
+}
+
+.choice-tile:has(input:checked) {
+  border-color: var(--gold);
+  background: rgba(242, 193, 78, 0.10);
+}
+
+.choice-tile:has(input:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.choice-title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.choice-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* The "keep my name private" option in its own box */
+.anon-box {
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1rem 0.1rem;
+  border: 1px dashed var(--gold-soft);
+  border-radius: var(--radius);
+  background: rgba(242, 193, 78, 0.05);
+}
+
+/* How it works: 4 numbered steps in a row */
+.how-steps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 600px) {
+  .how-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .how-steps {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.how-step {
+  position: relative;
+  margin-bottom: 0;
+}
+
+.how-step h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--text-base);
+}
+
+.how-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.how-number {
+  position: absolute;
+  top: 0.9rem;
+  right: 1rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--gold-soft);
+}
+
+.privacy-card h3 {
+  margin: 0.75rem 0 0.75rem;
+}
+
+/* Concern cards (hub + My concerns) */
+.concern-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.concern-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  align-items: start;
+  margin-bottom: 0;
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform var(--speed) ease, border-color var(--speed) ease;
+}
+
+.concern-card:hover {
+  color: var(--ink);
+  border-color: var(--gold-soft);
+  transform: translateY(-2px);
+}
+
+.concern-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.concern-card-side {
+  grid-column: 2;
+}
+
+@media (min-width: 700px) {
+  .concern-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .concern-card-side {
+    grid-column: auto;
+  }
+}
+
+.concern-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.concern-subject {
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+
+.new-reply {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--night-deep); /* dark text on gold: about 11:1 */
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.progress-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 28px);
+  gap: 4px;
+}
+
+.progress-bar span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.progress-bar span.is-on {
+  background: var(--gold);
+}
+
+.progress-text {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* My concerns: three summary numbers */
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.summary-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0;
+  padding: 0.85rem 1rem;
+}
+
+.empty-state-big {
+  padding: 3rem 1.25rem;
+}
+
+/* Steps laid out across the page on wide screens (one concern, tracking) */
+@media (min-width: 700px) {
+  .steps-wide .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0;
+  }
+
+  .steps-wide .step {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.4rem;
+  }
+
+  /* The joining line runs across instead of down */
+  .steps-wide .step:not(:last-child)::after {
+    left: calc(50% + 16px);
+    right: calc(-50% + 16px);
+    top: calc(0.3rem + 11px);
+    width: auto;
+    height: 2px;
+  }
+}
+
+/* Our reply: highlighted with a gold edge once there is one */
+.reply-card.has-reply {
+  border-left: 4px solid var(--gold);
+}
+
+.reply-head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.reply-head h2 {
+  margin: 0;
+}
+
+.reply-head .meta {
+  margin: 0.15rem 0 0;
+}
+
+.track-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem 1rem;
+  align-items: end;
+}
+
+@media (min-width: 600px) {
+  .track-form {
+    grid-template-columns: 1fr auto;
+  }
+
+  .track-form .form-field {
+    margin-bottom: 0;
+  }
+
+  /* Line the button up with the input, above the hint */
+  .track-form .btn {
+    margin-bottom: 1.6rem;
+  }
+}
+
+.result-heading {
+  margin-bottom: 1rem;
+}
+
+.result-heading h2 {
+  margin: 0;
+}
+
+.track-reply {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.track-reply h3 {
+  margin-top: 0;
+}
+
+/* ---------- Documents: resolutions ---------- */
+.reso-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 600px) {
+  .reso-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .reso-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.reso-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  padding: 0;
+  overflow: hidden;
+  transition: transform var(--speed) ease, border-color var(--speed) ease, box-shadow var(--speed) ease;
+}
+
+.reso-card:hover {
+  border-color: var(--gold-soft);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md), var(--gold-glow);
+}
+
+/* Square pubmat on top; the text in the pubmat must never be cropped */
+.reso-photo {
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: var(--field);
+  border-bottom: 3px solid var(--gold);
+}
+
+.reso-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.reso-photo-empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  color: var(--gold-text);
+}
+
+.reso-photo-empty svg {
+  width: 64px;
+  height: 64px;
+}
+
+.reso-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.reso-no {
+  margin: 0;
+  color: var(--gold-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.reso-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.4;
+}
+
+/* Resolution titles are long: show at most four lines on the card */
+.reso-title a {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.reso-title a:hover {
+  text-decoration: underline;
+}
+
+.reso-body .meta {
+  margin: 0;
+}
+
+.reso-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.6rem;
+}
+
+/* One resolution: pubmat beside the details */
+.reso-detail {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 900px) {
+  .reso-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 1.5rem;
+  }
+}
+
+.reso-detail-photo img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md);
+}
+
+.reso-detail-info {
+  margin-bottom: 0;
+  border-top: 3px solid var(--gold);
+}
+
+.reso-detail-title {
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+
+.reso-detail-sub {
+  font-size: var(--text-base);
+}
+
+/* Inline PDF viewer: wide screens only (phone browsers often cannot show PDFs in a page) */
+.pdf-viewer iframe {
+  display: block;
+  width: 100%;
+  height: 80vh;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+
+@media (max-width: 899px) {
+  .pdf-viewer {
+    display: none;
+  }
+}
+
+/* Financial report cards with a budget bar (the numbers are also written out) */
+.money-card h3 {
+  margin: 0.15rem 0 0.5rem;
+}
+
+.money-bar {
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+  appearance: none;
+}
+
+.money-bar::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 5px;
+}
+
+.money-bar::-webkit-progress-value {
+  background: var(--gold);
+  border-radius: 5px;
+}
+
+.money-bar::-moz-progress-bar {
+  background: var(--gold);
+  border-radius: 5px;
+}
+
+.money-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.money-figures strong {
+  color: var(--ink);
+}
+
+.doc-card h3 {
+  margin-top: 0.25rem;
+}
+
+/* Officer files page */
+.file-label {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-base);
+}
+
+.file-thumb {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  margin-bottom: 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+/* ---------- Financial reports: ledger tables ---------- */
+.ledger th,
+.ledger td {
+  font-size: var(--text-sm);
+}
+
+/* Row headers (item, product) read as normal text, not as small grey labels */
+.ledger tbody th {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: normal;
+  border-bottom-color: var(--line);
+}
+
+/* The item name spans its receipts, like the paper report */
+.ledger-item {
+  vertical-align: top;
+  background: rgba(242, 193, 78, 0.06);
+  border-right: 1px solid var(--line);
+}
+
+.ledger tfoot th,
+.ledger tfoot td {
+  border-top: 2px solid var(--gold);
+  border-bottom: 0;
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+  background: rgba(242, 193, 78, 0.08);
+}
+
+.ledger tfoot th {
+  text-align: right;
+}
+
+/* Draft report: the same ledger, but every cell is an input (the Treasurer types into the table) */
+.ledger-edit td {
+  padding: 0.3rem 0.35rem;
+  vertical-align: middle;
+}
+
+.ledger-edit input[type="text"],
+.ledger-edit input[type="date"] {
+  min-width: 6.5rem;
+  min-height: 38px;
+  padding: 0.35rem 0.5rem;
+  font-size: var(--text-sm);
+}
+
+.ledger-edit td.num input {
+  min-width: 6rem;
+  text-align: right;
+}
+
+.ledger-edit .row-num {
+  width: 2.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.ledger-edit .remove-col {
+  width: 4.5rem;
+  text-align: center;
+}
+
+.ledger-edit .remove-col input {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  accent-color: var(--danger);
+}
+
+/* New (blank) rows are a little lighter, so saved lines stand out */
+.ledger-edit .row-new td {
+  background: var(--tint);
+}
+
+/* A row with a mistake: red edge and number (the error list above says what is wrong) */
+.ledger-edit .row-error td {
+  background: rgba(198, 40, 40, 0.14);
+}
+
+.ledger-edit .row-error .row-num {
+  color: var(--danger-text);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.table-actions {
+  margin-top: 0.5rem;
+}
+
+/* Report sheet (new / edit): the heading is laid out like the published report's title */
+.sheet-heading {
+  align-items: flex-start;
+}
+
+.sheet-heading .form-field {
+  margin-bottom: 0.6rem;
+}
+
+.sheet-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Period start, period end and school year side by side on wider screens */
+.sheet-meta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 1rem;
+}
+
+@media (min-width: 700px) {
+  .sheet-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.report-sheet textarea {
+  min-height: 6rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* One-row forms (e.g. "Add an officer to the schedule"): fields line up at the TOP, so a hint
+   under one field does not push the other labels down */
+.line-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 0.75rem;
+  align-items: start;
+}
+
+@media (min-width: 700px) {
+  .line-form {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .line-form-wide {
+    grid-column: span 2;
+  }
+}
+
+.line-form-button {
+  margin-bottom: 1.1rem;
+}
+
+/* Annual budget card */
+.budget-card {
+  border-top: 3px solid var(--gold);
+}
+
+.budget-head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.budget-head h3 {
+  margin: 0;
+}
+
+.budget-head .meta {
+  margin: 0.15rem 0 0;
+}
+
+.budget-figures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 800px) {
+  .budget-figures {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.budget-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+/* Report cards: expenses, sales and net as small labelled chips */
+.money-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.money-chip {
+  display: inline-flex;
+  flex-direction: column;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+}
+
+.money-chip-label {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.money-chip-net {
+  border-color: var(--gold-soft);
+}
+
+/* Sales table beside the income summary */
+.report-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.report-split > .card {
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .report-split {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+
+.income-card {
+  border-top: 3px solid var(--gold);
+}
+
+.income-list {
+  margin: 0;
+}
+
+.income-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.income-list dt {
+  color: var(--muted);
+}
+
+.income-list dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ".income-list > .income-total" beats ".income-list > div", so no !important is needed */
+.income-list > .income-total {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-bottom: 0;
+  border-top: 2px solid var(--gold);
+}
+
+.income-total dt,
+.income-total dd {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* ---------- Permanent delete confirmation (President, C23) ---------- */
+.danger-card {
+  border-top: 3px solid var(--danger);
+}
+
+.lead-text {
+  margin: 0 0 1rem;
+  font-size: var(--text-lg);
+}
+
+.danger-card .alert ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+/* ---------- Videos (C21) ---------- */
+.video-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 800px) {
+  .video-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.video-figure {
+  margin: 0;
+}
+
+/* 16:9 box with a dark background, so tall phone videos are letterboxed, not stretched */
+.video-figure video,
+.video-admin-item video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #000;
+}
+
+.video-figure figcaption {
+  margin-top: 0.5rem;
+  font-weight: 600;
+}
+
+.video-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 800px) {
+  .video-form {
+    grid-template-columns: 1fr 1fr auto;
+  }
+
+  .video-form .btn {
+    margin-bottom: 2.6rem;
+  }
+}
+
+.video-admin-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-admin-item {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 700px) {
+  .video-admin-item {
+    grid-template-columns: 280px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.video-title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+/* ---------- Items and the borrowing log (Property Custodian, C19) ---------- */
+.item-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 700px) {
+  .item-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .item-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 0;
+  border-top: 3px solid var(--gold);
+}
+
+/* Not available: a muted red edge (the pill says it in words too) */
+.item-card-off {
+  border-top-color: var(--danger-text);
+}
+
+.item-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.item-name {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+}
+
+.item-card-head .meta {
+  margin: 0.15rem 0 0;
+}
+
+.item-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0;
+}
+
+.item-facts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem 1rem;
+  margin: 0;
+}
+
+.item-facts dt {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.item-facts dd {
+  margin: 0.1rem 0 0;
+}
+
+/* The last borrower gets the whole row */
+.item-facts > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.item-actions {
+  margin-top: auto;
+}
+
+/* Borrowing desk: one card per request or loan, with its form beside it on wide screens */
+.loan-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.loan-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .loan-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+  }
+}
+
+.loan-overdue {
+  border-left: 4px solid #FCA5A5;
+}
+
+.loan-main p {
+  margin: 0 0 0.25rem;
+}
+
+.loan-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.loan-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 0.75rem;
+  align-items: end;
+}
+
+@media (min-width: 600px) {
+  .loan-form {
+    grid-template-columns: 1fr 1.4fr auto;
+  }
+
+  .loan-form .btn {
+    margin-bottom: 1.1rem;
+  }
+}
+
+.last-borrower {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  background: rgba(242, 193, 78, 0.06);
+}
+
+.status-choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+/* ---------- About page ---------- */
+/* Header: SSC seal beside the title on wide screens (uses .photo-hero below) */
+.about-hero-inner {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.about-seal {
+  height: 96px;
+  filter: drop-shadow(0 0 18px rgba(242, 193, 78, 0.35));
+}
+
+@media (min-width: 800px) {
+  .about-hero-inner {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 2rem;
+  }
+
+  .about-seal {
+    height: 150px;
+  }
+}
+
+/* Mission and vision: two cards pulled up over the bottom of the header */
+.mv-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: -3.5rem;
+}
+
+@media (min-width: 800px) {
+  .mv-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.mv-card {
+  margin-bottom: 0;
+  border-top: 3px solid var(--gold);
+  box-shadow: var(--shadow-md);
+}
+
+.mv-card h2 {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.mv-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  color: var(--heading);
+}
+
+/* Goals: lettered cards (a, b, c...) in 2 columns */
+.goal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 800px) {
+  .goal-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.goal-card {
+  margin-bottom: 0;
+  transition: border-color var(--speed) ease, transform var(--speed) ease;
+}
+
+.goal-card:hover {
+  border-color: var(--gold-soft);
+  transform: translateY(-2px);
+}
+
+.goal-card p {
+  margin: 0.75rem 0 0;
+  line-height: 1.6;
+}
+
+.goal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.goal-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  color: var(--gold-text);
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Officers preview: initials in a circle (there are no officer photos, by design) */
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 900px) {
+  .team-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.team-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.team-avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 0.4rem;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
+  color: var(--on-dark);
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* When the avatar is a photo: crop to the face (the portraits are half-body, face near the top) */
+img.team-avatar {
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+/* ---------- Officer directory: portrait cards ---------- */
+.portrait-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 900px) {
+  .portrait-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.portrait-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  transition: transform var(--speed) ease, border-color var(--speed) ease, box-shadow var(--speed) ease;
+}
+
+.portrait-card:hover {
+  border-color: var(--gold-soft);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md), var(--gold-glow);
+}
+
+/* 3:4 frame, cropped from the top so faces are never cut off */
+.portrait-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
+  border-bottom: 3px solid var(--gold);
+}
+
+.portrait-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  transition: transform var(--speed) ease;
+}
+
+.portrait-card:hover .portrait-frame img {
+  transform: scale(1.04);
+}
+
+.portrait-initials {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  font-weight: 700;
+}
+
+.portrait-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 0.75rem 1rem;
+}
+
+.portrait-body .officer-position {
+  margin: 0;
+}
+
+.team-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.team-position {
+  color: var(--gold-text);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Dashboard ---------- */
+/* Hero: the latest event photo, darkened by a navy overlay so white text stays readable */
+.photo-hero {
+  position: relative;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(135deg, var(--royal) 0%, var(--night) 100%);
+}
+
+.photo-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The overlay sits between the photo and the text (about 10:1 contrast for white text) */
+.photo-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(2, 5, 31, 0.92) 0%, rgba(4, 10, 61, 0.78) 55%, rgba(4, 10, 61, 0.55) 100%);
+}
+
+.photo-hero-inner {
+  position: relative;
+  z-index: 1;
+  padding-top: 2.5rem;
+  padding-bottom: 5.5rem; /* room for the stat cards that overlap the bottom */
+}
+
+.photo-hero h1 {
+  margin: 0.5rem 0;
+  font-size: var(--text-display);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.hero-accent {
+  color: var(--gold-text); /* gold text on navy: about 9:1 */
+}
+
+.photo-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.dash-role {
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--gold-soft);
+  border-radius: 999px;
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+.photo-hero-lead {
+  margin: 0 0 1.25rem;
+  font-size: var(--text-lg);
+  color: var(--heading);
+}
+
+/* My numbers: three cards pulled up over the bottom of the hero */
+.dash-stats,
+.hero-overlap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: -3.5rem;
+}
+
+@media (min-width: 700px) {
+  .dash-stats,
+  .hero-overlap {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.dash-stat {
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: var(--shadow-md);
+}
+
+.dash-stat .stat-number,
+.dash-stat .stat-label {
+  display: block;
+}
+
+.icon-tile-sm {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.icon-tile-sm svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dash-task-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dash-caught-up {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.dash-caught-up p {
+  margin: 0;
+}
+
+/* Next event + quick actions side by side on wide screens */
+.dash-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+.dash-split > .card {
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .dash-split {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.dash-next {
+  border-top: 3px solid var(--gold);
+}
+
+.dash-next-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.dash-next h2 {
+  margin: 0.15rem 0 0.25rem;
+  font-size: var(--text-lg);
+}
+
+.dash-next h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.dash-next h2 a:hover {
+  text-decoration: underline;
+}
+
+.date-badge-lg {
+  width: 76px;
+  padding: 0.6rem 0;
+}
+
+.dash-countdown {
+  margin: 0;
+  color: var(--gold-text);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--text-sm);
+}
+
+.dash-going {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Quick actions: icon tiles in a 2- or 3-column grid */
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 520px) {
+  .quick-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 100%;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition: transform var(--speed) ease, border-color var(--speed) ease, background-color var(--speed) ease;
+}
+
+.quick-tile:hover {
+  color: var(--ink);
+  border-color: var(--gold);
+  background: rgba(242, 193, 78, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Latest news: a row of posters (2 columns on phones, 4 on wide screens) */
+.dash-news {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.dash-news > .card {
+  margin-bottom: 0;
+}
+
+@media (min-width: 900px) {
+  .dash-news {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.dash-news-card {
+  padding: 0.75rem;
+}
+
+.dash-news-card h3 {
+  font-size: var(--text-base);
+}
+
+.dash-news-empty {
+  display: grid;
+  place-items: center;
+}
+
+/* Event photos: one big photo + four small ones (4 x 2 grid); 2 columns on phones */
+.photo-strip {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 130px;
+  gap: 0.5rem;
+}
+
+@media (min-width: 700px) {
+  .photo-strip {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 150px;
+  }
+}
+
+.photo-strip-item {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.photo-strip-item:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.photo-strip-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--speed) ease;
+}
+
+.photo-strip-item:hover img {
+  transform: scale(1.05);
+}
+
+/* Event name on a dark strip at the bottom of each photo */
+.photo-strip-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5rem 0.6rem 0.45rem;
+  background: linear-gradient(transparent, rgba(2, 5, 31, 0.9));
+  color: var(--on-dark);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 /* ---------- Reduced motion (accessibility) ---------- */
 /* People who ask their device for less motion get no animations or transitions at all. */
 @media (prefers-reduced-motion: reduce) {
@@ -2357,7 +4187,2303 @@ a.poster-frame:hover {
   .back-link:hover span,
   .mosaic-tile:hover img,
   .mosaic-tile:focus-visible img,
-  .past-event-card:hover .event-cover img {
+  .past-event-card:hover .event-cover img,
+  .quick-tile:hover,
+  .goal-card:hover,
+  .concern-card:hover,
+  .reso-card:hover,
+  .portrait-card:hover,
+  .portrait-card:hover .portrait-frame img,
+  .photo-strip-item:hover img {
     transform: none;
   }
+}
+
+/* ---------- Office duty ---------- */
+/* Officer of the Day (C25): office code, avatars, Office Now photo row and CSS bar graphs.
+   Bar sizes come from the route as whole-number percentages (0-100) and are set with
+   style="width: N%" / style="height: N%" in EJS. No chart library, no JavaScript. */
+
+.office-code {
+  margin: 0.25rem 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--gold-text);
+}
+
+.office-code-card {
+  border-top: 3px solid var(--gold);
+}
+
+.office-code-card input[readonly] {
+  font-size: var(--text-sm);
+}
+
+/* Room above "Check-in link" and "Set your own code" (.file-label resets the top margin),
+   and a thin line so setting a new code reads as its own step */
+.office-code-card .file-label {
+  display: block;
+  margin-top: 1.25rem;
+}
+
+.office-code-card h3.file-label {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Avatar: the directory photo, or initials when there is none */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
+  color: var(--on-dark);
+  font-weight: 700;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.avatar-sm { width: 36px; height: 36px; font-size: var(--text-sm); }
+.avatar-lg { width: 96px; height: 96px; font-size: var(--text-xl); }
+
+/* On duty today: a gold ring (the "OOTD" label says it in words too) */
+.avatar-duty {
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 3px rgba(242, 193, 78, 0.2);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Check-in page */
+.check-in-card {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.check-in-who {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.check-in-who h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.check-in-status {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  background: rgba(242, 193, 78, 0.07);
+}
+
+.check-in-status p {
+  margin: 0;
+}
+
+/* Office Now: a row of round photos with first names */
+.presence-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.presence-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: 96px;
+  text-align: center;
+}
+
+.presence-item .avatar {
+  width: 72px;
+  height: 72px;
+  font-size: var(--text-lg);
+}
+
+.presence-name {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+/* Duty / Visit as a word on a small tag (not colour alone) */
+.tag-duty {
+  border-color: var(--gold);
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+/* Vertical bar chart: duties per month */
+.bar-chart-v {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  height: 200px;
+  padding: 0.5rem 0 0;
+  margin: 0;
+  list-style: none;
+  border-bottom: 2px solid var(--line);
+  overflow-x: auto;
+}
+
+.bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  flex: 1 0 44px;
+  height: 100%;
+}
+
+.bar-col-fill {
+  width: 100%;
+  max-width: 48px;
+  min-height: 2px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, var(--gold) 0%, #C99A2E 100%);
+}
+
+.bar-value {
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.bar-labels {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.bar-labels li {
+  flex: 1 0 44px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Horizontal bars: attendance rate of every scheduled officer */
+.bar-list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: auto 7rem minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.bar-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.bar-track {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 7px;
+  background: var(--blue);
+}
+
+.bar-fill-selected { background: var(--gold); }   /* the officer being viewed */
+.bar-fill-low { background: #F87171; }            /* below 60% (the number is always printed too) */
+
+.bar-row-value {
+  text-align: right;
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.bar-row-selected .bar-row-name {
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+/* Performance header: photo, name, role and schedule */
+.officer-head {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.officer-head h2 {
+  margin: 0;
+}
+
+.officer-head p {
+  margin: 0.2rem 0 0;
+}
+
+.performance-filter {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 0.75rem;
+  align-items: end;
+}
+
+@media (min-width: 800px) {
+  .performance-filter {
+    grid-template-columns: 2fr 1fr 1fr auto;
+  }
+
+  .performance-filter .btn {
+    margin-bottom: 1.1rem;
+  }
+}
+
+/* Office duty: tabs, page headings and the sample-design layout */
+.duty-tabs {
+  margin: 0 0 1.25rem;
+}
+
+.duty-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duty-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.duty-tabs a:hover {
+  border-color: var(--gold-soft);
+}
+
+/* The page you are on: gold edge AND aria-current (not colour alone) */
+.duty-tabs a[aria-current="page"] {
+  border-color: var(--gold);
+  background: rgba(242, 193, 78, 0.12);
+  color: var(--gold-text);
+}
+
+.duty-tab-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.duty-heading {
+  align-items: center;
+}
+
+.duty-updated {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Stat labels in small capitals, like the sample design */
+.duty-stats .stat-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.duty-stats .stat-card-active {
+  border-left: 4px solid var(--gold);
+}
+
+/* Something needs attention (late, missing): a red edge; the number says it too */
+.stat-card-warn {
+  border-left: 4px solid #F87171;
+}
+
+.presence-type {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.presence-type-duty {
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+.not-in-box {
+  margin-top: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed #FCA5A5;
+  border-radius: var(--radius);
+}
+
+.not-in-box h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-base);
+}
+
+.duty-table th[scope="col"] {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.duty-table tbody th {
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+  white-space: normal;
+}
+
+/* How long someone has been in: green text (about 9:1 on the card) */
+.time-in-office {
+  color: var(--ok-text);
+  font-weight: 700;
+}
+
+/* Office code: own code form */
+.code-form {
+  display: grid;
+  gap: 0;
+}
+
+.code-or {
+  margin: 0.5rem 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Performance: officer and period pickers beside the title */
+.perf-picker {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 520px;
+}
+
+.perf-custom summary {
+  cursor: pointer;
+  color: var(--link);
+  font-size: var(--text-sm);
+}
+
+.perf-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.perf-picker .btn {
+  justify-self: start;
+}
+
+.officer-card-head {
+  margin-bottom: 0;
+}
+
+/* Hours in the office: one bar split into duty (blue) and visits (gold) */
+.hours-total {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.hours-bar {
+  display: flex;
+  height: 18px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--line);
+}
+
+.hours-duty { background: linear-gradient(90deg, var(--blue) 0%, var(--blue-bright) 100%); }
+.hours-visit { background: linear-gradient(90deg, #E6B23E 0%, var(--gold) 100%); }
+
+.hours-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.legend-duty { background: var(--blue-bright); }
+.legend-visit { background: var(--gold); }
+
+/* Bars with a soft gradient, like the sample */
+.bar-col-fill { background: linear-gradient(180deg, var(--blue-bright) 0%, var(--blue) 100%); }
+.bar-fill { background: linear-gradient(90deg, var(--blue) 0%, var(--blue-bright) 100%); }
+.bar-fill-selected { background: linear-gradient(90deg, #C99A2E 0%, var(--gold) 100%); }
+.bar-fill-low { background: linear-gradient(90deg, #991B1B 0%, #EF4444 100%); }
+
+.bar-list .bar-row {
+  grid-template-columns: auto 8rem minmax(0, 1fr) 3.5rem;
+}
+
+@media (max-width: 599px) {
+  .bar-list .bar-row {
+    grid-template-columns: auto 5rem minmax(0, 1fr) 3rem;
+  }
+
+  .perf-dates {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Clean work dashboard ---------- */
+.dash {
+  padding-top: 1.5rem;
+}
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.dash-head h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.dash-head .meta {
+  margin: 0.25rem 0 0;
+}
+
+.dash-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Wide screens: all the cards (3 for students, 4 for officers) share one row evenly */
+@media (min-width: 800px) {
+  .dash-numbers {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+.dash-numbers .stat-card {
+  padding: 1rem 1.1rem;
+}
+
+.dash-numbers .stat-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.dash-panel {
+  margin-bottom: 1.25rem;
+}
+
+.dash-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dash-panel-title {
+  margin: 0 0 0.85rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Needs your attention: one row per task */
+.task-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.task-list li:first-child {
+  border-top: 0;
+}
+
+.task-icon {
+  color: var(--gold-text);
+}
+
+.task-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.task-label {
+  font-weight: 600;
+}
+
+.task-count {
+  min-width: 2rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--night-deep);                 /* dark on gold: about 11:1 */
+  font-weight: 700;
+  text-align: center;
+}
+
+.dash-all-done {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.dash-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+.dash-pair .dash-panel {
+  margin-bottom: 0;
+}
+
+@media (min-width: 800px) {
+  .dash-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.dash-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.dash-event p {
+  margin: 0 0 0.25rem;
+}
+
+.dash-event-title a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dash-event-title a:hover {
+  text-decoration: underline;
+}
+
+.dash-news-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-news-list li {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.dash-news-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.dash-news-list a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dash-news-list a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Officer sidebar ---------- */
+/* Shown or hidden with the "Menu" button in the header (saved in the session, no JavaScript).
+   nav.ejs opens .app-shell (plus .app-shell-open when shown) and foot.ejs closes it.
+   Hiding links is cosmetic: every /manage router still checks the role. */
+.app-shell {
+  display: block;
+}
+
+.app-content {
+  min-width: 0;
+}
+
+/* The wide-screen sidebar only exists when it is switched on */
+.app-sidebar .side-nav {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .app-shell-open {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .app-shell-open .app-sidebar {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    background: var(--sidebar-bg);
+  }
+
+  .app-shell-open .app-sidebar .side-nav {
+    display: block;
+    padding: 1.25rem 0.75rem 2rem;
+  }
+}
+
+/* The sidebar Menu button in the header (1024px and up, like the full top menu; smaller screens use "My tools") */
+.sidebar-toggle {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .sidebar-toggle {
+    display: block;
+    margin: 0 0.75rem 0 0;
+  }
+}
+
+.sidebar-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-toggle button:hover {
+  border-color: var(--gold-soft);
+}
+
+.sidebar-toggle button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold-text);
+}
+
+/* Phones and tablets: a "My tools" box at the top that opens without JavaScript */
+.side-nav-mobile {
+  margin: 0.75rem 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.side-nav-mobile summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 1rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.side-nav-mobile .side-nav-list {
+  padding: 0 0.75rem 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .side-nav-mobile {
+    display: none;
+  }
+}
+
+.side-nav-who {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.side-nav-who .side-nav-label {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-nav-who strong {
+  color: var(--ink);
+}
+
+.side-nav-who .side-nav-label span {
+  color: var(--gold-text);
+  font-size: var(--text-sm);
+}
+
+.side-nav-initials {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(135deg, var(--royal-glow) 0%, var(--night) 100%);
+  color: var(--on-dark);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.side-nav-group {
+  margin: 1rem 0 0.35rem;
+  padding: 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.side-nav ul,
+.side-nav-list ul {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side-nav a,
+.side-nav-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 40px;
+  padding: 0 0.6rem;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.side-nav a:hover,
+.side-nav-list a:hover {
+  background: var(--tint-hover);
+}
+
+/* The page you are on: gold edge and background AND aria-current (not colour alone) */
+.side-nav a[aria-current="page"],
+.side-nav-list a[aria-current="page"] {
+  border-left-color: var(--gold);
+  background: rgba(242, 193, 78, 0.12);
+  color: var(--gold-text);
+}
+
+.side-nav-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Alignment fixes ---------- */
+/* The coloured part of a horizontal bar is a <span>: inline elements ignore width and height,
+   so it must be a block to show its width (the attendance bars were empty without this) */
+.bar-fill {
+  display: block;
+}
+
+/* Officer Performance: pickers in one row (officer, period, View), custom dates below,
+   and the title lined up with the bottom of the row instead of floating in the middle */
+.duty-heading {
+  align-items: flex-end;
+}
+
+@media (min-width: 900px) {
+  .perf-picker {
+    max-width: 640px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .perf-picker .perf-custom {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .perf-picker .btn {
+    grid-column: 3;
+    grid-row: 1;
+    min-height: 44px;
+  }
+}
+
+/* Header between 1024px (where the desktop menu starts) and 1279px: the logo, 7 links, Log out
+   and My dashboard did not fit on one line, so the end of the menu dropped to a second line.
+   Here the menu stays on one line: smaller gaps and text, no college name under the logo,
+   and the officer Menu button shows only its icon (its words stay for screen readers). */
+.site-nav .nav-user {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .header-inner {
+    gap: 0.75rem 1rem;
+  }
+
+  .nav-desktop ul {
+    flex-wrap: nowrap;
+    gap: 0 0.75rem;
+  }
+
+  .nav-desktop a,
+  .nav-desktop .link-button {
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .nav-desktop .nav-user {
+    gap: 0.75rem;
+  }
+
+  .wordmark-sub {
+    display: none;
+  }
+
+  .sidebar-toggle {
+    margin-right: 0.25rem;
+  }
+
+  .sidebar-toggle-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* With the officer Menu button there are three items in the header; the logo stays next to the
+   button instead of floating to the middle */
+.header-inner .brand {
+  margin-right: auto;
+}
+
+/* ---------- Services: one page per service (C26) ---------- */
+.service-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+@media (min-width: 800px) {
+  .service-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.service-card h2 {
+  margin: 0.25rem 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  color: var(--heading);
+}
+
+.service-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The "Pick a day" / "See items" link sits at the same height in all three cards */
+.service-card .card-link {
+  margin-top: auto;
+}
+
+/* Steps across the top of a service page: 1 done, 2 current, 3 next */
+.steps-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.steps-bar li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.steps-bar li span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.steps-bar li.current {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.steps-bar li.current span {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--night-deep);
+}
+
+.steps-bar li.done span {
+  border-color: var(--blue-bright);
+  background: var(--blue);
+  color: var(--on-dark);
+}
+
+/* A button that cannot be used: shown for layout, hidden from screen readers */
+.btn.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.btn-link {
+  color: var(--link);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Appointment calendar ---------- */
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* minmax: a wide table scrolls inside its card instead of widening the page */
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 1000px) {
+  .booking-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 1.5rem;
+  }
+}
+
+.calendar-card {
+  margin-bottom: 0;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cal-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.cal-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cal-key {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 3px;
+}
+
+.cal-key-open { background: rgba(53, 87, 240, 0.35); border: 1px solid var(--blue-bright); }
+.cal-key-closed { background: var(--tint); border: 1px solid var(--line); }
+.cal-key-today { border: 2px solid var(--gold); }
+
+.cal {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.cal th {
+  padding: 0.25rem 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.cal td {
+  padding: 0;
+  vertical-align: top;
+  border: 0;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-height: 3.25rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.cal-num {
+  font-weight: 700;
+  font-size: var(--text-base);
+  line-height: 1.2;
+}
+
+.cal-open {
+  background: rgba(53, 87, 240, 0.22);
+  border-color: rgba(53, 87, 240, 0.7);
+  color: var(--ink);
+  transition: transform var(--speed) ease, background var(--speed) ease, border-color var(--speed) ease;
+}
+
+.cal-open:hover {
+  background: rgba(53, 87, 240, 0.4);
+  border-color: var(--gold-soft);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.cal-selected,
+.cal-selected:hover {
+  background: var(--blue);
+  color: var(--on-dark);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-soft);
+}
+
+.cal-closed {
+  background: var(--tint);
+  color: var(--muted);
+}
+
+.cal-closed .cal-num {
+  opacity: 0.6;
+}
+
+.cal-note {
+  color: var(--muted);
+}
+
+/* Today: a gold ring on the day number */
+.cal-today .cal-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+}
+
+.cal-ootd {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.cal-ootd-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-booked {
+  margin-top: auto;
+  color: var(--gold-text);
+  font-size: 0.75rem;
+}
+
+/* Phones: seven columns are narrow, so a day shows only its number (names are in the side box) */
+@media (max-width: 699px) {
+  .cal {
+    border-spacing: 2px;
+  }
+
+  .cal-day {
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.1rem;
+  }
+
+  .cal-ootd,
+  .cal-note,
+  .cal-booked {
+    display: none;
+  }
+}
+
+@media (min-width: 700px) {
+  .cal-day {
+    min-height: 5.5rem;
+  }
+}
+
+.booking-aside .card {
+  border-top: 3px solid var(--gold);
+}
+
+.booking-aside h2 {
+  margin: 0 0 0.75rem;
+  font-size: var(--text-lg);
+}
+
+.booking-card .eyebrow {
+  margin-bottom: 0.25rem;
+}
+
+.ootd-title {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ootd-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ootd-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.ootd-list .meta {
+  display: block;
+}
+
+.booked-line {
+  margin: 0 0 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.booking-card .btn-primary {
+  width: 100%;
+  justify-content: center;
+}
+
+.change-day {
+  display: block;
+  margin-top: 0.75rem;
+  text-align: center;
+}
+
+.weekly-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-list li {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.weekly-list li:last-child {
+  border-bottom: 0;
+}
+
+.weekly-day {
+  font-weight: 700;
+}
+
+.weekly-list li.is-off .weekly-day {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* ---------- Item photos and the borrowing catalog (C27) ---------- */
+.item-photo {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+}
+
+.item-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No photo yet: a plain box icon and the words, so the card keeps its shape */
+.item-photo-blank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.item-photo-blank svg {
+  width: 2.25rem;
+  height: 2.25rem;
+  opacity: 0.6;
+}
+
+.item-photo-sm {
+  width: 96px;
+  flex: 0 0 96px;
+  aspect-ratio: 1;
+}
+
+.item-photo-sm .item-photo-blank {
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.item-photo-sm .item-photo-blank svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.catalog-count {
+  margin: 0 0 0.75rem;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 560px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1200px) {
+  .catalog-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  transition: transform var(--speed) ease, box-shadow var(--speed) ease;
+}
+
+.catalog-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+/* The photo fills the top of the card, edge to edge */
+.catalog-card .item-photo {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.catalog-card-off .item-photo img {
+  filter: grayscale(0.8);
+  opacity: 0.6;
+}
+
+.catalog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+}
+
+.catalog-body .meta {
+  margin: 0;
+}
+
+.catalog-action {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+/* Borrow page: the item on the left, the form on the right */
+.borrow-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* minmax: a wide table scrolls inside its card instead of widening the page */
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .borrow-layout {
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+.borrow-layout .card {
+  margin-bottom: 0;
+}
+
+.borrow-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.borrow-item h2,
+.borrow-item p {
+  margin: 0;
+}
+
+/* Custodian item cards: photo on top, edge to edge */
+.item-card-photo .item-photo {
+  margin: -1.25rem -1.25rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+/* Item form: the current photo beside the file field */
+.item-photo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.item-photo-field > div:last-child {
+  flex: 1 1 14rem;
+}
+
+/* Item history heading: the thumbnail, then the title (the title takes the space) */
+.item-heading {
+  align-items: center;
+}
+
+/* div.item-photo beats ".page-heading > div:first-child", which would stretch the thumbnail */
+.page-heading.item-heading > div.item-photo {
+  flex: 0 0 96px;
+}
+
+.item-heading > div:nth-child(2) {
+  flex: 1 1 18rem;
+}
+
+.detail-photo {
+  margin-bottom: 1rem;
+}
+
+/* ---------- Round 2: organizations (C28) ---------- */
+
+/* Privacy summary on the registration form (RA 10173) */
+.notice {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+}
+
+.notice p { margin: 0; }
+
+/* A checkbox with its label on the same line */
+.form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.form-check input {
+  width: auto;
+  margin-top: 0.25rem;
+}
+
+.form-check label { margin: 0; font-weight: 500; }
+
+/* Organization directory: search form, then a grid of cards */
+.org-search {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (min-width: 700px) {
+  .org-search { grid-template-columns: 2fr 1fr auto; }
+}
+
+.org-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 700px) {
+  .org-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1000px) {
+  .org-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+.org-grid > li { display: flex; }
+
+.org-card {
+  flex: 1;
+}
+
+.org-card h2 { margin: 0; font-size: var(--text-lg); color: var(--heading); }
+
+.org-acronym {
+  align-self: flex-start;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--night);
+  border: 1px solid var(--gold-soft);
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.org-card-text { margin: 0; color: var(--muted); }
+
+.org-membership {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+}
+
+/* Sidebar: which organization's officer pages to work in */
+.org-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+}
+
+.org-switcher label { margin: 0; font-size: var(--text-sm); }
+
+.org-switcher select { width: auto; flex: 1; min-width: 6rem; }
+
+/* Long text pages such as the privacy notice */
+.prose h2 { margin-top: 1.5rem; font-size: var(--text-lg); color: var(--heading); }
+
+.prose ul { padding-left: 1.25rem; }
+
+/* Bar sizes for the office duty charts (style="" is blocked by the Content-Security-Policy) */
+.pct-0 { --pct: 0%; }
+.pct-5 { --pct: 5%; }
+.pct-10 { --pct: 10%; }
+.pct-15 { --pct: 15%; }
+.pct-20 { --pct: 20%; }
+.pct-25 { --pct: 25%; }
+.pct-30 { --pct: 30%; }
+.pct-35 { --pct: 35%; }
+.pct-40 { --pct: 40%; }
+.pct-45 { --pct: 45%; }
+.pct-50 { --pct: 50%; }
+.pct-55 { --pct: 55%; }
+.pct-60 { --pct: 60%; }
+.pct-65 { --pct: 65%; }
+.pct-70 { --pct: 70%; }
+.pct-75 { --pct: 75%; }
+.pct-80 { --pct: 80%; }
+.pct-85 { --pct: 85%; }
+.pct-90 { --pct: 90%; }
+.pct-95 { --pct: 95%; }
+.pct-100 { --pct: 100%; }
+.bar-col-fill { height: var(--pct, 0%); }
+.bar-fill,
+.hours-duty,
+.hours-visit { width: var(--pct, 0%); }
+
+/* A destructive action asks once more without JavaScript: <details class="confirm"> (heuristic 5) */
+.confirm {
+  display: inline-block;
+}
+
+.confirm > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.confirm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.confirm-box {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.confirm-box p {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-sm);
+}
+
+/* Home page: the number of recognized organizations, where the SSC seal used to be */
+.hero-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 1.25rem 2rem;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  background: rgba(2, 5, 31, 0.45);
+  box-shadow: var(--gold-glow);
+}
+
+.hero-stat-number {
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  line-height: 1;
+  color: var(--gold-text);
+}
+
+.hero-stat-label {
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--heading);
+}
+
+@media (min-width: 800px) {
+  .hero-stat { grid-area: seal; justify-self: center; }
+}
+
+.org-card h3 { margin: 0; font-size: var(--text-lg); color: var(--heading); }
+
+/* Header link to the notifications inbox, with the unread number (FR-NOT-02) */
+.nav-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  color: var(--ink);
+}
+
+.nav-bell svg {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-badge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+/* The inbox */
+.notification-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.85rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-list li:last-child {
+  border-bottom: 0;
+}
+
+.notification-list .meta {
+  margin-left: auto;
+}
+
+.notification-unread a,
+.notification-unread span:not(.pill):not(.meta) {
+  font-weight: 700;
+}
+
+/* ---------- Calendar (FR-CAL-01) ---------- */
+.calendar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1rem;
+}
+
+.calendar-month {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--heading);
+}
+
+.calendar-grid table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.calendar-grid th {
+  padding: 0.5rem;
+  text-align: center;
+}
+
+.calendar-grid abbr {
+  text-decoration: none;
+}
+
+.calendar-grid td {
+  height: 7rem;
+  padding: 0.35rem;
+  vertical-align: top;
+  border: 1px solid var(--line);
+}
+
+.calendar-outside {
+  opacity: 0.45;
+}
+
+.calendar-today {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+.calendar-day {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.calendar-event {
+  display: block;
+  margin-top: 0.3rem;
+  padding: 0.25rem 0.35rem;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.calendar-event:hover {
+  background: var(--panel-top);
+}
+
+.calendar-cancelled {
+  border-left-color: var(--danger);
+  text-decoration: line-through;
+}
+
+.calendar-time,
+.calendar-org {
+  display: block;
+  color: var(--muted);
+}
+
+/* Phones: the list instead of the grid (a 7-column table is too narrow to read) */
+.calendar-agenda {
+  display: none;
+}
+
+@media (max-width: 799px) {
+  .calendar-grid,
+  .calendar-empty-note {
+    display: none;
+  }
+
+  .calendar-agenda {
+    display: block;
+  }
+}
+
+/* ---------- Attendance, evaluations, certificate (F2) ---------- */
+.attendance-code {
+  margin: 0.5rem 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--gold-text);
+  text-align: center;
+}
+
+.attend-form .form-field input {
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+/* One evaluation question: its wording, a bar, the average */
+.eval-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+@media (max-width: 599px) {
+  .eval-row { grid-template-columns: 1fr 2.5rem; }
+  .eval-row > span:first-child { grid-column: 1 / -1; }
+}
+
+.rating {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.rating legend {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.rating-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Each choice is a 44px box (WCAG target size); the radio stays visible and focusable */
+.rating-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.rating-choice input {
+  width: auto;
+  margin: 0;
+}
+
+.certificate {
+  max-width: 760px;
+  margin: 1.5rem auto;
+  padding: 3rem 2rem;
+  border: 3px double var(--gold);
+  border-radius: var(--radius);
+  background: #FFFFFF;
+  color: #1A1A1A;
+  text-align: center;
+}
+
+.certificate-org { margin: 0; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.certificate-school { margin: 0 0 1.5rem; font-size: var(--text-sm); }
+.certificate-title { margin: 0 0 1.5rem; font-family: var(--font-serif); font-size: var(--text-xl); color: #0B2E59; }
+.certificate-line { margin: 0.25rem 0; }
+.certificate-name { margin: 0.75rem 0; font-family: var(--font-serif); font-size: var(--text-xl); font-weight: 700; }
+.certificate-event { margin: 0.5rem 0; font-size: var(--text-lg); font-weight: 700; }
+.certificate-meta { margin-top: 2rem; font-size: var(--text-sm); color: #4A5568; }
+
+/* Printing a certificate or a report: only the content, on white paper */
+@media print {
+  .site-header, .site-footer, .app-sidebar, .no-print, .flash, .skip-link {
+    display: none !important;
+  }
+
+  body { background: #FFFFFF; color: #1A1A1A; }
+  .certificate { margin: 0 auto; border-color: #B8860B; }
+}
+
+/* Membership dues: the amount and date side by side in a table cell */
+.dues-form input[name="amount"] { width: 7rem; }
+.dues-form input[type="date"] { width: auto; }
+
+/* Organization logos (FR-DIR-01): square, on a white tile so dark logos stay visible */
+.org-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: #FFFFFF;
+  padding: 4px;
+}
+
+.org-logo-preview { margin-bottom: 1rem; }
+.org-logo-preview .org-logo { width: 96px; height: 96px; }
+
+.org-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.org-title h1 { margin: 0; }
+
+/* ---------- One organization's menu bar (C46) ----------
+   Under the SASO header on every page of one organization. Scrolls sideways on a phone
+   instead of wrapping into many lines. No transitions, so nothing to switch off for reduced motion. */
+.org-bar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.org-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.org-bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  color: var(--heading);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.org-bar .org-logo { width: 32px; height: 32px; padding: 2px; }
+.org-bar .org-acronym { align-self: center; padding: 0.1rem 0.4rem; font-size: var(--text-sm); }
+.org-bar-name .org-acronym { display: none; }   /* the acronym is already printed beside it */
+
+.org-bar nav { min-width: 0; }
+
+.org-bar-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.org-bar-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.org-bar-links a:hover { border-bottom-color: var(--gold-soft); }
+.org-bar-links a[aria-current="page"] { border-bottom-color: var(--gold); color: var(--gold-text); }
+
+/* ---------- My organizations (C48) ---------- */
+.my-orgs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 768px) { .my-orgs { grid-template-columns: 1fr 1fr; } }
+.my-org h2 { font-size: var(--text-lg); margin: 0 0 0.25rem; }
+
+/* ---------- SASO dashboard charts (C53) ----------
+   One series each, so one hue: --chart-1 was checked with the dataviz validator against the card
+   (#0C1868): lightness band and 3:1 contrast pass. Thin columns (24px), 4px rounded data end,
+   square at the baseline. Numbers are text in text colors, never the bar color. */
+/* --chart-1 is set in the dark and light palettes at the top of this file */
+.saso-chart .bar-col-fill {
+  max-width: 24px;
+  border-radius: 4px 4px 0 0;
+  background: var(--chart-1);
+}
+.saso-chart.bar-chart-v { gap: 2px; height: 160px; border-bottom-width: 1px; }
+.saso-chart .bar-col { flex: 1 0 20px; }
+.saso-chart-labels { gap: 2px; }
+.saso-chart-labels li { flex: 1 0 20px; }
+.saso-bar-row { grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem; }
+.saso-chart .bar-track { height: 12px; border-radius: 0 4px 4px 0; }
+.saso-chart .bar-fill { border-radius: 0 4px 4px 0; background: var(--chart-1); }
+
+/* ==========================================================================
+   UI polish (C63): layout fixes found by checking screenshots of every main page.
+   Plain CSS only; nothing here moves the header or the navigation.
+   ========================================================================== */
+
+/* 1. Home hero: the buttons belong under the text they answer, not under the number on the right */
+@media (min-width: 800px) {
+  .hero-home {
+    grid-template-areas:
+      "text seal"
+      "cta  seal";
+    row-gap: 1.5rem;
+  }
+
+  .hero-home .hero-cta {
+    justify-self: start;
+    align-self: start;
+  }
+}
+
+/* 2. Feature cards fill the row whatever their number (3 for visitors, more when logged in),
+      so no empty gap is left on the right. Mobile keeps its swipe row (div.swipe-row wins). */
+@media (min-width: 1000px) {
+  .feature-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+/* 3. Forms: a little wider, and fields wrap to a new line instead of squeezing their help text
+      into a narrow strip (e.g. "New event": Date / Start time / End time). */
+.form-card,
+.form-page {
+  max-width: 760px;
+}
+
+@media (min-width: 600px) {
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    column-gap: 1rem;
+  }
+}
+
+/* 4. Number cards: no card left alone on its own row.
+      Wide screens fit every card in one row; on phones an odd last card spans the full width. */
+@media (min-width: 1000px) {
+  .card-grid:has(> .stat-card) {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 799px) {
+  .dash-numbers > .stat-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .dash-numbers .stat-label {
+    letter-spacing: 0.03em;
+  }
+}
+
+/* 5. SASO inbox filters: the "Show" button sits on the same line as the fields on wide screens */
+@media (min-width: 1000px) {
+  .inbox-filters {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .inbox-filters .form-row {
+    flex: 1;
+  }
+
+  .inbox-filters .form-field {
+    margin-bottom: 0;
+  }
+
+  .inbox-filters > .action-row {
+    padding-top: 1.9rem;   /* the height of a label, so the button lines up with the inputs */
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
+/* 6. Compliance bars: ".bar-list .bar-row" (4 columns) was more specific than ".saso-bar-row"
+      (3 columns), so the bars started at different places. Same specificity + later = wins. */
+.bar-list .saso-bar-row {
+  grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem;
+}
+
+@media (max-width: 599px) {
+  .bar-list .saso-bar-row {
+    grid-template-columns: 5rem minmax(0, 1fr) 3rem;
+  }
+}
+
+/* 7. Tables: the row under the pointer is tinted, so a long row is easier to follow */
+.table-wrap tbody tr {
+  transition: background-color var(--speed);
+}
+
+.table-wrap tbody tr:hover {
+  background-color: var(--row-hover, rgba(30, 90, 168, 0.06));
+}
+
+/* ==========================================================================
+   Venue scheduling (C64): each venue's open days and hours, and its month schedule
+   ========================================================================== */
+.venue-card-title { margin: 0.25rem 0 0.5rem; font-size: var(--text-lg); color: var(--heading); }
+
+.venue-rules-list { margin: 0 0 0.75rem; }
+.venue-rules-list div { display: flex; gap: 0.5rem; }
+.venue-rules-list dt { min-width: 3.5rem; font-weight: 600; color: var(--heading); }
+.venue-rules-list dd { margin: 0; color: var(--muted); }
+
+/* Under the venue field of the event form */
+.venue-rules { margin: -0.25rem 0 1.1rem; padding: 0.75rem 1rem; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: var(--radius); }
+.venue-rules p { margin: 0 0 0.35rem; }
+.venue-rules ul { margin: 0 0 0.35rem; padding-left: 1.1rem; }
+
+/* Day checkboxes of the SASO venue form */
+.day-picker { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem 0.9rem 0.75rem; }
+.day-picker legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
+.day-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.35rem 0.75rem; }
+.day-picker .check-label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 400; line-height: 1.4; }
+.day-picker .check-label input { margin: 0; width: auto; }
+
+/* Status words with a soft tint (never colour alone): pending = amber, closed = grey (palette §8a) */
+.venue-tag { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; }
+.venue-tag-hold { background: #FEF3C7; color: #92400E; }
+.venue-tag-closed { background: #E2E8F0; color: #334155; }
+.calendar-grid td.venue-closed { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(148, 163, 184, 0.12) 8px 16px); }
+.calendar-event.venue-hold { border-left-color: #D97706; }
+
+/* ==========================================================================
+   Accreditation documents and tracker (C65)
+   ========================================================================== */
+.alert-warning { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+
+.doc-list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.doc-row { padding: 0.85rem 0; border-top: 1px solid var(--line); }
+.doc-row:first-child { border-top: 0; }
+.doc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.doc-head .form-check { margin: 0; }
+.doc-name { font-weight: 600; color: var(--heading); }
+.doc-row .meta { margin: 0.3rem 0 0; }
+
+/* Upload form under each document: file, optional date, button on one line when there is room */
+.doc-upload { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin-top: 0.6rem; }
+.doc-upload .form-field { flex: 1 1 12rem; margin-bottom: 0; }
+.doc-upload label { font-size: var(--text-sm); }
+
+/* Document states: a word plus a soft tint (palette §8a), never colour alone */
+.doc-tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.doc-tag-missing, .doc-tag-expired { background: #FEE2E2; color: #991B1B; }
+.doc-tag-uploaded { background: #DBEAFE; color: #1E3A8A; }
+.doc-tag-accepted { background: #DCFCE7; color: #166534; }
+.doc-tag-expiring { background: #FEF3C7; color: #92400E; }
+
+.tracker-list { margin: 0; padding: 0; list-style: none; }
+.tracker-list li { margin: 0.15rem 0; }
+.tracker-summary { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tracker-details { margin-top: 0.35rem; font-size: var(--text-sm); }
+.tracker-details summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+.tracker-list { margin-top: 0.3rem; }
+
+/* ==========================================================================
+   Organization cover photo (C66)
+   ========================================================================== */
+.org-cover { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; margin: 0.75rem 0 1rem; border-radius: var(--radius); border: 1px solid var(--line); }
+.org-cover-preview { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; margin-bottom: 0.75rem; border-radius: var(--radius); }
+
+/* Radio choices in a light box (C67, violation type): the radios get their natural size, centred on the label */
+.choice-group { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.9rem 0.6rem; }
+.choice-group legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
+.choice-group .form-check { align-items: center; margin: 0.2rem 0; }
+.choice-group .form-check input { margin: 0; width: 1.05rem; height: 1.05rem; padding: 0; flex: none; }
+.doc-tag-draft { background: #E2E8F0; color: #334155; }   /* draft (palette §8a), C69 */
+
+/* ==========================================================================
+   Statistics and ranking (C70)
+   ========================================================================== */
+.rank-total { display: flex; align-items: center; gap: 0.6rem; }
+.rank-number { min-width: 2rem; text-align: right; }
+.rank-total .bar-track { flex: none; width: 5rem; }
+.formula { margin: 0; }
+.formula div { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.formula div:first-child { border-top: 0; }
+.formula dt { font-weight: 600; color: var(--heading); }
+.formula dd { margin: 0.15rem 0 0; color: var(--muted); }
+
+/* Organization Overview (C71): mission and vision side by side, key facts beside them */
+.overview-intro { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+@media (min-width: 900px) { .overview-intro { grid-template-columns: 1fr 1fr 0.8fr; } }
+.overview-intro .mv-card h2, .facts-card h2 { margin-top: 0.5rem; font-size: var(--text-lg); }
+.facts-card .details { margin: 0 0 0.75rem; }
+.facts-card .details div { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.facts-card .details div:first-child { border-top: 0; }
+.facts-card dt { color: var(--muted); }
+.facts-card dd { margin: 0; text-align: right; font-weight: 600; color: var(--heading); }
+/* Overview: shorter mission/vision text than the About page; facts as plain rows; nothing wider than the screen */
+.overview-intro > * { min-width: 0; }
+.overview-intro .mv-text { font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.6; color: var(--ink); }
+.facts-card .details { display: block; }
+.facts-card dd { overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Organization header (C71): logo | name + description | join. Stacks on phones.
+   ========================================================================== */
+.org-hero { display: grid; grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 1rem; padding: 1.5rem; margin-top: 0.75rem; border-top: 3px solid var(--gold); }
+.org-hero-logo img { display: block; width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.25)); }
+.org-hero-acronym { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: var(--navy); color: var(--gold); font-weight: 700; font-size: 1.1rem; text-align: center; padding: 0.5rem; overflow-wrap: anywhere; }
+.org-hero-text { min-width: 0; }
+.org-hero-text .eyebrow { margin: 0 0 0.35rem; }
+.org-hero-code { display: inline-block; margin-right: 0.35rem; padding: 0.05rem 0.5rem; border: 1px solid var(--gold); border-radius: 999px; letter-spacing: 0.04em; }
+.org-hero-name { margin: 0; font-size: clamp(1.45rem, 1.05rem + 1.5vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
+.org-hero-lead { margin: 0.6rem 0 0; color: var(--muted); max-width: 62ch; }
+.org-hero-action .org-membership { margin: 0; }
+@media (min-width: 760px) {
+  .org-hero { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; text-align: left; align-items: center; gap: 1.5rem; padding: 1.75rem 2rem; }
+  .org-hero-lead { margin-left: 0; }
+}
+
+/* Keyword search with ONE field (News, Events; partials/list-search.ejs): input and a normal-size
+   button on the same line, the button level with the input (not with the hint below it).
+   Filters with two or more fields keep the ".org-search" grid above. */
+.org-search:not(:has(> .form-field ~ .form-field)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.75rem;
+}
+.org-search:not(:has(> .form-field ~ .form-field)) > .form-field { flex: 1 1 18rem; margin-bottom: 0; }
+.org-search:not(:has(> .form-field ~ .form-field)) > .btn { flex: none; width: auto; margin-top: 1.9rem; }
+.org-search:not(:has(> .form-field ~ .form-field)) > .text-link { align-self: center; margin-top: 1.9rem; }
+@media (max-width: 599px) {
+  .org-search:not(:has(> .form-field ~ .form-field)) > .btn { margin-top: 0; }
 }

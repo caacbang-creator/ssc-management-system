@@ -4,11 +4,11 @@
 <%
   // Buttons shown here are a convenience only - every action is checked again on the server
   const e = event;
-  const canWrite = ['pro', 'president'].includes(currentUser.role);
-  const canReview = ['vp_internal', 'president'].includes(currentUser.role);
-  const flow = ['draft', 'pending', 'published', 'completed'];
+  const canWrite = ['pro', 'president'].includes(orgPosition);
+  const canReview = ['vp_internal', 'president'].includes(orgPosition);
+  const flow = ['draft', 'pending', 'saso_review', 'published', 'completed'];
   const stopped = e.status === 'cancelled';
-  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'Published', 'Completed'];
+  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'With SASO', 'Published', 'Completed'];
   const current = stopped ? 2 : flow.indexOf(e.status);
 %>
 
@@ -18,7 +18,7 @@
   <div class="page-heading">
     <div>
       <h1><%= e.title %></h1>
-      <p class="page-lead"><%= formatDate(e.event_date) %> &middot; <%= formatTime(e.start_time) %><% if (e.end_time) { %> &ndash; <%= formatTime(e.end_time) %><% } %> &middot; <%= e.venue %></p>
+      <p class="page-lead"><%= formatDate(e.event_date) %> &middot; <%= formatTime(e.start_time) %><% if (e.end_time) { %> &ndash; <%= formatTime(e.end_time) %><% } %> &middot; <%= e.venue || 'Venue to be announced' %></p>
     </div>
     <%- include('../../partials/status-pill', { status: e.status }) %>
   </div>
@@ -33,7 +33,7 @@
       <% } %>
 
       <a class="card stat-card" href="/manage/events/<%= e.id %>/registrants">
-        <span class="stat-number"><%= e.registered_count %> / <%= e.capacity %></span>
+        <span class="stat-number"><%= e.registered_count %><%= e.capacity === null ? '' : ' / ' + e.capacity %></span>
         <span class="stat-label">Signed up &middot; see the list <span class="arrow" aria-hidden="true">&rarr;</span></span>
       </a>
 
@@ -45,6 +45,17 @@
       <% if (e.status === 'completed') { %>
         <section class="card">
           <h2>How it went</h2>
+          <% if (e.actual_attendance !== null) { %>
+            <p class="meta">Attended: <strong><%= e.actual_attendance %></strong> &middot; report filed <%= formatDate(e.report_submitted_at) %></p>
+          <% } %>
+          <%# C68: SASO's check of the report, in words %>
+          <% if (e.report_review === 'pending') { %>
+            <p><span class="doc-tag doc-tag-uploaded">With SASO</span> SASO is checking this report.</p>
+          <% } else if (e.report_review === 'returned') { %>
+            <div class="alert alert-warning"><p><strong>Returned by SASO:</strong> <%= e.report_saso_remarks %></p><p>Fix the write-up or the attendance and save it; it goes back to SASO.</p></div>
+          <% } else if (e.report_review === 'verified') { %>
+            <p><span class="doc-tag doc-tag-accepted">Verified by SASO</span> <span class="meta"><%= formatDate(e.report_reviewed_at) %>. The report is final.</span></p>
+          <% } %>
           <% if (e.documentation) { %>
             <p class="keep-lines prose"><%= e.documentation %></p>
           <% } else { %>
@@ -60,6 +71,44 @@
     </div>
 
     <aside class="split-aside" aria-labelledby="next-title">
+      <%# Attendance (FR-ATT-01): only on the event day, only while published %>
+      <% if (e.status === 'published' && e.event_date === today) { %>
+        <div class="card">
+          <h2>Attendance</h2>
+          <% if (attendanceCode) { %>
+            <p>Show this code at the venue:</p>
+            <p class="attendance-code" aria-label="Attendance code <%= attendanceCode.split('').join(' ') %>"><%= attendanceCode %></p>
+            <p class="hint">Registered students type it on the event page: /events/<%= e.id %></p>
+            <% if (canWrite) { %>
+              <form method="post" action="/manage/events/<%= e.id %>/attendance/close">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-secondary btn-sm">Close attendance</button>
+              </form>
+            <% } %>
+          <% } else if (canWrite) { %>
+            <form method="post" action="/manage/events/<%= e.id %>/attendance/open">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-secondary">Open attendance</button>
+            </form>
+          <% } else { %>
+            <p class="muted">Attendance is not open.</p>
+          <% } %>
+        </div>
+      <% } %>
+      <%# Activity permit (C60): once SASO approved the activity %>
+      <% if (['published', 'completed', 'cancelled'].includes(e.status)) { %>
+        <div class="card">
+          <h2 class="aside-title">Activity permit</h2>
+          <p class="hint">Approved by SASO. Print it or keep the PDF for the venue and the guards.</p>
+          <a class="text-link" href="/events/<%= e.id %>/permit">Open the permit <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </div>
+      <% } %>
+      <% if (e.status === 'completed') { %>
+        <div class="card">
+          <h2>Evaluations</h2>
+          <a class="text-link" href="/manage/events/<%= e.id %>/evaluations">See the results <span class="arrow" aria-hidden="true">&rarr;</span></a>
+        </div>
+      <% } %>
       <div class="card">
         <h2 id="next-title">Next step</h2>
         <%- include('../../partials/steps', { steps, current, stopped }) %>
@@ -67,11 +116,13 @@
         <% if (e.status === 'draft' && canWrite) { %>
           <p class="hint">Ready? Send it to the VP or President for approval.</p>
           <form method="post" action="/manage/events/<%= e.id %>/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-primary">Send for approval <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
           <div class="action-row section-gap">
             <a class="btn btn-secondary btn-sm" href="/manage/events/<%= e.id %>/edit">Edit draft</a>
             <form method="post" action="/manage/events/<%= e.id %>/delete" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Delete draft</button>
             </form>
           </div>
@@ -81,12 +132,14 @@
 
         <% if (e.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/events/<%= e.id %>/approve">
-            <button type="submit" class="btn btn-primary">Approve and publish <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary">Approve and send to SASO <span class="arrow" aria-hidden="true">&rarr;</span></button>
           </form>
 
           <h3 class="section-gap">Needs changes?</h3>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/manage/events/<%= e.id %>/return" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="remarks">Remarks</label>
               <textarea id="remarks" name="remarks" rows="3" maxlength="500" aria-describedby="remarks-hint" required><%= oldRemarks %></textarea>
@@ -98,13 +151,32 @@
           <p class="muted">Waiting for the VP for Internal Affairs or the President.</p>
         <% } %>
 
+        <% if (e.status === 'saso_review') { %>
+          <p class="muted">Approved by <%= activeOrg.acronym %>. Waiting for SASO's activity approval. If SASO asks for changes, it comes back as a draft with their remarks.</p>
+        <% } %>
+
         <% if (e.status === 'published') { %>
           <p><a class="text-link" href="/events/<%= e.id %>">See the public page <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
           <% if (canWrite) { %>
             <% if (e.event_date <= today) { %>
-              <form method="post" action="/manage/events/<%= e.id %>/complete">
-                <button type="submit" class="btn btn-primary">Mark as completed</button>
+              <%# Post-activity report (FR-ACT-03): filing it is what marks the event completed %>
+              <% const report = locals.oldReport || {}; %>
+              <h3>Post-activity report</h3>
+              <%- include('../../partials/form-errors') %>
+              <form method="post" action="/manage/events/<%= e.id %>/complete" novalidate>
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="form-field">
+                  <label for="documentation">What happened</label>
+                  <textarea id="documentation" name="documentation" rows="5" maxlength="5000" aria-describedby="doc-hint" required><%= report.documentation || '' %></textarea>
+                  <p class="hint" id="doc-hint">Activities done, results, problems. SASO reads this.</p>
+                </div>
+                <div class="form-field">
+                  <label for="attendance">Number of people who attended</label>
+                  <input type="number" id="attendance" name="attendance" min="0" max="99999" inputmode="numeric" value="<%= report.attendance || '' %>" required>
+                </div>
+                <button type="submit" class="btn btn-primary">File the report and mark completed</button>
               </form>
+              <p class="hint">Due <%= formatDate(reportDueDate(e.event_date)) %> (7 days after the event).</p>
             <% } else { %>
               <p class="hint">You can mark it completed on or after <%= formatDate(e.event_date) %>.</p>
             <% } %>
@@ -113,21 +185,116 @@
           <% } %>
           <% if (canReview) { %>
             <form method="post" action="/manage/events/<%= e.id %>/cancel" class="section-gap">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <button type="submit" class="btn btn-danger btn-sm">Cancel event</button>
             </form>
           <% } %>
         <% } %>
 
-        <% if (e.status === 'completed' && canWrite) { %>
-          <a class="btn btn-primary" href="/manage/events/<%= e.id %>/documentation"><%= e.documentation ? 'Edit the write-up' : 'Write how it went' %></a>
-          <a class="btn btn-secondary section-gap" href="/manage/events/<%= e.id %>/photos">Manage photos</a>
+        <% if (e.status === 'completed' && canWrite && e.report_review !== 'verified') { %>
+          <a class="btn btn-primary" href="/manage/events/<%= e.id %>/documentation"><%= e.report_review === 'returned' ? 'Fix the report' : (e.documentation ? 'Edit the write-up' : 'Write how it went') %></a>
         <% } %>
         <% if (e.status === 'cancelled') { %>
           <p class="muted">This event was cancelled.</p>
         <% } %>
       </div>
+
+      <%# Co-hosts and partners (C59). This organization is the LEAD: only it edits the event.
+          An invited organization accepts or declines on its own Co-hosted events page. %>
+      <% const partners = locals.partners || []; %>
+      <div class="card">
+        <h2 class="aside-title" id="partners-title">Co-hosts and partners</h2>
+        <% if (partners.length === 0) { %>
+          <p class="muted">Only <%= activeOrg.acronym %> runs this event.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% partners.forEach((p) => { %>
+              <li>
+                <strong><%= p.org_acronym || p.partner_name %></strong>
+                <span class="meta"><%= p.partner_type %><%= p.org_id ? '' : ' · outside group' %></span>
+                <span class="tag"><%= p.status === 'invited' ? 'Waiting for an answer' : (p.status === 'accepted' ? 'Accepted' : 'Declined') %></span>
+                <% if (p.status === 'accepted') { %>
+                  <span class="tag"><%= p.saso_status === 'verified' ? 'Verified by SASO' : (p.saso_status === 'rejected' ? 'Rejected by SASO' : 'SASO will verify') %></span>
+                  <% if (p.saso_status === 'rejected' && p.saso_remarks) { %><span class="meta keep-lines"><%= p.saso_remarks %></span><% } %>
+                <% } %>
+                <% if (locals.partnersOpen && canWrite) { %>
+                  <form method="post" action="/manage/events/<%= e.id %>/partners/<%= p.id %>/delete" class="inline-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="link-button text-link">Remove<span class="visually-hidden"> <%= p.org_acronym || p.partner_name %></span></button>
+                  </form>
+                <% } %>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (partners.some((p) => p.status === 'invited')) { %>
+            <p class="hint">It goes to SASO only after every invited organization has answered.</p>
+          <% } %>
+        <% } %>
+
+        <% if (locals.partnersOpen && canWrite) { %>
+          <% const op = locals.oldPartner || {}; %>
+          <%- include('../../partials/form-errors', { errors: locals.partnerErrors || [] }) %>
+          <form method="post" action="/manage/events/<%= e.id %>/partners" novalidate class="section-gap-sm">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="partner_org">Invite an organization</label>
+              <select id="partner_org" name="partner_org">
+                <option value="">None (outside group below)</option>
+                <% (locals.partnerOrgs || []).forEach((o) => { %>
+                  <option value="<%= o.id %>"<% if (String(op.partner_org) === String(o.id)) { %> selected<% } %>><%= o.acronym %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="partner_name">Or an outside group <span class="optional">(optional)</span></label>
+              <input type="text" id="partner_name" name="partner_name" maxlength="150" value="<%= op.partner_name || '' %>" aria-describedby="partner-name-hint">
+              <p class="hint" id="partner-name-hint">A group not in this system, shown by name only.</p>
+            </div>
+            <div class="form-field">
+              <label for="partner_type">Role</label>
+              <select id="partner_type" name="partner_type">
+                <option value="co-host"<% if (op.partner_type !== 'partner') { %> selected<% } %>>Co-host (sees the registrations)</option>
+                <option value="partner"<% if (op.partner_type === 'partner') { %> selected<% } %>>Partner (named on the event)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-secondary btn-sm">Add</button>
+          </form>
+        <% } %>
+      </div>
+
+      <%# President only (C23): leads to a confirmation page, nothing is deleted yet %>
+      <% if (orgPosition === 'president' && ['published', 'completed', 'cancelled'].includes(e.status)) { %>
+        <div class="card">
+          <h2 class="aside-title">Delete the event</h2>
+          <p class="hint">Removes it for good, with its registrations, photos and videos.</p>
+          <a class="btn btn-danger btn-sm" href="/manage/events/<%= e.id %>/remove">Delete permanently&hellip;</a>
+        </div>
+      <% } %>
+
+      <%# Always visible to the PRO / President, so they know where uploads are and when they open %>
+      <% if (canWrite) { %>
+        <div class="card">
+          <h2 class="aside-title">Photos and videos</h2>
+          <% if (e.status === 'draft' || e.status === 'completed') { %>
+            <p class="hint">
+              <%= e.status === 'draft'
+                ? 'Prepare them now. Students see them once the event is completed.'
+                : 'Shown on the public event page.' %>
+            </p>
+            <a class="btn btn-secondary" href="/manage/events/<%= e.id %>/photos">Upload photos and videos <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          <% } else if (e.status === 'cancelled') { %>
+            <p class="muted">Not available for a cancelled event.</p>
+          <% } else { %>
+            <p class="muted">
+              Locked while the event is <%= ['pending', 'saso_review'].includes(e.status) ? 'waiting for approval' : 'live' %>.
+              They open again once it is marked completed<%= e.status === 'published' && e.event_date > today ? ' (on or after ' + formatDate(e.event_date) + ')' : '' %>.
+            </p>
+          <% } %>
+        </div>
+      <% } %>
     </aside>
   </div>
+  <%- include('../../partials/review-history') %>
 </main>
 
 <%- include('../../partials/foot') %>

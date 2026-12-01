@@ -1,0 +1,11 @@
+<%#
+  The header's link to the inbox, with the number of unread notifications (FR-NOT-02).
+  Usage: include('notification-link', { path }). The number is also said in words for screen readers.
+%>
+<% const count = locals.unreadCount || 0; %>
+<a class="nav-bell" href="/notifications"<% if (path === '/notifications') { %> aria-current="page"<% } %>>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+  <span class="visually-hidden">Notifications<%= count > 0 ? `, ${count} unread` : '' %></span>
+  <% if (count > 0) { %><span class="nav-badge" aria-hidden="true"><%= count > 99 ? '99+' : count %></span><% } %>
+</a>

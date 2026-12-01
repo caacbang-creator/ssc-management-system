@@ -1,0 +1,107 @@
+<%
+  // Left sidebar with each officer's tools (the old "Go to" links on the dashboard).
+  // Shown by partials/nav.ejs on My dashboard, /manage/... and /office/... for officers only.
+  // Hiding a link here is cosmetic: every /manage router still checks the role on the server.
+  // Needs: user, path (set by nav.ejs).
+  // Two sets of tools (C28, C29):
+  //   orgGroups - by the position in the ACTIVE organization (locals.activeOrg)
+  //   sscGroups - by the position in the SSC, for the campus services everyone uses
+  const org = locals.activeOrg;
+  const sscPosition = locals.sscPosition;
+  const isSscOfficer = Boolean(sscPosition && sscPosition !== 'member');
+  const dashboardLinks = [['Dashboard', '/dashboard', 'check']];
+  if (isSscOfficer) dashboardLinks.push(['Office check-in', '/office/check-in', 'clipboard']);
+  const orgGroups = {
+    president: [
+      ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book'], ['Organization profile', '/manage/org-profile', 'building'], ['Concerns', '/manage/concerns', 'chat']]],
+      ['SASO', [['Memos', '/manage/memos', 'megaphone'], ['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield'], ['Violations', '/manage/violations', 'shield']]],
+      ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Membership dues', '/manage/dues', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
+    ],
+    pro: [
+      ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
+      ['People', [['Officer directory', '/manage/officers', 'users'], ['Concerns', '/manage/concerns', 'chat']]]
+    ],
+    vp_internal: [
+      ['Approvals', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file']]],
+      ['People', [['Concerns', '/manage/concerns', 'chat']]]
+    ],
+    treasurer: [
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money'], ['Membership dues', '/manage/dues', 'money']]]
+    ],
+    secretary: [
+      ['Records', [['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
+    ],
+    auditor: [
+      ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money']]]
+    ]
+  };
+  const sscGroups = {
+    president: [
+      ['SSC office duty', [['Office now', '/manage/duty/now', 'users'], ['Officer performance', '/manage/duty/performance', 'check'], ['Schedule and code', '/manage/duty', 'calendar']]],
+      ['SSC services', [['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']]]
+    ],
+    pro: [['SSC services', [['Requests', '/manage/transactions', 'clipboard']]]],
+    vp_internal: [['SSC services', [['Requests', '/manage/transactions', 'clipboard']]]],
+    property_custodian: [['SSC services', [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]]]
+  };
+  // SASO staff and the system administrator (C32): office tools by system role
+  const systemGroups = {
+    saso_moderator: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['Archive', '/saso/archive', 'box']]]],
+    saso_admin: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file'], ['Archive', '/saso/archive', 'box'], ['Decisions log', '/saso/audit', 'clipboard']]]],
+    superadmin: [['System', [['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
+  };
+  const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || [])];
+  // Office accounts have no organization position: show their system role instead
+  if (systemGroups[user.role]) dashboardLinks.length = 0;
+  const officerOrgs = locals.officerOrgs || [];
+
+  // The current page is the LONGEST link the address starts with, so /manage/duty/now marks
+  // "Office now" and not also "Schedule and code" (/manage/duty)
+  const allHrefs = [...dashboardLinks, ...myGroups.flatMap(([, links]) => links)].map(([, href]) => href);
+  const currentHref = allHrefs
+    .filter((href) => path === href || path.startsWith(href + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+%>
+<%# The same menu twice: a sidebar on wide screens (shown or hidden with the header's Menu
+    button) and a "My tools" box on phones. CSS shows one of them. %>
+<% ['side-nav', 'side-nav-mobile'].forEach((variant) => { %>
+  <% if (variant === 'side-nav-mobile') { %><details class="side-nav-mobile"><summary>My tools</summary><% } %>
+  <nav class="<%= variant === 'side-nav' ? 'side-nav' : 'side-nav-list' %>" aria-label="My tools<%= variant === 'side-nav-mobile' ? ' (small screens)' : '' %>">
+    <p class="side-nav-who">
+      <span class="side-nav-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
+      <span class="side-nav-label">
+        <strong><%= user.first_name %></strong>
+        <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionTitle(org.position, org) %> &middot; <%= org.acronym %><% } else { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } %></span>
+      </span>
+    </p>
+    <% if (officerOrgs.length > 1) { %>
+      <%# A POST form; the server accepts only an organization where this user is an officer now %>
+      <form method="post" action="/preferences/organization" class="org-switcher side-nav-label">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label for="org-switch-<%= variant %>">Working in</label>
+        <select id="org-switch-<%= variant %>" name="orgId">
+          <% officerOrgs.forEach((m) => { %>
+            <option value="<%= m.org_id %>"<% if (org && m.org_id === org.id) { %> selected<% } %>><%= m.org_acronym %></option>
+          <% }) %>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Switch</button>
+      </form>
+    <% } %>
+    <ul>
+      <% dashboardLinks.forEach(([label, href, icon]) => { %>
+        <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>
+      <% }) %>
+    </ul>
+    <% myGroups.forEach(([groupLabel, links]) => { %>
+      <p class="side-nav-group"><span class="side-nav-label"><%= groupLabel %></span></p>
+      <ul>
+        <% links.forEach(([label, href, icon]) => { %>
+          <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>
+        <% }) %>
+      </ul>
+    <% }) %>
+  </nav>
+  <% if (variant === 'side-nav-mobile') { %></details><% } %>
+<% }) %>

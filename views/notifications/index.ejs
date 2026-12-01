@@ -1,0 +1,43 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<% const unread = notifications.filter((n) => !n.is_read).length; %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">My account</p>
+      <h1>Notifications</h1>
+      <p class="page-lead">What happened to your requests and submissions. A copy is also sent to your e-mail.</p>
+    </div>
+    <% if (unread > 0) { %>
+      <form method="post" action="/notifications/read-all">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary">Mark all as read</button>
+      </form>
+    <% } %>
+  </div>
+
+  <% if (notifications.length === 0) { %>
+    <div class="card empty-state">
+      <p>No notifications yet. You will see here when someone approves or returns something you sent.</p>
+    </div>
+  <% } else { %>
+    <ul class="card notification-list">
+      <% notifications.forEach((n) => { %>
+        <%# "New" is a word, not only a colour (WCAG 1.4.1) %>
+        <li class="<%= n.is_read ? '' : 'notification-unread' %>">
+          <% if (!n.is_read) { %><span class="pill pill-pending">New</span><% } %>
+          <% if (n.link) { %>
+            <a href="<%= n.link %>"><%= n.message %></a>
+          <% } else { %>
+            <span><%= n.message %></span>
+          <% } %>
+          <span class="meta"><%= formatDate(n.created_at) %> <%= formatTime(n.created_at.slice(11, 16)) %></span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

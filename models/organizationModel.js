@@ -1,0 +1,160 @@
+// All SQL for the organizations table (C28).
+const pool = require('../db');
+
+// The SSC runs the campus services (concerns, requests, items, office duty) for everyone (C29).
+// The seed always creates it first, so its id is 1 (database/seed.js checks this).
+const SSC_ORG_ID = 1;
+
+const CATEGORIES = ['student_government', 'academic', 'non_academic'];
+const STATUSES = ['pending', 'active', 'probation', 'suspended', 'inactive'];
+// Only these are shown to the public; pending (not yet accredited) and inactive are hidden.
+// C66: a suspended organization stays visible, but it cannot send anything new or take members.
+const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];
+
+const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.status_reason, o.status_changed_at, o.description,
+  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.semester_dues, o.created_at, o.updated_at`;
+
+// Public directory, with an optional category (already allow-listed) and name search
+async function listPublic(category = '', search = '') {
+  const params = [PUBLIC_STATUSES];
+  let where = 'WHERE o.status IN (?)';
+  if (category) {
+    where += ' AND o.category = ?';
+    params.push(category);
+  }
+  if (search) {
+    // The search text is a VALUE in a placeholder, never part of the SQL
+    where += ' AND (o.name LIKE ? OR o.acronym LIKE ?)';
+    params.push(`%${search}%`, `%${search}%`);
+  }
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM organizations o ${where} ORDER BY o.id = ? DESC, o.name`,
+    [...params, SSC_ORG_ID]   // the SSC first, then A-Z
+  );
+  return rows;
+}
+
+// One organization the public may see, or null (pending and inactive ones are hidden: 404)
+async function findPublicById(id) {
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS} FROM organizations o WHERE o.id = ? AND o.status IN (?)`,
+    [id, PUBLIC_STATUSES]
+  );
+  return rows[0] || null;
+}
+
+// Any status (SASO pages and the organization's own officers)
+async function findById(id) {
+  const [rows] = await pool.query(`SELECT ${COLUMNS} FROM organizations o WHERE o.id = ?`, [id]);
+  return rows[0] || null;
+}
+
+// Every organization (any status), for SASO's own drop-downs (C67)
+async function listAllNames() {
+  const [rows] = await pool.query('SELECT id, name, acronym, status FROM organizations ORDER BY acronym');
+  return rows;
+}
+
+// The short list used in drop-downs and filters
+async function listPublicNames() {
+  const [rows] = await pool.query(
+    'SELECT id, name, acronym FROM organizations WHERE status IN (?) ORDER BY name',
+    [PUBLIC_STATUSES]
+  );
+  return rows;
+}
+
+// ---------- SASO registry (C30a) ----------
+// Every organization with its President and member count this school year
+async function listAll(status, schoolYear) {
+  const params = [schoolYear, schoolYear];
+  let where = '';
+  if (status) {
+    where = 'WHERE o.status = ?';
+    params.push(status);
+  }
+  const [rows] = await pool.query(
+    `SELECT ${COLUMNS},
+            (SELECT CONCAT(u.first_name, ' ', u.last_name) FROM org_members m JOIN users u ON u.id = m.user_id
+             WHERE m.org_id = o.id AND m.school_year = ? AND m.position = 'president' AND m.status = 'active'
+             LIMIT 1) AS president_name,
+            (SELECT COUNT(*) FROM org_members m
+             WHERE m.org_id = o.id AND m.school_year = ? AND m.status = 'active') AS member_count
+     FROM organizations o ${where}
+     ORDER BY FIELD(o.status, 'pending', 'probation', 'active', 'inactive'), o.name`,
+    params
+  );
+  return rows;
+}
+
+async function nameOrAcronymTaken(name, acronym, excludeId) {
+  const [rows] = await pool.query(
+    'SELECT name, acronym FROM organizations WHERE (name = ? OR acronym = ?) AND id <> ?',
+    [name, acronym, excludeId || 0]
+  );
+  return rows;
+}
+
+// A new organization starts as 'pending' until its accreditation is approved
+async function create(org) {
+  const [result] = await pool.query(
+    `INSERT INTO organizations (name, acronym, category, status, description, adviser_name, adviser_email)
+     VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
+    [org.name, org.acronym, org.category, org.description, org.adviserName, org.adviserEmail]
+  );
+  return result.insertId;
+}
+
+// ---------- The organization's own profile (its President, CLAUDE.md §4a) ----------
+// Only the description and the adviser: the name, acronym, category and status are SASO's.
+async function updateProfile(orgId, profile) {
+  const [result] = await pool.query(
+    'UPDATE organizations SET description = ?, adviser_name = ?, adviser_email = ? WHERE id = ?',
+    [profile.description, profile.adviserName, profile.adviserEmail, orgId]
+  );
+  return result.affectedRows;
+}
+
+// The directory logo (FR-DIR-01). Returns the previous path, so the route can delete that file.
+async function setLogo(orgId, logoPath) {
+  const [rows] = await pool.query('SELECT logo_path FROM organizations WHERE id = ?', [orgId]);
+  await pool.query('UPDATE organizations SET logo_path = ? WHERE id = ?', [logoPath, orgId]);
+  return rows[0] ? rows[0].logo_path : null;
+}
+
+// The SSC runs the campus services for everyone (C29), so it can never be made inactive here
+// C66: the reason is kept only for a suspension (any other status clears it)
+async function setStatus(id, status, reason = null) {
+  const [result] = await pool.query(
+    `UPDATE organizations SET status = ?, status_reason = ?, status_changed_at = NOW()
+     WHERE id = ? AND NOT (id = ? AND ? = 'inactive')`,
+    [status, status === 'suspended' ? reason : null, id, SSC_ORG_ID, status]
+  );
+  return result.affectedRows;
+}
+
+// C66: the cover photo. Returns the previous path, so the route can delete that file.
+async function setCover(id, coverPath) {
+  const [rows] = await pool.query('SELECT cover_path FROM organizations WHERE id = ?', [id]);
+  await pool.query('UPDATE organizations SET cover_path = ? WHERE id = ?', [coverPath, id]);
+  return rows[0] ? rows[0].cover_path : null;
+}
+
+module.exports = {
+  listAll,
+  nameOrAcronymTaken,
+  create,
+  setStatus,
+  setCover,
+  updateProfile,
+  setLogo,
+  SSC_ORG_ID,
+  CATEGORIES,
+  STATUSES,
+  PUBLIC_STATUSES,
+  listPublic,
+  findPublicById,
+  findById,
+  listPublicNames,
+  listAllNames
+};

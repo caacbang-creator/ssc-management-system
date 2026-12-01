@@ -1,0 +1,56 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container form-page">
+  <a class="back-link" href="/admin/accounts"><span aria-hidden="true">&larr;</span> Accounts</a>
+  <section class="card">
+    <p class="eyebrow">System administrator</p>
+    <h1>New office account</h1>
+    <p class="muted">For SASO staff and system administrators. Students register themselves.</p>
+    <%- include('../partials/form-errors') %>
+
+    <form method="post" action="/admin/accounts" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row">
+        <div class="form-field">
+          <label for="firstName">First name</label>
+          <input type="text" id="firstName" name="firstName" value="<%= old.firstName || '' %>" maxlength="60" required>
+        </div>
+        <div class="form-field">
+          <label for="lastName">Last name</label>
+          <input type="text" id="lastName" name="lastName" value="<%= old.lastName || '' %>" maxlength="60" required>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="email">CSPC staff e-mail</label>
+        <input type="email" id="email" name="email" value="<%= old.email || '' %>" maxlength="120" aria-describedby="email-hint" required>
+        <p class="hint" id="email-hint">Must end in @cspc.edu.ph</p>
+      </div>
+      <div class="form-field">
+        <label for="role">Role</label>
+        <select id="role" name="role" required>
+          <option value="">Choose…</option>
+          <% roles.forEach((r) => { %>
+            <option value="<%= r %>"<% if (old.role === r) { %> selected<% } %>><%= roleLabels[r] %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="password">First password</label>
+          <input type="password" id="password" name="password" autocomplete="new-password" aria-describedby="password-hint" required>
+          <p class="hint" id="password-hint">8 to 72 characters. Give it to the person in private.</p>
+        </div>
+        <div class="form-field">
+          <label for="confirmPassword">Confirm password</label>
+          <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Create account</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

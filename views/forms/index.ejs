@@ -1,0 +1,27 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Student Affairs and Services Office</p>
+      <h1>Forms</h1>
+      <p class="page-lead">Blank forms from SASO for student organizations. Download, fill in, and bring them to the SASO office.</p>
+    </div>
+  </div>
+
+  <% if (forms.length === 0) { %>
+    <div class="card empty-state"><p>No forms are published yet.</p></div>
+  <% } else { %>
+    <ul class="card plain-list">
+      <% forms.forEach((f) => { %>
+        <li>
+          <a href="<%= f.file_path %>" download><%= f.title %> <span class="meta">(PDF)</span></a>
+          <% if (f.description) { %><p class="meta"><%= f.description %></p><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

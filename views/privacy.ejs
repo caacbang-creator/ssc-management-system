@@ -1,0 +1,45 @@
+<%- include('partials/head') %>
+<%- include('partials/nav') %>
+
+<%# Privacy notice (RA 10173 Data Privacy Act; handout W3). Plain words, what / why / who / how long. %>
+<main id="main" class="container form-page">
+  <section class="card prose">
+    <p class="eyebrow">Data Privacy Act of 2012 (RA 10173)</p>
+    <h1>Privacy notice</h1>
+
+    <h2>What we collect</h2>
+    <ul>
+      <li>Your name, student number and CSPC e-mail, when you create an account.</li>
+      <li>The organizations you join and your position in them, per school year.</li>
+      <li>What you send through the system: concerns, service requests, event registrations.</li>
+      <li>For officers: office duty check-ins.</li>
+    </ul>
+    <p>We do not ask for your birthdate, gender, address or phone number.</p>
+
+    <h2>Why we collect it</h2>
+    <p>To let you log in, join organizations, register for events and use the SSC's campus services,
+      and to let the Student Affairs and Services Office (SASO) oversee student organizations.</p>
+
+    <h2>Who can see it</h2>
+    <ul>
+      <li>Only you see your own concerns, requests and registrations in full.</li>
+      <li>Officers of an organization see your name and student number when you join it, register for its
+        event or use its service. They never see other organizations' records.</li>
+      <li>SASO staff see organization records for review. The system administrator manages accounts but does
+        not read organization records.</li>
+      <li>An anonymous concern is stored without your name. Its tracking page shows only its status and response.</li>
+    </ul>
+
+    <h2>How long we keep it</h2>
+    <p>Memberships are kept per school year. Concerns and service requests are kept as records and are not deleted.</p>
+
+    <h2>Your rights</h2>
+    <p>You can download a copy of everything stored about you at any time: <em>My profile</em> &rarr; <em>Download my data</em>.
+      To correct your data, contact the Student Affairs and Services Office.
+      Passwords are stored only as a bcrypt hash; nobody, including the administrator, can read them.</p>
+
+    <p class="section-gap"><a class="back-link" href="/register"><span aria-hidden="true">&larr;</span> Back to registration</a></p>
+  </section>
+</main>
+
+<%- include('partials/foot') %>

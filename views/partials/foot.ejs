@@ -1,25 +1,34 @@
+  <%# Closes the sidebar layout that nav.ejs opened on officer pages %>
+  <% if (locals.showSidebar) { %>
+    </div>
+  </div>
+  <% } %>
   <footer class="site-footer">
     <div class="container footer-grid">
       <section aria-labelledby="footer-about">
         <div class="footer-brand">
           <img class="logo-img" src="/img/SSC.png" alt="" width="44" height="56">
-          <h2 id="footer-about">Your student council</h2>
+          <h2 id="footer-about">CSPC student organizations</h2>
         </div>
-        <p>We're the Supreme Student Council of CSPC. We speak up for every student and are here to help.</p>
+        <p>Every recognized student organization of CSPC, overseen by the Student Affairs and Services Office (SASO). The Supreme Student Council runs the campus services.</p>
       </section>
 
       <section aria-labelledby="footer-links">
         <h2 id="footer-links">Quick links</h2>
         <ul class="footer-links">
-          <li><a href="/officers">Meet the officers</a></li>
-          <li><a href="/events">Upcoming events</a></li>
-          <li><a href="/documents">Reports and resolutions</a></li>
+          <li><a href="/orgs">Find an organization</a></li>
+          <li><a href="/forms">SASO forms</a></li>
+          <li><a href="/calendar">Campus calendar</a></li>
+          <li><a href="/venues">Venue schedules</a></li>
+          <li><a href="/documents?org=<%= SSC_ORG_ID %>">SSC reports and resolutions</a></li>
           <li><a href="/concerns/track">Track a concern</a></li>
+          <%# Same place on every page (WCAG 3.2.6 consistent help) %>
+          <li><a href="/privacy">Privacy notice</a></li>
         </ul>
       </section>
 
       <section aria-labelledby="footer-contact">
-        <h2 id="footer-contact">Talk to us</h2>
+        <h2 id="footer-contact">Talk to the SSC</h2>
         <ul class="footer-contact">
           <li>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
@@ -41,7 +50,7 @@
     </div>
     <div class="footer-bottom">
       <div class="container">
-        <p>&copy; <%= new Date().getFullYear() %> Supreme Student Council, Camarines Sur Polytechnic Colleges</p>
+        <p>&copy; <%= new Date().getFullYear() %> Camarines Sur Polytechnic Colleges &middot; Student Affairs and Services Office and the Supreme Student Council</p>
       </div>
     </div>
   </footer>

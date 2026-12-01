@@ -1,0 +1,47 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<% const LABEL = { pending: 'Waiting for SASO', returned: 'Returned', verified: 'Verified' }; %>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">After the activity</p>
+      <h1>Post-activity reports</h1>
+      <p class="page-lead">Organizations file a report after each approved activity. Check it; return it with remarks, or (SASO head) verify it.</p>
+    </div>
+  </div>
+
+  <nav class="filter-links" aria-label="Filter by status">
+    <% Object.keys(LABEL).forEach((s) => { %>
+      <a href="/saso/activity-reports?status=<%= s %>"<% if (s === status) { %> aria-current="page"<% } %>><%= LABEL[s] %></a>
+    <% }) %>
+  </nav>
+
+  <% if (reports.length === 0) { %>
+    <div class="card empty-state"><p>No reports <%= status === 'pending' ? 'waiting for SASO' : LABEL[status].toLowerCase() %>.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <caption class="visually-hidden">Post-activity reports: <%= LABEL[status] %></caption>
+        <thead>
+          <tr><th scope="col">Activity</th><th scope="col">Organization</th><th scope="col">Held</th><th scope="col">Report filed</th><th scope="col" class="num">Attended</th></tr>
+        </thead>
+        <tbody>
+          <% reports.forEach((r) => { %>
+            <tr>
+              <td><a href="/saso/activity-reports/<%= r.id %>"><%= r.title %></a></td>
+              <td><%= r.org_acronym %></td>
+              <td><%= formatDate(r.event_date) %></td>
+              <td><%= formatDate(r.report_submitted_at) %></td>
+              <td class="num"><%= r.actual_attendance === null ? '—' : r.actual_attendance %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

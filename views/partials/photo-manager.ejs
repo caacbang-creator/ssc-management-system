@@ -9,6 +9,7 @@
   <%- include('form-errors') %>
   <%# enctype="multipart/form-data" is required to send files; a normal form sends only text %>
   <form method="post" action="<%= basePath %>" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="form-field">
       <label for="photos">Choose <%= label %>s</label>
       <input type="file" id="photos" name="photos" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="photos-hint">
@@ -36,6 +37,7 @@
             <p class="meta"><strong><%= label.charAt(0).toUpperCase() + label.slice(1) %> <%= i + 1 %></strong><% if (i === 0) { %> &middot; cover<% } %></p>
 
             <form method="post" action="<%= basePath %>/<%= photo.id %>/caption" class="caption-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <label for="caption-<%= photo.id %>">Caption (optional, also used as the alt text)</label>
               <div class="caption-row">
                 <input type="text" id="caption-<%= photo.id %>" name="caption" maxlength="150" value="<%= photo.caption || '' %>">
@@ -46,17 +48,20 @@
             <div class="action-row">
               <% if (i > 0) { %>
                 <form method="post" action="<%= basePath %>/<%= photo.id %>/move" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <input type="hidden" name="direction" value="up">
                   <button type="submit" class="btn btn-secondary btn-sm"><span aria-hidden="true">&uarr;</span> Move up</button>
                 </form>
               <% } %>
               <% if (i < photos.length - 1) { %>
                 <form method="post" action="<%= basePath %>/<%= photo.id %>/move" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <input type="hidden" name="direction" value="down">
                   <button type="submit" class="btn btn-secondary btn-sm"><span aria-hidden="true">&darr;</span> Move down</button>
                 </form>
               <% } %>
               <form method="post" action="<%= basePath %>/<%= photo.id %>/delete" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <button type="submit" class="btn btn-danger btn-sm">Remove</button>
               </form>
             </div>

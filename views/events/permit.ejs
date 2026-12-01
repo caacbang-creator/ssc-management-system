@@ -1,0 +1,41 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# Activity permit (C60): printed with the browser (Print, or Save as PDF), or downloaded as a PDF.
+    It reuses the certificate's paper layout; the print style hides everything else. %>
+<main id="main" class="container">
+  <p class="no-print"><a class="back-link" href="/events/<%= p.id %>"><span aria-hidden="true">&larr;</span> Event page</a></p>
+
+  <article class="certificate permit" aria-labelledby="permit-title">
+    <p class="certificate-org">Student Affairs and Services Office</p>
+    <p class="certificate-school">Camarines Sur Polytechnic Colleges</p>
+    <h1 id="permit-title" class="certificate-title">Activity Permit</h1>
+    <p class="certificate-event">Permit no. <%= p.permit_no %></p>
+    <p class="certificate-line">This permits</p>
+    <p class="certificate-name"><%= p.org_name %></p>
+    <% if (p.partner_label) { %><p class="certificate-line">with <%= p.partner_label %> (verified by SASO)</p><% } %>
+    <p class="certificate-line">to hold the activity</p>
+    <p class="certificate-event"><%= p.title %></p>
+    <p class="certificate-line">on <%= formatDate(p.event_date) %>, <%= formatTime(p.start_time) %><% if (p.end_time) { %> to <%= formatTime(p.end_time) %><% } %>
+      at <%= p.venue || 'a venue to be announced' %>.</p>
+    <%# Conditions set by the SASO head when approving (C61) %>
+    <% if (p.permit_conditions) { %>
+      <p class="certificate-line keep-lines"><strong>Conditions:</strong> <%= p.permit_conditions %></p>
+    <% } %>
+    <p class="certificate-line">Valid only for the activity, date and venue stated above.</p>
+    <p class="certificate-meta">
+      Approved on <%= formatDate(p.published_at) %> by <%= p.approver_name || 'the SASO office' %><% if (p.approver_role) { %>, <%= roleLabels[p.approver_role] %><% } %>
+      <% if (p.endorser_name) { %> &middot; checked by <%= p.endorser_name %><% } %>
+    </p>
+    <% if (p.status === 'cancelled') { %>
+      <p class="certificate-event" role="note">CANCELLED: this permit is no longer valid.</p>
+    <% } %>
+  </article>
+
+  <div class="action-row no-print">
+    <a class="btn btn-primary" href="/events/<%= p.id %>/permit.pdf" download>Download PDF</a>
+    <span class="hint">or use your browser's <strong>Print</strong>.</span>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>

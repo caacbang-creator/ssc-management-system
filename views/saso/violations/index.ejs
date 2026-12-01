@@ -1,0 +1,136 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  // Words for every state, with a soft tint (never colour alone)
+  const KIND_TAG = { warning: 'doc-tag-expiring', violation: 'doc-tag-missing', sanction: 'doc-tag-missing' };
+  const query = (extra) => {
+    const parts = [];
+    const f = { org: filters.orgId || '', kind: filters.kind, status: filters.status, ...extra };
+    Object.keys(f).forEach((k) => { if (f[k]) parts.push(`${k}=${encodeURIComponent(f[k])}`); });
+    return parts.length ? `?${parts.join('&')}` : '';
+  };
+%>
+
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO only &middot; never public</p>
+      <h1>Warnings, violations and sanctions</h1>
+      <p class="page-lead">Record what happened. The organization's President is notified and can read their own records; only the SASO head lifts one.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <form method="get" action="/saso/violations" class="card inbox-filters" role="search" aria-label="Filter the records">
+        <div class="form-row">
+          <div class="form-field">
+            <label for="f-org">Organization</label>
+            <select id="f-org" name="org">
+              <option value="">All organizations</option>
+              <% organizations.forEach((o) => { %>
+                <option value="<%= o.id %>"<% if (o.id === filters.orgId) { %> selected<% } %>><%= o.acronym %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-kind">Type</label>
+            <select id="f-kind" name="kind">
+              <option value="">All types</option>
+              <% Object.keys(kindLabels).forEach((k) => { %>
+                <option value="<%= k %>"<% if (k === filters.kind) { %> selected<% } %>><%= kindLabels[k] %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="f-status">Status</label>
+            <select id="f-status" name="status">
+              <option value="">Open and lifted</option>
+              <option value="open"<% if (filters.status === 'open') { %> selected<% } %>>Open</option>
+              <option value="lifted"<% if (filters.status === 'lifted') { %> selected<% } %>>Lifted</option>
+            </select>
+          </div>
+        </div>
+        <div class="action-row">
+          <button type="submit" class="btn btn-secondary">Show</button>
+        </div>
+      </form>
+
+      <% if (violations.length === 0) { %>
+        <div class="card empty-state section-gap"><p>No records<%= filters.orgId || filters.kind || filters.status ? ' for this filter' : ' yet' %>.</p></div>
+      <% } else { %>
+        <div class="card table-wrap section-gap">
+          <table>
+            <caption class="visually-hidden">Warnings, violations and sanctions, open ones first</caption>
+            <thead>
+              <tr><th scope="col">Date</th><th scope="col">Organization</th><th scope="col">Type</th><th scope="col">Title</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              <% violations.forEach((v) => { %>
+                <tr>
+                  <td><%= formatDate(v.incident_date) %></td>
+                  <td><a href="<%= query({ org: v.org_id }) || '?' %>"><%= v.org_acronym %></a></td>
+                  <td><span class="doc-tag <%= KIND_TAG[v.kind] %>"><%= kindLabels[v.kind] %></span></td>
+                  <td><a href="/saso/violations/<%= v.id %>"><%= v.title %></a></td>
+                  <td><%= v.status === 'open' ? 'Open' : 'Lifted' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <aside class="split-aside" aria-labelledby="record-title">
+      <div class="card">
+        <h2 id="record-title">Record one</h2>
+        <%- include('../../partials/form-errors') %>
+        <form method="post" action="/saso/violations" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="org_id">Organization</label>
+            <select id="org_id" name="org_id" required>
+              <option value="">Choose…</option>
+              <% organizations.forEach((o) => { %>
+                <option value="<%= o.id %>"<% if (String(o.id) === old.org_id) { %> selected<% } %>><%= o.acronym %> &middot; <%= o.name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <fieldset class="form-field choice-group">
+            <legend>Type</legend>
+            <% Object.keys(kindLabels).forEach((k) => { %>
+              <div class="form-check">
+                <input type="radio" id="kind-<%= k %>" name="kind" value="<%= k %>"<% if (old.kind === k) { %> checked<% } %>>
+                <label for="kind-<%= k %>"><%= kindLabels[k] %></label>
+              </div>
+            <% }) %>
+          </fieldset>
+          <div class="form-field">
+            <label for="title">Title</label>
+            <input type="text" id="title" name="title" value="<%= old.title %>" maxlength="150" required>
+          </div>
+          <div class="form-field">
+            <label for="details">What happened</label>
+            <textarea id="details" name="details" rows="5" maxlength="2000" required aria-describedby="details-hint"><%= old.details %></textarea>
+            <p class="hint" id="details-hint">The organization's President reads this. Facts only; up to 2,000 characters.</p>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="incident_date">Date it happened</label>
+              <input type="date" id="incident_date" name="incident_date" value="<%= old.incident_date %>" required>
+            </div>
+            <div class="form-field">
+              <label for="sanction_until">Sanction until <span class="optional">(optional)</span></label>
+              <input type="date" id="sanction_until" name="sanction_until" value="<%= old.sanction_until %>">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Record</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<%# data-theme only when the visitor chose one (POST /theme, C54). Without it, style.css follows
+    the computer's own light or dark setting (prefers-color-scheme). locals.theme is one of the
+    allowed values or null (app.js), so nothing typed by a user can be written here. %>
+<html lang="en"<% if (locals.theme) { %> data-theme="<%= theme %>"<% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Official portal of the Supreme Student Council, Camarines Sur Polytechnic Colleges.">
+  <%# The browser bar stays navy in both themes, like the site header %>
   <meta name="theme-color" content="#02051F">
   <title><%= title %> | SSC Student Organization Management System</title>
   <link rel="stylesheet" href="/css/style.css">

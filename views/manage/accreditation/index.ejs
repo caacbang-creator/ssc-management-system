@@ -1,0 +1,132 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%
+  // C65: words for each document's state (shown as text, the colour only helps)
+  const STATE = { missing: 'Missing', uploaded: 'Uploaded', accepted: 'Accepted by SASO', expired: 'Expired' };
+  const canUpload = current && ['draft', 'returned'].includes(current.status);
+  const ready = items.filter((i) => i.state === 'uploaded' || i.state === 'accepted').length;
+%>
+
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %></p>
+      <h1>Accreditation <%= schoolYear %></h1>
+      <p class="page-lead">Apply each school year: upload every document, send it to SASO, and the SASO head approves.</p>
+    </div>
+    <% if (current) { %><%- include('../../partials/status-pill', { status: current.status }) %><% } %>
+  </div>
+
+  <% if (deadline) { %>
+    <div class="alert <%= deadline.days_left < 0 ? 'alert-error' : (deadline.days_left <= 7 ? 'alert-warning' : 'alert-info') %>">
+      <p>
+        <strong>Deadline: <%= formatDate(deadline.due_date) %></strong>
+        <% if (current && ['submitted', 'under_review', 'approved'].includes(current.status)) { %>
+          &middot; already sent.
+        <% } else if (deadline.days_left < 0) { %>
+          &middot; overdue by <%= -deadline.days_left %> day<%= deadline.days_left === -1 ? '' : 's' %>.
+        <% } else if (deadline.days_left === 0) { %>
+          &middot; today.
+        <% } else { %>
+          &middot; <%= deadline.days_left %> day<%= deadline.days_left === 1 ? '' : 's' %> left.
+        <% } %>
+      </p>
+    </div>
+  <% } %>
+
+  <% if (!current) { %>
+    <div class="card empty-state">
+      <p>No application for <%= schoolYear %> yet.</p>
+      <form method="post" action="/manage/accreditation/start">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-primary">Start the application</button>
+      </form>
+    </div>
+  <% } else { %>
+    <% if (current.saso_remarks) { %>
+      <div class="alert alert-info"><p><strong>Remarks from SASO:</strong></p><p class="keep-lines"><%= current.saso_remarks %></p></div>
+    <% } %>
+    <%- include('../../partials/form-errors') %>
+
+    <div class="split">
+      <section class="card" aria-labelledby="docs-title">
+        <h2 id="docs-title">Documents (<%= ready %> of <%= items.length %> uploaded)</h2>
+        <p class="hint">PDF, JPG or PNG, up to 10 MB each. Add a "valid until" date if the document expires; you will be reminded before it does.</p>
+        <ul class="doc-list">
+          <% items.forEach((i) => { %>
+            <li class="doc-row" id="item-<%= i.key %>">
+              <div class="doc-head">
+                <span class="doc-name"><%= i.label %></span>
+                <span class="doc-tag doc-tag-<%= i.state %>"><%= STATE[i.state] %></span>
+                <% if (i.expiresSoon) { %><span class="doc-tag doc-tag-expiring">Expires soon</span><% } %>
+              </div>
+              <% if (i.hasFile) { %>
+                <p class="meta">
+                  <a class="text-link" href="/manage/accreditation/files/<%= i.key %>" target="_blank" rel="noopener">View <%= i.file_type.toUpperCase() %><span class="visually-hidden"> of <%= i.label %> (opens in a new tab)</span></a>
+                  &middot; uploaded <%= formatDate(i.uploaded_at) %>
+                  <% if (i.valid_until) { %>&middot; valid until <%= formatDate(i.valid_until) %><% } %>
+                </p>
+              <% } %>
+              <% if (canUpload) { %>
+                <form class="doc-upload" method="post" action="/manage/accreditation/items/<%= i.key %>" enctype="multipart/form-data" novalidate>
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <div class="form-field">
+                    <label for="file-<%= i.key %>"><%= i.hasFile ? 'Replace the file' : 'File' %><span class="visually-hidden"> for <%= i.label %></span></label>
+                    <input type="file" id="file-<%= i.key %>" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required
+                      <% if (uploadErrorKey === i.key) { %>aria-invalid="true"<% } %>>
+                  </div>
+                  <div class="form-field">
+                    <label for="valid-<%= i.key %>">Valid until <span class="optional">(optional)</span></label>
+                    <input type="date" id="valid-<%= i.key %>" name="valid_until" value="<%= i.valid_until || '' %>">
+                  </div>
+                  <button type="submit" class="btn btn-secondary btn-sm">Upload<span class="visually-hidden"> <%= i.label %></span></button>
+                </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+
+      <aside class="split-aside" aria-label="Next step">
+        <div class="card">
+          <h2>Next step</h2>
+          <% if (canUpload) { %>
+            <% if (ready < items.length) { %>
+              <p class="muted">Upload all <%= items.length %> documents (none expired) before sending. <%= items.length - ready %> to go.</p>
+            <% } %>
+            <form method="post" action="/manage/accreditation/submit" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="remarks">Note to SASO (optional)</label>
+                <textarea id="remarks" name="remarks" rows="4" maxlength="1000" aria-describedby="remarks-hint"><%= oldRemarks %></textarea>
+                <p class="hint" id="remarks-hint">Anything SASO should know. Up to 1000 characters.</p>
+              </div>
+              <button type="submit" class="btn btn-primary"><%= current.status === 'returned' ? 'Send again' : 'Send to SASO' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
+            </form>
+          <% } else if (current.status === 'approved') { %>
+            <p>Accredited for <%= schoolYear %>.</p>
+          <% } else if (current.status === 'rejected') { %>
+            <p>Not approved this school year. Please talk to the SASO office.</p>
+          <% } else { %>
+            <p class="muted">With SASO. You will be notified, and see their remarks here, if something must change.</p>
+          <% } %>
+        </div>
+      </aside>
+    </div>
+  <% } %>
+
+  <% if (history.length > 0) { %>
+    <section class="section-gap" aria-labelledby="history-title">
+      <div class="section-heading"><h2 id="history-title">Earlier school years</h2></div>
+      <ul class="card plain-list">
+        <% history.forEach((h) => { %>
+          <li><%= h.school_year %> &middot; <%- include('../../partials/status-pill', { status: h.status }) %></li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+  <%- include('../../partials/review-history') %>
+</main>
+
+<%- include('../../partials/foot') %>

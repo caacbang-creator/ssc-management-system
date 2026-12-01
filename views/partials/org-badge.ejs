@@ -1,0 +1,10 @@
+<%#
+  An organization's logo, or its acronym when it has none (FR-DIR-01).
+  Usage: include('partials/org-badge', { o })  (o has logo_path and acronym)
+  The organization's name is always printed right next to it, so the image is decorative (alt="").
+%>
+<% if (o.logo_path) { %>
+  <img class="org-logo" src="<%= o.logo_path %>" alt="" width="56" height="56" loading="lazy">
+<% } else { %>
+  <span class="org-acronym" aria-hidden="true"><%= o.acronym %></span>
+<% } %>

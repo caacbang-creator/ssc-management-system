@@ -4,18 +4,20 @@
 <main id="main" class="container">
   <div class="page-heading">
     <div>
-      <p class="eyebrow">News</p>
+      <p class="eyebrow"><%= publicOrg.acronym %> news</p>
       <h1>News and announcements</h1>
-      <p class="page-lead">The latest from your student council, newest first.</p>
+      <p class="page-lead">The latest from <%= publicOrg.name %>, newest first.</p>
     </div>
-    <% if (currentUser && ['pro', 'vp_internal', 'president'].includes(currentUser.role)) { %>
+    <% if (activeOrg && activeOrg.id === publicOrg.id && ['pro', 'vp_internal', 'president'].includes(orgPosition)) { %>
       <a class="btn btn-secondary" href="/manage/announcements">Manage announcements</a>
     <% } %>
   </div>
 
+  <%- include('../partials/list-search', { base: '/announcements', q, label: 'Search the news', orgId: publicOrg.id }) %>
+
   <% if (announcements.length === 0) { %>
-    <div class="card empty-state">
-      <p>Nothing new right now. Check back soon.</p>
+    <div class="card empty-state section-gap">
+      <p><%= q ? 'No news matches "' + q + '".' : 'Nothing new right now. Check back soon.' %></p>
     </div>
   <% } else { %>
     <%# The newest post is featured (big poster beside the text); the rest go in a poster grid %>
@@ -30,9 +32,11 @@
     <% } %>
   <% } %>
 
+  <%- include('../partials/pager', { base: `/announcements?org=${publicOrg.id}`, q, page, hasNext }) %>
+
   <div class="page-end">
     <p>Don't miss what's next.</p>
-    <a class="btn btn-primary" href="/events">See upcoming events <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <a class="btn btn-primary" href="/events?org=<%= publicOrg.id %>">See <%= publicOrg.acronym %> events <span class="arrow" aria-hidden="true">&rarr;</span></a>
   </div>
 </main>
 
