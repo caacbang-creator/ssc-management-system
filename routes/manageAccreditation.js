@@ -188,5 +188,24 @@ router.post('/submit', presidentOnly, async (req, res, next) => {
   }
 });
 
+// C77: take a sent application back (submitted -> draft) to add or change documents, only while
+// SASO has not started reviewing it. The President sends it again afterwards.
+router.post('/withdraw', presidentOnly, async (req, res, next) => {
+  try {
+    const current = await accreditationModel.findForOrg(req.org.id, req.app.locals.schoolYearOf());
+    if (!current) return notFound(res);
+    const changed = await accreditationModel.withdraw(req.org.id, current.id);
+    if (changed === 0) {
+      req.session.flash = { type: 'error', message: 'Only an application SASO has not started reviewing can be taken back.' };
+      return res.redirect(303, '/manage/accreditation');
+    }
+    await auditModel.record(req, 'org.accreditation.withdraw', { targetType: 'accreditation', targetId: current.id, orgId: req.org.id });
+    req.session.flash = { type: 'success', message: 'Taken back as a draft. Upload the documents, then send it to SASO again.' };
+    res.redirect(303, '/manage/accreditation');
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
 module.exports.sendDocument = sendDocument;

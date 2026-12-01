@@ -197,6 +197,26 @@ async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
   return result;
 }
 
+// C80: the "New school year" checklist. For every organization that is not inactive, for ONE school
+// year: its President / Governor (if any), its active members, and its accreditation status.
+async function listYearOverview(schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT o.id, o.name, o.acronym, o.category, o.college, o.status,
+            u.first_name AS head_first_name, u.last_name AS head_last_name, u.student_no AS head_student_no,
+            (SELECT COUNT(*) FROM org_members x
+             WHERE x.org_id = o.id AND x.school_year = ? AND x.status = 'active') AS member_count,
+            (SELECT a.status FROM accreditations a
+             WHERE a.org_id = o.id AND a.school_year = ?) AS accreditation_status
+     FROM organizations o
+     LEFT JOIN org_members m ON m.org_id = o.id AND m.school_year = ? AND m.position = 'president' AND m.status = 'active'
+     LEFT JOIN users u ON u.id = m.user_id
+     WHERE o.status <> 'inactive'
+     ORDER BY o.id = ? DESC, o.acronym`,
+    [schoolYear, schoolYear, schoolYear, SSC_ORG_ID]
+  );
+  return rows;
+}
+
 // SASO admin assigns or replaces an organization's President for a school year (FR-OR-06).
 // In one transaction: the current President becomes a member, then the chosen student becomes
 // the active President (a new row, or their existing row of that year is updated).
@@ -261,6 +281,7 @@ async function findSscOfficer(userId) {
 module.exports = {
   setPresident,
   addByStudentNumbers,
+  listYearOverview,
   SSC_POSITION_SQL,
   OFFICER_POSITIONS,
   requestablePositions,

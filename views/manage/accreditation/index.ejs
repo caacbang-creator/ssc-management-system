@@ -57,6 +57,10 @@
       <section class="card" aria-labelledby="docs-title">
         <h2 id="docs-title">Documents (<%= ready %> of <%= items.length %> uploaded)</h2>
         <p class="hint">PDF, JPG or PNG, up to 10 MB each. Add a "valid until" date if the document expires; you will be reminded before it does.</p>
+        <% if (!canUpload && ['submitted', 'under_review'].includes(current.status)) { %>
+          <p class="alert alert-info">Files are locked while the application is with SASO. They can be added again when it is a draft
+            <% if (current.status === 'submitted') { %>(use "Take it back to add files")<% } %> or when SASO returns it.</p>
+        <% } %>
         <ul class="doc-list">
           <% items.forEach((i) => { %>
             <li class="doc-row" id="item-<%= i.key %>">
@@ -116,8 +120,20 @@
             <p>Accredited for <%= schoolYear %>.</p>
           <% } else if (current.status === 'rejected') { %>
             <p>Not approved this school year. Please talk to the SASO office.</p>
+          <% } else if (current.status === 'submitted') { %>
+            <p class="muted">With SASO, not reviewed yet. You will be notified, and see their remarks here, if something must change.</p>
+            <%# C77: take it back to add or change files, before SASO starts reviewing it %>
+            <% if (activeOrg.position === 'president') { %>
+              <form method="post" action="/manage/accreditation/withdraw" class="section-gap-sm">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-secondary">Take it back to add files</button>
+              </form>
+              <p class="hint">It becomes a draft again; send it once the documents are uploaded.</p>
+            <% } else { %>
+              <p class="hint">To add files now, ask the <%= positionTitle('president', activeOrg) %> to take it back from SASO.</p>
+            <% } %>
           <% } else { %>
-            <p class="muted">With SASO. You will be notified, and see their remarks here, if something must change.</p>
+            <p class="muted">SASO is reviewing it. You will be notified, and see their remarks here, if something must change.</p>
           <% } %>
         </div>
       </aside>

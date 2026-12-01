@@ -58,6 +58,45 @@
       </table>
     </div>
   <% } %>
+
+  <%# C79: every other organization, so SASO sees all of them, not only those that have sent %>
+  <% if (!status) { %>
+    <section class="section-gap" aria-labelledby="notsent-title">
+      <div class="section-heading"><h2 id="notsent-title">Not sent yet (<%= notSent.length %>) &middot; <%= schoolYear %></h2></div>
+      <% if (notSent.length === 0) { %>
+        <div class="card empty-state"><p>Every organization has sent its application.</p></div>
+      <% } else { %>
+        <div class="card table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Organization</th>
+                <th scope="col">Application</th>
+                <th scope="col">President / Governor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% notSent.forEach((o) => { %>
+                <tr>
+                  <td><a href="/saso/organizations/<%= o.id %>"><%= o.name %> (<%= o.acronym %>)</a></td>
+                  <td><%= o.application_status === 'draft' ? 'Being prepared (draft)' : 'Not started' %></td>
+                  <td>
+                    <% if (o.president_name) { %>
+                      <%= o.president_name %>
+                    <% } else { %>
+                      <span class="doc-tag doc-tag-missing">None yet</span>
+                      <% if (isAdmin) { %><a class="text-link" href="/saso/organizations/<%= o.id %>#president-title">Assign <span class="arrow" aria-hidden="true">&rarr;</span></a><% } %>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Only a President / Governor can start and send the application. The SASO head assigns one on the organization's page.</p>
+      <% } %>
+    </section>
+  <% } %>
 </main>
 
 <%- include('../../partials/foot') %>

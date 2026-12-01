@@ -193,20 +193,28 @@ router.post('/:id/president', adminOnly, async (req, res, next) => {
     if (!org) return notFound(res);
     const studentNo = String(req.body.studentNo ?? '').trim();
     const student = /^[A-Za-z0-9-]{4,20}$/.test(studentNo) ? await userModel.findByStudentNo(studentNo) : null;
-    if (!student) {
+    const head = req.app.locals.positionTitle('president', org);   // 'Governor' for a college council (C71)
+    // C75: a college organization's head must be a student of that college
+    let refusal = null;
+    if (!student) refusal = 'No active student account has that student number. The student must register first.';
+    else if (org.college && student.college !== org.college) {
+      refusal = `The ${head} of ${org.acronym} must be a ${org.college} student (this student's department: ${student.college || 'not set'}).`;
+    }
+    if (refusal) {
       const schoolYear = req.app.locals.schoolYearOf();
       return res.status(422).render('saso/organizations/show', {
         nomination: await nominationModel.findPendingForOrg(id),
         title: org.acronym, org, schoolYear, rosterYear: schoolYear, years: [schoolYear], statuses: organizationModel.STATUSES,
         members: (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active'),
         accreditations: await accreditationModel.listForOrg(id),
+        colleges: collegeModel.COLLEGES,
         oldStudentNo: studentNo,
-        errors: ['No active student account has that student number. The student must register first.']
+        errors: [refusal]
       });
     }
     await orgMemberModel.assignPresident(id, student.id, req.app.locals.schoolYearOf(), req.user.id);
-    await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `President of ${org.acronym}` });
-    req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the President of ${org.acronym}.` };
+    await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `${head} of ${org.acronym}` });
+    req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the ${head} of ${org.acronym}.` };
     res.redirect(303, `/saso/organizations/${id}`);
   } catch (err) {
     next(err);

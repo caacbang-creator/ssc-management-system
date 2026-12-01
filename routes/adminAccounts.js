@@ -18,6 +18,8 @@ function parseId(value) {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
 }
 
+const STUDENT_LIST_SIZE = 100;
+
 function notFound(res) {
   return res.status(404).render('errors/404', { title: 'Page not found' });
 }
@@ -26,8 +28,9 @@ router.get('/accounts', async (req, res, next) => {
   try {
     const q = String(req.query.q ?? '').trim().slice(0, 80);
     const staff = await userModel.listStaff();
-    const results = q ? await userModel.search(q) : null;
-    res.render('admin/accounts', { title: 'Accounts', staff, results, q, roles: OFFICE_ROLES });
+    // C79: without a search, the newest student accounts are listed, each with its Lock button
+    const results = q ? await userModel.search(q) : await userModel.listStudents(STUDENT_LIST_SIZE);
+    res.render('admin/accounts', { title: 'Accounts', staff, results, q, roles: OFFICE_ROLES, listSize: STUDENT_LIST_SIZE });
   } catch (err) {
     next(err);
   }

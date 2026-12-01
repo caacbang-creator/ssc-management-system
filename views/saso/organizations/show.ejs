@@ -166,16 +166,23 @@
         <% } %>
 
         <div class="card section-gap">
-          <h2>President <%= schoolYear %></h2>
+          <% const headTitle = positionTitle('president', org); const currentHead = members.find((m) => m.position === 'president'); %>
+          <h2 id="president-title"><%= headTitle %> <%= schoolYear %></h2>
+          <%# C79: who holds it now, or that there is none %>
+          <% if (currentHead) { %>
+            <p>Now: <strong><%= currentHead.first_name %> <%= currentHead.last_name %></strong> (<%= currentHead.student_no %>)</p>
+          <% } else { %>
+            <p><span class="doc-tag doc-tag-missing">None yet</span> Without a <%= headTitle %>, nobody can approve members or send the accreditation.</p>
+          <% } %>
           <%- include('../../partials/form-errors') %>
           <form method="post" action="/saso/organizations/<%= org.id %>/president" novalidate>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="studentNo">Student number</label>
               <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>
-              <p class="hint" id="sn-hint">The current President (if any) becomes a member.</p>
+              <p class="hint" id="sn-hint">The student must have an account<% if (org.college) { %> and be a <%= org.college %> student<% } %>. The current <%= headTitle %> (if any) becomes a member.</p>
             </div>
-            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Assign President</button>
+            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Assign <%= headTitle %></button>
           </form>
         </div>
       </aside>
