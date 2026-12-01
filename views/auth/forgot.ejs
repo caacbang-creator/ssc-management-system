@@ -18,6 +18,7 @@
           <label for="email">E-mail</label>
           <input type="email" id="email" name="email" value="<%= old.email || '' %>" maxlength="120" autocomplete="username" required>
         </div>
+        <%- include('../partials/recaptcha') %>
         <div class="form-actions">
           <button type="submit" class="btn btn-primary">Send the link</button>
         </div>

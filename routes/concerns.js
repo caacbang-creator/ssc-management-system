@@ -4,6 +4,7 @@ const concernModel = require('../models/concernModel');
 const { requireLogin } = require('../middleware/auth');
 const organizationModel = require('../models/organizationModel');
 
+const { checkRecaptcha } = require('../middleware/recaptcha');   // C73
 const router = express.Router();
 
 const CATEGORIES = ['academic', 'facilities', 'student_services', 'other'];
@@ -65,6 +66,8 @@ router.post('/', requireLogin, async (req, res, next) => {
       orgId: String(req.body.orgId ?? '').trim()
     };
     const errors = [];
+    const robot = await checkRecaptcha(req);   // C73
+    if (robot) errors.push(robot);
     // Allow-list: only an organization the public can see (never trust the id in the form)
     const organizations = await organizationModel.listPublicNames();
     const org = organizations.find((o) => String(o.id) === old.orgId);
