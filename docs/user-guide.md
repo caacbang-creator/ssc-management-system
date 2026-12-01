@@ -60,7 +60,8 @@ when it arrives. You will see SASO's remarks on the same page, and get an e-mail
 
 ## SASO head (admin)
 
-- **Approve** an activity proposal or financial report after a moderator has endorsed it; it is then published.
+- **Approve** an activity proposal or financial report waiting for SASO; it is then published. A moderator's
+  endorsement ("checked by staff") is shown when there is one, but you do not have to wait for it (C74).
 - **Approve or reject** an accreditation once all six documents are ticked. Approval makes the organization active.
 - **Organization registry:** *Register an organization* (it starts as pending); on an organization's page set its
   status, or assign its President by student number (the student must already have an account).

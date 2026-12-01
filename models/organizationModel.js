@@ -12,7 +12,7 @@ const STATUSES = ['pending', 'active', 'probation', 'suspended', 'inactive'];
 const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];
 
 const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.status_reason, o.status_changed_at, o.description,
-  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.semester_dues, o.created_at, o.updated_at`;
+  o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.semester_dues, o.college, o.created_at, o.updated_at`;
 
 // Public directory, with an optional category (already allow-listed) and name search
 async function listPublic(category = '', search = '') {
@@ -98,11 +98,29 @@ async function nameOrAcronymTaken(name, acronym, excludeId) {
 // A new organization starts as 'pending' until its accreditation is approved
 async function create(org) {
   const [result] = await pool.query(
-    `INSERT INTO organizations (name, acronym, category, status, description, adviser_name, adviser_email)
-     VALUES (?, ?, ?, 'pending', ?, ?, ?)`,
-    [org.name, org.acronym, org.category, org.description, org.adviserName, org.adviserEmail]
+    `INSERT INTO organizations (name, acronym, category, status, description, adviser_name, adviser_email, college)
+     VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)`,
+    [org.name, org.acronym, org.category, org.description, org.adviserName, org.adviserEmail, org.college]
   );
   return result.insertId;
+}
+
+// C75: the SASO head ties an organization to a college (NULL = open to every student)
+async function setCollege(id, college) {
+  const [result] = await pool.query('UPDATE organizations SET college = ? WHERE id = ?', [college, id]);
+  return result.affectedRows;
+}
+
+// A student's memberships this school year in organizations tied to ANOTHER college than the one
+// given (C75): a department change is refused while there is one.
+async function countOtherCollegeMemberships(userId, college, schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT COUNT(*) AS n FROM org_members m JOIN organizations o ON o.id = m.org_id
+     WHERE m.user_id = ? AND m.school_year = ? AND m.status IN ('pending', 'active')
+       AND o.college IS NOT NULL AND o.college <> ?`,
+    [userId, schoolYear, college]
+  );
+  return rows[0].n;
 }
 
 // ---------- The organization's own profile (its President, CLAUDE.md §4a) ----------
@@ -141,6 +159,8 @@ async function setCover(id, coverPath) {
 }
 
 module.exports = {
+  setCollege,
+  countOtherCollegeMemberships,
   listAll,
   nameOrAcronymTaken,
   create,

@@ -101,7 +101,7 @@
     </div>
   <% } else { %>
     <div class="card table-wrap">
-      <table>
+      <table class="members-table">
         <thead>
           <tr>
             <th scope="col">Name</th>
@@ -129,6 +129,18 @@
                     </select>
                     <button type="submit" class="btn btn-secondary btn-sm">Save</button>
                   </form>
+                <% } else if (m.status === 'pending') { %>
+                  <%# C74: the position this request is approved as; the student's own request is preselected.
+                       The select belongs to the Approve form in the Actions column (HTML form attribute). %>
+                  <label for="approve-as-<%= m.id %>" class="visually-hidden">Approve <%= m.first_name %> <%= m.last_name %> as</label>
+                  <select id="approve-as-<%= m.id %>" name="position" form="approve-<%= m.id %>" class="table-select">
+                    <% positions.forEach((p) => { %>
+                      <option value="<%= p %>"<% if (p === (m.requested_position || 'member')) { %> selected<% } %>><%= positionTitle(p, activeOrg) %></option>
+                    <% }) %>
+                  </select>
+                  <% if (m.requested_position) { %>
+                    <p class="meta table-note">Asked to be <%= positionTitle(m.requested_position, activeOrg) %></p>
+                  <% } %>
                 <% } else { %>
                   <%= positionTitle(m.position, activeOrg) %>
                 <% } %>
@@ -137,9 +149,9 @@
                 <% if (!isCurrent) { %>
                   <span class="muted">Past year (read-only)</span>
                 <% } else if (m.status === 'pending') { %>
-                  <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form">
+                  <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form" id="approve-<%= m.id %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-secondary btn-sm">Approve</button>
+                    <button type="submit" class="btn btn-secondary btn-sm">Approve<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></button>
                   </form>
                   <form method="post" action="/manage/members/<%= m.id %>/reject" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">

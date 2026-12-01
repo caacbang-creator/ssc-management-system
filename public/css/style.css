@@ -490,11 +490,11 @@ html {
 /* Light / dark theme button (C54): looks like a nav link with a small sun or moon icon.
    Only one of the two buttons shows, chosen by the palette (--theme-to-light / --theme-to-dark)
    (button.… makes these win over ".nav-mobile .site-nav .link-button", which sets display too.) */
-.site-nav .theme-toggle button.theme-to-light {
+.theme-toggle button.theme-to-light {
   display: var(--theme-to-light);
 }
 
-.site-nav .theme-toggle button.theme-to-dark {
+.theme-toggle button.theme-to-dark {
   display: var(--theme-to-dark);
 }
 
@@ -6487,3 +6487,126 @@ img.team-avatar {
 @media (max-width: 599px) {
   .org-search:not(:has(> .form-field ~ .form-field)) > .btn { margin-top: 0; }
 }
+
+/* ==========================================================================
+   Light / dark switch as a round button in the lower-right corner (C54)
+   Navy circle with a gold icon in both themes; above the content.
+   ========================================================================== */
+.theme-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  margin: 0;
+}
+.theme-fab button {
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--gold);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+  cursor: pointer;
+  transition: transform var(--speed), box-shadow var(--speed);
+}
+.theme-fab button:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(2, 6, 23, 0.45); }
+.theme-fab button:active { transform: translateY(0); }
+.theme-fab button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 2px var(--navy); }
+.theme-fab svg { width: 24px; height: 24px; }
+/* Room at the end of the page so the button never covers the last lines of the footer */
+.site-footer { padding-bottom: 4.5rem; }
+@media (max-width: 599px) { .theme-fab { right: 0.9rem; bottom: 0.9rem; } .theme-fab button { width: 46px; height: 46px; } }
+@media print { .theme-fab { display: none; } }
+@media (prefers-reduced-motion: reduce) { .theme-fab button, .theme-fab button:hover { transition: none; transform: none; } }
+
+/* ==========================================================================
+   Filter and search bars: every control the same height, all lined up on one bottom edge
+   (.org-search: directory, calendar, news/events search, accounts, report; .inbox-filters: SASO)
+   ========================================================================== */
+.org-search, .inbox-filters { --bar-control: 3rem; }
+.org-search > .form-field,
+.inbox-filters .form-row > .form-field { margin-bottom: 0; }
+.org-search input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.org-search select,
+.inbox-filters input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.inbox-filters select { height: var(--bar-control); min-height: var(--bar-control); }
+.org-search > .btn,
+.inbox-filters > .action-row > .btn { height: var(--bar-control); min-height: var(--bar-control); padding: 0 1.4rem; align-self: end; }
+/* A hint under a field (e.g. "A word from the title") must not push the button out of line:
+   the hint hangs below the bar instead of adding height to the field */
+.org-search > .form-field:has(> .hint),
+.inbox-filters .form-row > .form-field:has(> .hint) { position: relative; padding-bottom: 1.5rem; }
+.org-search > .form-field > .hint,
+.inbox-filters .form-row > .form-field > .hint { position: absolute; left: 0; bottom: 0; margin: 0; white-space: nowrap; }
+.org-search:has(> .form-field > .hint) > .btn { margin-bottom: 1.5rem; }
+.inbox-filters:has(.form-field > .hint) > .action-row { padding-bottom: 1.5rem; }
+/* The earlier one-field search and SASO inbox rules used a top offset; bottom alignment replaces it */
+.org-search:not(:has(> .form-field ~ .form-field)) { align-items: flex-end; }
+.org-search:not(:has(> .form-field ~ .form-field)) > .btn,
+.org-search:not(:has(> .form-field ~ .form-field)) > .text-link { margin-top: 0; }
+.org-search > .text-link { align-self: end; line-height: var(--bar-control); }
+@media (min-width: 1000px) {
+  .inbox-filters { align-items: flex-end; }
+  .inbox-filters > .action-row { padding-top: 0; }
+}
+
+/* ---------- Inline forms with a field (position, dues, school year, approve as) ----------
+   The field and its button sit on ONE line with the same height; the button never drops below. */
+.inline-form:has(> select, > input:not([type="hidden"])) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.inline-form > select,
+.inline-form > input:not([type="hidden"]) {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  min-height: 36px;
+  height: 36px;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  margin: 0;
+}
+.inline-form > select { padding-right: 2rem; max-width: 16rem; }
+.inline-form > label:not(.visually-hidden) { margin: 0; white-space: nowrap; font-weight: 600; }
+.inline-form > .btn { flex: 0 0 auto; margin: 0; }
+.inline-form > .btn:not(.btn-sm) { min-height: 36px; height: 36px; }
+
+/* C74: "Join as" on an organization page, and "Approve as" on the members page */
+.join-form { display: grid; gap: 0.35rem; justify-items: start; }
+.join-form > label { font-weight: 600; }
+.join-form-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.join-form-row select { width: auto; min-width: 12rem; }
+.join-form .hint { margin: 0; }
+.form-fieldset {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem 0.25rem;
+  margin: 0 0 1.1rem;
+}
+.form-fieldset legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
+.form-fieldset > .hint { margin: 0 0 0.75rem; }
+.approve-as > select { max-width: 11rem; }
+.members-table td:first-child { min-width: 11rem; }
+/* The privacy tick box lines up with the first line of its label */
+.form-check { align-items: flex-start; }
+.form-check input[type="checkbox"] { margin-top: 0.2rem; }
+.form-check input[type="checkbox"] { min-height: 0; width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
+.table-select { width: auto; max-width: 15.5rem; min-height: 36px; height: 36px; padding-top: 0.3rem; padding-bottom: 0.3rem; padding-right: 2rem; }
+.table-note { margin: 0.25rem 0 0; }
+
+/* C76: attached files */
+.attachment-link { margin: 0.75rem 0 0; }
+.attachment-link .btn { gap: 0.45rem; height: auto; min-height: 36px; padding-top: 0.35rem; padding-bottom: 0.35rem; white-space: normal; text-align: left; }
+.attachment-link .meta { font-weight: 400; }
+.btn-icon { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }
+.attachment-field input[type="file"] { padding: 0.5rem; height: auto; }
+.attachment-current { margin: 0.5rem 0 0.35rem; font-size: var(--text-sm); }

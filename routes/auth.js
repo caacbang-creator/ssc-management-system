@@ -3,11 +3,16 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
+const organizationModel = require('../models/organizationModel');
+const orgMemberModel = require('../models/orgMemberModel');
+const collegeModel = require('../models/collegeModel');
 const auditModel = require('../models/auditModel');
 const passwordResetModel = require('../models/passwordResetModel');
 const mailer = require('../mailer');
 const { loginLimiter } = require('../middleware/security');
 const { destroyUserSessions } = require('../models/sessionModel');
+
+const { checkRecaptcha } = require('../middleware/recaptcha');   // C73
 
 const router = express.Router();
 
@@ -34,13 +39,33 @@ function redirectIfLoggedIn(req, res, next) {
 }
 
 // ---------- Register ----------
-router.get('/register', redirectIfLoggedIn, (req, res) => {
+// C74: the registration form can also send one join request (member or officer position).
+// The organizations for its drop-down are given to the form on every render.
+async function orgChoices(req, res, next) {
+  try {
+    res.locals.orgChoices = await organizationModel.listPublicNames();
+    res.locals.officerChoices = ['vp_internal', 'secretary', 'treasurer', 'auditor', 'pro'];
+    res.locals.colleges = collegeModel.COLLEGES;   // C75
+    res.locals.yearLevels = collegeModel.YEAR_LEVELS;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+router.get('/register', redirectIfLoggedIn, orgChoices, (req, res) => {
   res.render('auth/register', { title: 'Create an account', errors: [], old: {} });
 });
 
-router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
+router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) => {
   try {
     const old = {
+      orgId: String(req.body.orgId ?? '').trim(),
+      joinAs: String(req.body.joinAs ?? '').trim() || 'member',
+      college: String(req.body.college ?? '').trim(),
+      program: String(req.body.program ?? '').trim(),
+      yearLevel: String(req.body.yearLevel ?? '').trim(),
+      section: String(req.body.section ?? '').trim().toUpperCase(),
       studentNo: String(req.body.studentNo ?? '').trim(),
       firstName: String(req.body.firstName ?? '').trim(),
       lastName: String(req.body.lastName ?? '').trim(),
@@ -52,6 +77,8 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
     const confirmPassword = String(req.body.confirmPassword ?? '');
 
     const errors = [];
+    const robot = await checkRecaptcha(req);   // C73
+    if (robot) errors.push(robot);
     if (!STUDENT_NO_PATTERN.test(old.studentNo)) {
       errors.push('Student number is required (4-20 letters, numbers or hyphens).');
     }
@@ -75,6 +102,23 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
     if (!old.consent) {
       errors.push('Please read the privacy notice and tick the box to agree.');
     }
+    errors.push(...collegeModel.validateAcademic(old));   // C75
+    // C74: optional organization. Only one the public can see and not suspended; the position must be
+    // one that organization has (allow-list, never 'president'). Never trust the ids in the form.
+    let joinOrg = null;
+    if (old.orgId !== '') {
+      joinOrg = /^[1-9]\d*$/.test(old.orgId) ? await organizationModel.findPublicById(Number(old.orgId)) : null;
+      if (!joinOrg || joinOrg.status === 'suspended') {
+        errors.push('Choose an organization from the list, or "None for now".');
+        joinOrg = null;
+      } else if (collegeModel.isCollege(old.college) && collegeModel.joinRefusal(joinOrg, { college: old.college })) {
+        errors.push(collegeModel.joinRefusal(joinOrg, { college: old.college }));   // C75
+      } else if (old.joinAs !== 'member' && !orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
+        errors.push('Choose a position from the list.');
+      }
+    } else if (old.joinAs !== 'member') {
+      errors.push('Choose the organization you want to be an officer of.');
+    }
 
     if (errors.length === 0) {
       const duplicates = await userModel.findDuplicate(old.studentNo, old.email);
@@ -92,13 +136,21 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     try {
-      await userModel.create({
+      const userId = await userModel.create({
         studentNo: old.studentNo,
         firstName: old.firstName,
         lastName: old.lastName,
         email: old.email,
-        passwordHash
+        passwordHash,
+        college: old.college,
+        program: old.program,
+        yearLevel: Number(old.yearLevel),
+        section: old.section
       });
+      // C74: the join request waits for that organization's President (or Governor)
+      if (joinOrg) {
+        await orgMemberModel.requestJoin(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
+      }
     } catch (err) {
       // Two sign-ups at the same moment: the UNIQUE key is the final check
       if (err.code === 'ER_DUP_ENTRY') {
@@ -113,7 +165,9 @@ router.post('/register', redirectIfLoggedIn, async (req, res, next) => {
 
     req.session.flash = {
       type: 'success',
-      message: 'Account created. You can log in now, then join your organizations from the Organizations page.'
+      message: joinOrg
+        ? `Account created. You can log in now. Your request to join ${joinOrg.acronym} waits for its ${req.app.locals.positionTitle('president', joinOrg)}; until then you use the system as a student.`
+        : 'Account created. You can log in now, then join your organizations from the Organizations page.'
     };
     res.redirect(303, '/login');
   } catch (err) {
@@ -149,6 +203,10 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
         old
       });
     }
+
+    // C73: "I'm not a robot" (only when the keys are set)
+    const robot = await checkRecaptcha(req);
+    if (robot) return res.status(422).render('auth/login', { title: 'Log in', errors: [robot], old });
 
     const user = await userModel.findByEmailForLogin(old.email);
     // bcrypt runs even when the e-mail does not exist, so the answer takes the same time
@@ -231,6 +289,10 @@ router.post('/forgot-password', redirectIfLoggedIn, async (req, res, next) => {
     const old = { email: String(req.body.email ?? '').trim().toLowerCase() };
     if (old.email === '' || old.email.length > 120) {
       return res.status(422).render('auth/forgot', { title: 'Forgot password', errors: ['Enter your e-mail.'], old, sent: false });
+    }
+    const robot = await checkRecaptcha(req);   // C73
+    if (robot) {
+      return res.status(422).render('auth/forgot', { title: 'Forgot password', errors: [robot], old, sent: false });
     }
     // Shares the login limit, so the page cannot be used to flood someone's mailbox
     const key = `reset:${old.email}`;

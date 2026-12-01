@@ -1,5 +1,7 @@
 // An organization President applies for accreditation for the school year (C30a, FR-SA-01).
-// Mounted in app.js with requireOrgRole('president'). Every query uses req.org.id, so a President
+// Mounted in app.js with requireOrgRole(every officer position) (C76): every officer uploads the
+// documents; only the President starts and submits the application (presidentOnly below).
+// Every query uses req.org.id, so a President
 // only ever sees and sends their own organization's application.
 // C65: the President uploads each required document (PDF, JPG or PNG) with an optional expiry date.
 // The role check at the mount runs BEFORE multer (C13), so nobody else can even send a file.
@@ -14,6 +16,12 @@ const { documentUpload, realDocumentType, removeFiles, privateDir } = require('.
 const router = express.Router();
 const FOLDER = 'accreditation';
 const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+
+// C76: starting and sending the application stay with the President (the Governor of a college council)
+function presidentOnly(req, res, next) {
+  if (req.org.position !== 'president') return res.status(403).render('errors/403', { title: 'Access denied' });
+  next();
+}
 
 function notFound(res) {
   return res.status(404).render('errors/404', { title: 'Page not found' });
@@ -58,7 +66,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // Starts this school year's application as a draft (with the checklist)
-router.post('/start', async (req, res, next) => {
+router.post('/start', presidentOnly, async (req, res, next) => {
   try {
     try {
       await accreditationModel.create(req.org.id, req.app.locals.schoolYearOf());
@@ -151,7 +159,7 @@ function sendDocument(res, file, key) {
 }
 
 // draft / returned -> submitted (every document uploaded, none expired)
-router.post('/submit', async (req, res, next) => {
+router.post('/submit', presidentOnly, async (req, res, next) => {
   try {
     const remarks = String(req.body.remarks ?? '').trim();
     if (remarks.length > 1000) {

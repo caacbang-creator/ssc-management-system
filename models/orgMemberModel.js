@@ -8,6 +8,12 @@ const { SSC_ORG_ID } = require('./organizationModel');
 const OFFICER_POSITIONS = ['president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor'];
 const POSITIONS = ['member', ...OFFICER_POSITIONS];
 
+// C74: the officer positions a student may ASK for in this organization, and that its President may
+// give. Never 'president' (the SASO head assigns it); 'property_custodian' only in the SSC (C19).
+function requestablePositions(orgId) {
+  return OFFICER_POSITIONS.filter((p) => p !== 'president' && (p !== 'property_custodian' || orgId === SSC_ORG_ID));
+}
+
 // The school year a date falls in, e.g. '2026-2027'. A school year runs June to May,
 // so July 2026 -> '2026-2027' and March 2027 -> '2026-2027'.
 function schoolYearOf(date = new Date()) {
@@ -19,7 +25,7 @@ function schoolYearOf(date = new Date()) {
 // Organizations SASO made inactive are left out, so their officers lose their tools.
 async function listForUser(userId, schoolYear) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.org_id, m.position, m.status, o.name AS org_name, o.acronym AS org_acronym,
+    `SELECT m.id, m.org_id, m.position, m.requested_position, m.status, o.name AS org_name, o.acronym AS org_acronym,
             o.status AS org_status, o.status_reason AS org_status_reason, o.category AS org_category
      FROM org_members m
      JOIN organizations o ON o.id = m.org_id
@@ -30,13 +36,14 @@ async function listForUser(userId, schoolYear) {
   return rows;
 }
 
-// A student asks to join. UNIQUE (org_id, user_id, school_year) refuses a second request:
+// A student asks to join, as a member or asking for an officer position (C74; the route checks it
+// against requestablePositions). UNIQUE (org_id, user_id, school_year) refuses a second request:
 // the route catches ER_DUP_ENTRY.
-async function requestJoin(orgId, userId, schoolYear) {
+async function requestJoin(orgId, userId, schoolYear, requestedPosition = null) {
   const [result] = await pool.query(
-    `INSERT INTO org_members (org_id, user_id, school_year, position, status)
-     VALUES (?, ?, ?, 'member', 'pending')`,
-    [orgId, userId, schoolYear]
+    `INSERT INTO org_members (org_id, user_id, school_year, position, requested_position, status)
+     VALUES (?, ?, ?, 'member', ?, 'pending')`,
+    [orgId, userId, schoolYear, requestedPosition]
   );
   return result.insertId;
 }
@@ -45,7 +52,7 @@ async function requestJoin(orgId, userId, schoolYear) {
 // so a member id from another organization matches nothing (404).
 async function listForOrg(orgId, schoolYear) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.user_id, m.position, m.status, m.created_at, m.decided_at,
+    `SELECT m.id, m.user_id, m.position, m.requested_position, m.status, m.created_at, m.decided_at,
             u.student_no, u.first_name, u.last_name
      FROM org_members m
      JOIN users u ON u.id = m.user_id
@@ -70,11 +77,12 @@ async function findInOrg(orgId, memberId) {
 }
 
 // pending -> active / rejected. The current status is in the WHERE: deciding twice changes nothing.
-async function decide(orgId, memberId, status, deciderId) {
+// On approval the President's chosen position is set (C74); never 'president' (checked in the SQL too).
+async function decide(orgId, memberId, status, deciderId, position = 'member') {
   const [result] = await pool.query(
-    `UPDATE org_members SET status = ?, decided_by = ?, decided_at = NOW()
-     WHERE id = ? AND org_id = ? AND status = 'pending'`,
-    [status, deciderId, memberId, orgId]
+    `UPDATE org_members SET status = ?, position = ?, decided_by = ?, decided_at = NOW()
+     WHERE id = ? AND org_id = ? AND status = 'pending' AND ? <> 'president'`,
+    [status, position, deciderId, memberId, orgId, position]
   );
   return result.affectedRows;
 }
@@ -147,15 +155,21 @@ async function carryOver(orgId, fromYear, toYear, deciderId) {
 // Returns { added: [{ studentNo, userId }], already: [student_no], notFound: [student_no] }.
 async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
   const [found] = await pool.query(
-    "SELECT id, student_no FROM users WHERE student_no IN (?) AND role = 'student' AND is_active = 1",
+    "SELECT id, student_no, college FROM users WHERE student_no IN (?) AND role = 'student' AND is_active = 1",
     [studentNos]
   );
+  // C75: an organization tied to a college adds only that college's students
+  const [[org]] = await pool.query('SELECT college FROM organizations WHERE id = ?', [orgId]);
   const byNo = new Map(found.map((u) => [u.student_no.toUpperCase(), u]));
-  const result = { added: [], already: [], notFound: [] };
+  const result = { added: [], already: [], notFound: [], otherCollege: [] };
   for (const no of studentNos) {
     const user = byNo.get(no.toUpperCase());
     if (!user) {
       result.notFound.push(no);
+      continue;
+    }
+    if (org && org.college && user.college !== org.college) {
+      result.otherCollege.push(user.student_no);
       continue;
     }
     let added = false;
@@ -249,6 +263,7 @@ module.exports = {
   addByStudentNumbers,
   SSC_POSITION_SQL,
   OFFICER_POSITIONS,
+  requestablePositions,
   POSITIONS,
   schoolYearOf,
   listForUser,

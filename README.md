@@ -19,7 +19,7 @@ no client-side JavaScript. Why each was chosen: `docs/decisions.md`.
 | Visitor | Read public pages: organizations, news, events, published documents; track a concern by its code |
 | Student | Register (`@my.cspc.edu.ph`), join organizations, register for events, send concerns, book SSC services |
 | Organization officer | Per position, inside **their own** organization only: news, events, members, reports, resolutions, documents, accreditation |
-| SASO staff (moderator) | Check accreditation documents, endorse or return activity proposals and financial reports |
+| SASO staff (moderator) | Check accreditation documents, endorse (optional) or return activity proposals and financial reports |
 | SASO head (admin) | Give the final approval; register organizations, set their status, assign Presidents |
 | System administrator (superadmin) | Create SASO accounts, change office roles, lock / unlock accounts, read the audit log — never organization records |
 

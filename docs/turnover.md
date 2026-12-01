@@ -16,8 +16,8 @@ it; `docs/decisions.md` explains **why** it is built this way — read C28–C39
    `middleware/auth.js` on every request). A record of another organization must be a 404 (C28, C34).
 2. **Positions come from `org_members`**, never from a form or `users.role` (C28).
 3. **Every POST form has the hidden `_csrf` field** (C36). A new form without it is refused with 403.
-4. **SASO's two steps:** a moderator endorses, only the SASO head approves; the superadmin never touches
-   organization records (C32, C35).
+4. **SASO's decision:** a moderator may check and endorse, only the SASO head approves (endorsed or not, C74);
+   the superadmin never touches organization records (C32, C35).
 5. **All SQL lives in `models/`** with `?` placeholders; every user value in a view uses `<%= %>`.
 
 `npm test` checks these; `npm run test:mutation` checks that the tests themselves would notice a break.

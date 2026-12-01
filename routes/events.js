@@ -6,12 +6,13 @@ const eventVideoModel = require('../models/eventVideoModel');
 const attendanceModel = require('../models/attendanceModel');
 const evaluationModel = require('../models/evaluationModel');
 const { certificatePdf, permitPdf } = require('../pdf');
-const { requireLogin, SASO_ROLES } = require('../middleware/auth');
+const { requireLogin, SASO_ROLES, viewerOf } = require('../middleware/auth');
 const eventPartnerModel = require('../models/eventPartnerModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
 const waitlistModel = require('../models/waitlistModel');
 const { notify } = require('../notify');
 
+const announcementModel = require('../models/announcementModel');   // C76: recaps
 const router = express.Router();
 
 // Search and pages (FR-SRC-01): ?q= (up to 80 characters) and ?page= (a whole number)
@@ -73,7 +74,9 @@ router.get('/:id', async (req, res, next) => {
     // The gallery is part of the documentation, so only completed events show photos
     const photos = event.status === 'completed' ? await eventPhotoModel.listForEvent(id) : [];
     const videos = event.status === 'completed' ? await eventVideoModel.listForEvent(id) : [];
-    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos, waitPlace, waitCount });
+    // C76: news posts written about this event (recaps), with the same reading rules as the News page
+    const recaps = await announcementModel.listPublished(null, { eventId: event.id, viewer: viewerOf(req), limit: 6 });
+    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos, waitPlace, waitCount, recaps });
   } catch (err) {
     next(err);
   }

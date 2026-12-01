@@ -19,7 +19,7 @@ async function listPublished(orgId) {
 async function findPublishedById(id) {
   const [rows] = await pool.query(
     `SELECT d.id, d.org_id, d.created_by, d.title, d.doc_type, d.body, d.published_at,
-            o.acronym AS org_acronym, o.name AS org_name
+            d.attachment_file, d.attachment_type, d.attachment_label, o.acronym AS org_acronym, o.name AS org_name
      FROM documents d
      JOIN organizations o ON o.id = d.org_id
      WHERE d.id = ? AND d.status = 'published' AND o.status IN (?)`,
@@ -49,6 +49,7 @@ async function listForManage(orgId, status) {
 async function findById(orgId, id) {
   const [rows] = await pool.query(
     `SELECT d.id, d.org_id, d.created_by, d.title, d.doc_type, d.body, d.status, d.review_remarks, d.published_at, d.updated_at,
+            d.attachment_file, d.attachment_type, d.attachment_label,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name
      FROM documents d
@@ -62,9 +63,9 @@ async function findById(orgId, id) {
 
 async function create(orgId, doc, userId) {
   const [result] = await pool.query(
-    `INSERT INTO documents (org_id, title, doc_type, body, status, created_by)
-     VALUES (?, ?, ?, ?, 'draft', ?)`,
-    [orgId, doc.title, doc.docType, doc.body, userId]
+    `INSERT INTO documents (org_id, title, doc_type, body, attachment_file, attachment_type, attachment_label, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    [orgId, doc.title, doc.docType, doc.body, doc.file ? doc.file.name : null, doc.file ? doc.file.type : null, doc.file ? doc.file.label : null, userId]
   );
   return result.insertId;
 }
@@ -74,6 +75,16 @@ async function updateDraft(orgId, id, doc) {
     `UPDATE documents SET title = ?, doc_type = ?, body = ?
      WHERE id = ? AND org_id = ? AND status = 'draft'`,
     [doc.title, doc.docType, doc.body, id, orgId]
+  );
+  return result.affectedRows;
+}
+
+// C76: replace (file) or remove (null) the attached file of a DRAFT of this organization
+async function setAttachment(orgId, id, file) {
+  const [result] = await pool.query(
+    `UPDATE documents SET attachment_file = ?, attachment_type = ?, attachment_label = ?
+     WHERE id = ? AND org_id = ? AND status = 'draft'`,
+    [file ? file.name : null, file ? file.type : null, file ? file.label : null, id, orgId]
   );
   return result.affectedRows;
 }
@@ -127,6 +138,7 @@ async function unpublish(orgId, id, reviewerId) {
 }
 
 module.exports = {
+  setAttachment,
   listPublished, findPublishedById, listForManage, findById, create,
   updateDraft, deleteDraft, submit, publish, returnToDraft, unpublish
 };

@@ -1,0 +1,51 @@
+<%#
+  C75: a student's department, program, year level and section. Used by registration and Settings.
+  No JavaScript: every college's programs are listed under its name (optgroup); the server checks that
+  the program belongs to the chosen department (models/collegeModel.js).
+  Needs: old (college, program, yearLevel, section), colleges, yearLevels.
+%>
+<fieldset class="form-fieldset">
+  <legend>School details</legend>
+  <div class="form-row">
+    <div class="form-field">
+      <label for="college">Department (college)</label>
+      <select id="college" name="college" required>
+        <option value="">Choose…</option>
+        <% colleges.forEach((c) => { %>
+          <option value="<%= c.code %>"<% if (old.college === c.code) { %> selected<% } %>><%= c.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="program">Program</label>
+      <select id="program" name="program" required aria-describedby="program-hint">
+        <option value="">Choose…</option>
+        <% colleges.forEach((c) => { %>
+          <optgroup label="<%= c.code %>">
+            <% c.programs.forEach(([code, name]) => { %>
+              <option value="<%= code %>"<% if (old.program === code) { %> selected<% } %>><%= code %> · <%= name %></option>
+            <% }) %>
+          </optgroup>
+        <% }) %>
+      </select>
+      <p class="hint" id="program-hint">Choose a program of your department.</p>
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-field">
+      <label for="yearLevel">Year level</label>
+      <select id="yearLevel" name="yearLevel" required>
+        <option value="">Choose…</option>
+        <% yearLevels.forEach((y) => { %>
+          <option value="<%= y %>"<% if (String(old.yearLevel) === String(y)) { %> selected<% } %>><%= ['', '1st', '2nd', '3rd', '4th', '5th'][y] %> year</option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="section">Section</label>
+      <input type="text" id="section" name="section" value="<%= old.section || '' %>" maxlength="10"
+        pattern="[A-Za-z0-9\-]{1,10}" aria-describedby="section-hint" required>
+      <p class="hint" id="section-hint">For example 3A</p>
+    </div>
+  </div>
+</fieldset>

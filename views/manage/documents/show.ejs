@@ -24,6 +24,7 @@
       <% } %>
       <article class="card">
         <p class="keep-lines prose"><%= d.body %></p>
+        <%- include('../../partials/attachment-link', { record: d, href: '/manage/documents/' + d.id + '/file' }) %>
       </article>
       <p class="meta">
         By <%= d.author_name %> &middot; updated <%= formatDate(d.updated_at) %>

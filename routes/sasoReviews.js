@@ -2,7 +2,7 @@
 // Mounted in app.js at /saso/reviews with requireRole('saso_moderator', 'saso_admin').
 // :kind is 'events' or 'financial-reports' (allow-listed in sasoReviewModel.KINDS).
 //   moderator: endorse (checked) or return
-//   admin:     approve an endorsed record (= published) or return
+//   admin:     approve (= published), endorsed or not (C74), or return
 const express = require('express');
 const sasoReviewModel = require('../models/sasoReviewModel');
 const eventModel = require('../models/eventModel');
@@ -149,7 +149,7 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
       }
     }
     const changed = await sasoReviewModel.approve(kind, id);
-    if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record endorsed by a SASO moderator can be approved.');
+    if (changed === 0) return refuseOrNotFound(req, res, kind, id, 'Only a record waiting for SASO can be approved.');
     // An approved activity gets its permit number now (C60), so numbers follow the order of approval
     if (kind === 'events') {
       await eventModel.assignPermitNo(id);

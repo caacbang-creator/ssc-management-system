@@ -9,8 +9,8 @@ async function create(memo, userId, orgIds) {
   try {
     await conn.beginTransaction();
     const [result] = await conn.query(
-      'INSERT INTO memos (title, body, created_by) VALUES (?, ?, ?)',
-      [memo.title, memo.body, userId]
+      'INSERT INTO memos (title, body, attachment_file, attachment_type, attachment_label, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+      [memo.title, memo.body, memo.file ? memo.file.name : null, memo.file ? memo.file.type : null, memo.file ? memo.file.label : null, userId]
     );
     for (const orgId of orgIds) {
       await conn.query('INSERT INTO memo_recipients (memo_id, org_id) VALUES (?, ?)', [result.insertId, orgId]);
@@ -41,7 +41,8 @@ async function listForSaso() {
 
 async function findForSaso(id) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.title, m.body, m.created_at, CONCAT(u.first_name, ' ', u.last_name) AS author_name
+    `SELECT m.id, m.title, m.body, m.attachment_file, m.attachment_type, m.attachment_label, m.created_at,
+            CONCAT(u.first_name, ' ', u.last_name) AS author_name
      FROM memos m JOIN users u ON u.id = m.created_by WHERE m.id = ?`,
     [id]
   );
@@ -73,7 +74,7 @@ async function listForOrg(orgId) {
 
 async function findForOrg(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.title, m.body, m.created_at, r.acknowledged_at,
+    `SELECT m.id, m.title, m.body, m.attachment_file, m.attachment_type, m.attachment_label, m.created_at, r.acknowledged_at,
             CONCAT(a.first_name, ' ', a.last_name) AS acknowledged_by_name
      FROM memo_recipients r
      JOIN memos m ON m.id = r.memo_id

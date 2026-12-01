@@ -17,7 +17,7 @@
 
     <%- include('../../partials/form-errors') %>
 
-    <form method="post" action="<%= action %>" novalidate>
+    <form method="post" action="<%= action %>" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="title">Title</label>
@@ -35,6 +35,7 @@
         <label for="body">Document text</label>
         <textarea id="body" name="body" rows="12" maxlength="10000" required><%= old.body || '' %></textarea>
       </div>
+      <%- include('../../partials/attachment-field', { current: old, hint: 'For example the signed minutes or letter.' }) %>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save draft</button>
         <a class="btn btn-secondary" href="/manage/documents">Cancel</a>

@@ -166,15 +166,15 @@ Positions: `member`, `pro`, `vp_internal`, `treasurer`, `secretary`, `property_c
 | Module | Student / member | Org officers | SASO moderator (staff) | SASO admin (head) | Superadmin (external) |
 |---|---|---|---|---|---|
 | Organization registry | view active orgs | edit own org profile | view all | create, set status | – |
-| Membership / positions | request to join | org President approves members and assigns positions | view rosters | assign or replace an org's President | – |
+| Membership / positions | request to join, as member or asking for an officer position (C74) | org President (Governor) approves members and assigns positions | view rosters | assign or replace an org's President | – |
 | Accreditation (per school year) | – | org President submits | review, tick checklist, return with remarks | approve / reject | – |
-| Activity proposals (events) | view published | as today, then send to SASO | review, return with remarks | approve | – |
-| Financial reports | view published | as today, then send to SASO | review, return with remarks | acknowledge (publish) | – |
+| Activity proposals (events) | view published | as today, then send to SASO | review, endorse (optional), return with remarks | approve (endorsed or not, C74) | – |
+| Financial reports | view published | as today, then send to SASO | review, endorse (optional), return with remarks | acknowledge (publish, endorsed or not, C74) | – |
 | SASO accounts (moderators, admin) | – | – | – | view list | **create / deactivate / change role** |
 | Audit log | – | – | – | view SASO decisions | **view all** |
 | Lock / unlock any user account | – | – | – | – | **yes** |
 
-**Separation of duties (C32):** the moderator reviews and returns; only the SASO admin gives the final approval;
+**Separation of duties (C32, C74):** the moderator reviews, returns, and may endorse; only the SASO admin gives the final approval (no endorsement needed);
 the superadmin manages accounts and the system but **never** reviews, approves or edits organization records.
 The SASO interview was not held; the team confirmed these rows itself (C62). The semester report is open to
 SASO moderators too, and published financial reports need a login.
@@ -191,10 +191,10 @@ SASO moderators too, and published financial reports need a login.
 | transactions | pending → under_review → approved / rejected → completed; pending → cancelled | PRO: under_review, completed; VP/President: approve/reject; owner: cancel |
 | concerns | submitted → under_review → responded (response required) → resolved | PRO, VP, President |
 | officer requests | none → pending → approved (role set) / rejected | user requests; President decides |
-| org membership (R2) | pending → active / rejected | student requests; org President decides |
+| org membership (R2, C74) | pending → active / rejected | student requests (optionally an officer position, at registration or on the org page); org President decides the position |
 | accreditations (R3, C35) | draft → submitted → under_review → approved / returned (→ submitted) / rejected | org President submits; SASO moderator takes for review, ticks documents, returns; SASO admin approves (all documents in) / rejects |
-| events (R3, C35) | … pending → **saso_review** → published (saso_review → draft + "SASO:" remarks) | org VP/President approve → SASO; moderator endorses; admin approves only endorsed |
-| financial_reports (R3, C35) | draft → pending → **saso_review** → published | org President sends to SASO; moderator endorses; admin acknowledges (= published) or returns |
+| events (R3, C35, C74) | … pending → **saso_review** → published (saso_review → draft + "SASO:" remarks) | org VP/President approve → SASO; moderator may endorse; admin approves (endorsed or not) |
+| financial_reports (R3, C35, C74) | draft → pending → **saso_review** → published | org President sends to SASO; moderator may endorse; admin acknowledges (= published) or returns |
 
 Only **draft** records may be edited or deleted. Concerns and transactions are never deleted.
 Event registration is open when the event is published, the date is today or later, and capacity is not full.
@@ -226,6 +226,8 @@ Key rules:
 - Delete rules: CASCADE only for event → registrations (and user → registrations); RESTRICT on authors and
   transaction owners; SET NULL for optional links.
 - Data minimisation (RA 10173, W3): every column must trace to a screen. No birthdate, gender, address or phone.
+- **C75:** `users.college / program / year_level / section` (Settings page); `organizations.college` set = only that
+  college's students may join (councils and college clubs); the SSC is always open.
 - Seed data is **fake only**. The seed script hashes the demo password read from `.env` (`SEED_PASSWORD`);
   no password is ever written in the repository. Use varied names.
 

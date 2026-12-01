@@ -7,6 +7,7 @@ const orgMemberModel = require('../models/orgMemberModel');
 const auditModel = require('../models/auditModel');
 const { notify } = require('../notify');
 
+const { attachmentUpload, readAttachment, sendAttachment, deleteAttachment } = require('../middleware/attachment');   // C76
 const router = express.Router();
 
 function notFound(res) {
@@ -35,8 +36,10 @@ router.get('/new', async (req, res, next) => {
   }
 });
 
-router.post('/', async (req, res, next) => {
+// C76: the form may carry one attached file. The mount (SASO staff only) runs before multer.
+router.post('/', attachmentUpload, async (req, res, next) => {
   try {
+    const attachment = readAttachment(req);
     const old = {
       title: String(req.body.title ?? '').trim(),
       body: String(req.body.body ?? '').trim(),
@@ -53,9 +56,14 @@ router.post('/', async (req, res, next) => {
       ? allowed
       : allowed.filter((id) => old.orgIds.includes(String(id)));
     if (targets.length === 0) errors.push('Choose at least one organization.');
-    if (errors.length > 0) return await renderForm(res, 422, old, errors);
+    if (attachment.error) errors.push(attachment.error);
+    if (errors.length > 0) {
+      // A saved file is not kept when the form is refused (the browser asks for it again)
+      if (attachment.file) deleteAttachment(attachment.file.name);
+      return await renderForm(res, 422, old, errors);
+    }
 
-    const id = await memoModel.create(old, req.user.id, targets);
+    const id = await memoModel.create({ ...old, file: attachment.file }, req.user.id, targets);
     await auditModel.record(req, 'saso.memo.create', { targetType: 'memo', targetId: id, details: `${targets.length} organizations` });
     // Each addressed organization's President is told (FR-NOT-01)
     for (const p of await orgMemberModel.listPresidents(targets, req.app.locals.schoolYearOf())) {
@@ -74,6 +82,16 @@ router.get('/:id', async (req, res, next) => {
     const memo = id ? await memoModel.findForSaso(id) : null;
     if (!memo) return notFound(res);
     res.render('saso/memos/show', { title: memo.title, memo });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C76: the attached file, for SASO staff (the mount checks the role)
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const id = /^[1-9]\d*$/.test(req.params.id) ? Number(req.params.id) : null;
+    sendAttachment(res, id ? await memoModel.findForSaso(id) : null, notFound);
   } catch (err) {
     next(err);
   }

@@ -67,8 +67,10 @@ describe('uploading a document (exception paths)', () => {
     const res = await agent.post('/manage/accreditation/items/constitution').attach('file', PDF, { filename: 'doc.pdf', contentType: 'application/pdf' });
     expect(res.status).toBe(403);
   });
-  it('only the President uploads (403 for another officer, login for a visitor)', async () => {
-    expect((await upload(await login('sscTreasurer'), 'constitution')).status).toBe(403);
+  it('C76: a plain member cannot upload (403); an officer cannot send it to SASO (403); a visitor logs in', async () => {
+    expect((await upload(await login('member'), 'constitution')).status).toBe(403);
+    expect((await post(await login('sscTreasurer'), '/manage/accreditation/submit', { remarks: '' })).status).toBe(403);
+    expect((await post(await login('sscTreasurer'), '/manage/accreditation/start')).status).toBe(403);
     const guest = await visitor();
     expect((await upload(guest, 'constitution')).status).toBe(303);
   });
@@ -79,8 +81,8 @@ describe('uploading a document (exception paths)', () => {
 });
 
 describe('a real upload and who can open it', () => {
-  it('a real PDF is saved (303) with its expiry date', async () => {
-    const res = await upload(await login('sscPresident'), 'constitution', { validUntil: day(200) });
+  it('a real PDF is saved (303) with its expiry date, by any officer (C76: here the Treasurer)', async () => {
+    const res = await upload(await login('sscTreasurer'), 'constitution', { validUntil: day(200) });
     expect(res.status).toBe(303);
     const row = await one(
       "SELECT file_name, file_type, DATE_FORMAT(valid_until, '%Y-%m-%d') AS valid_until FROM accreditation_items WHERE accreditation_id = ? AND item_key = ?",

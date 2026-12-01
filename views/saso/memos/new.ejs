@@ -9,7 +9,7 @@
     <p class="muted">Each addressed organization's President is notified and asked to acknowledge it.</p>
     <%- include('../../partials/form-errors') %>
 
-    <form method="post" action="/saso/memos" novalidate>
+    <form method="post" action="/saso/memos" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="title">Title</label>
@@ -40,6 +40,7 @@
         </ul>
       </fieldset>
 
+      <%- include('../../partials/attachment-field', { hint: 'For example the signed memo or a form to fill in.' }) %>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Send the memo</button>
       </div>

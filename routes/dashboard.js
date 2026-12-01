@@ -12,6 +12,7 @@ const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 const organizationModel = require('../models/organizationModel');
 const { viewerOf } = require('../middleware/auth');
+const collegeModel = require('../models/collegeModel');
 
 const router = express.Router();
 
@@ -217,6 +218,55 @@ router.get('/profile/data', async (req, res, next) => {
 });
 
 // ---------- Change password (FR-ACC-01) ----------
+// ---------- Settings (C75): a student edits their own name and school details ----------
+// Only their own row (id = req.user.id); the student number and e-mail never change here.
+function renderSettings(res, status, old, errors) {
+  return res.status(status).render('dashboard/settings', {
+    title: 'Settings', old, errors, colleges: collegeModel.COLLEGES, yearLevels: collegeModel.YEAR_LEVELS
+  });
+}
+
+router.get('/settings', (req, res) => {
+  const u = req.user;
+  renderSettings(res, 200, {
+    firstName: u.first_name, lastName: u.last_name, college: u.college || '', program: u.program || '',
+    yearLevel: u.year_level ? String(u.year_level) : '', section: u.section || ''
+  }, []);
+});
+
+router.post('/settings', async (req, res, next) => {
+  try {
+    // Office accounts have no school details; their names are managed by the superadmin
+    if (req.user.role !== 'student') return res.status(403).render('errors/403', { title: 'Access denied' });
+    const old = {
+      firstName: String(req.body.firstName ?? '').trim(),
+      lastName: String(req.body.lastName ?? '').trim(),
+      college: String(req.body.college ?? '').trim(),
+      program: String(req.body.program ?? '').trim(),
+      yearLevel: String(req.body.yearLevel ?? '').trim(),
+      section: String(req.body.section ?? '').trim().toUpperCase()
+    };
+    const errors = [];
+    if (old.firstName === '' || old.firstName.length > 60) errors.push('First name is required (up to 60 characters).');
+    if (old.lastName === '' || old.lastName.length > 60) errors.push('Last name is required (up to 60 characters).');
+    errors.push(...collegeModel.validateAcademic(old));
+    // A new department is refused while the student belongs to (or waits for) another college's
+    // organization this school year, so the college rule cannot be gone around by switching (C75)
+    if (errors.length === 0 && old.college !== req.user.college &&
+        await organizationModel.countOtherCollegeMemberships(req.user.id, old.college, req.app.locals.schoolYearOf()) > 0) {
+      errors.push('You belong to (or asked to join) an organization of your current college this school year. Leave it, or ask its President, before changing your department.');
+    }
+    if (errors.length > 0) return renderSettings(res, 422, old, errors);
+
+    await userModel.updateSettings(req.user.id, { ...old, yearLevel: Number(old.yearLevel) });
+    await auditModel.record(req, 'user.settings', { targetType: 'user', targetId: req.user.id });
+    req.session.flash = { type: 'success', message: 'Your settings are saved.' };
+    res.redirect(303, '/settings');
+  } catch (err) {
+    next(err);
+  }
+});
+
 function renderPassword(res, status, errors) {
   return res.status(status).render('dashboard/password', { title: 'Change password', errors });
 }

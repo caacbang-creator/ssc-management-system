@@ -105,7 +105,7 @@
             <p><a class="text-link" href="/events/<%= owner.id %>/permit">Activity permit <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
           <% } %>
         <% } else { %>
-          <p><%= endorsed ? 'Endorsed by ' + owner.endorser_name + '.' : 'Not yet checked by a SASO moderator.' %></p>
+          <p><%= endorsed ? 'Endorsed by ' + owner.endorser_name + '.' : (isAdmin ? 'Not checked by a SASO moderator yet. You can still decide now.' : 'Not yet checked by a SASO moderator.') %></p>
 
           <% if (!isAdmin && !endorsed) { %>
             <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/endorse">
@@ -113,7 +113,7 @@
               <button type="submit" class="btn btn-primary">Endorse to the SASO head <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
           <% } %>
-          <% if (isAdmin && endorsed) { %>
+          <% if (isAdmin) { %>
             <form method="post" action="/saso/reviews/<%= kind %>/<%= r.id %>/approve" novalidate>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <% if (kind === 'events') { %>
@@ -127,8 +127,6 @@
               <% } %>
               <button type="submit" class="btn btn-primary"><%= kind === 'events' ? 'Approve and publish' : 'Acknowledge and publish' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
-          <% } else if (isAdmin) { %>
-            <p class="muted">You can approve it after a SASO moderator endorses it.</p>
           <% } %>
 
           <h3 class="section-gap">Needs changes?</h3>

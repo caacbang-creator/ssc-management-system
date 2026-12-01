@@ -12,6 +12,7 @@ const documentModel = require('../models/documentModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
 const { requireLogin } = require('../middleware/auth');
 
+const { sendAttachment } = require('../middleware/attachment');   // C76
 const router = express.Router();
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
@@ -90,6 +91,16 @@ router.get('/other/:id', async (req, res, next) => {
     if (!doc) return notFound(res);
     await useOrg(res, doc.org_id);
     res.render('documents/document', { title: doc.title, doc });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C76: the attached file of a PUBLISHED document (the same check as its page)
+router.get('/other/:id/file', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    sendAttachment(res, id ? await documentModel.findPublishedById(id) : null, notFound);
   } catch (err) {
     next(err);
   }

@@ -31,13 +31,18 @@ const LIVE_NOW = ' AND (a.publish_at IS NULL OR a.publish_at <= NOW())';
 // Optional search (FR-SRC-01): q looks in the title, the text and the organization's acronym;
 // limit / offset give one page. Without options it returns everything, as before.
 // viewer (C55): members-only posts are left out unless this viewer may read them.
-async function listPublished(orgId = null, { q = '', limit = null, offset = 0, viewer = {} } = {}) {
+async function listPublished(orgId = null, { q = '', limit = null, offset = 0, viewer = {}, eventId = null } = {}) {
   const audience = audienceFilter(viewer);
   const params = [PUBLIC_STATUSES, ...audience.params];
   let where = `WHERE a.status = 'published' AND o.status IN (?)${LIVE_NOW}${audience.sql}`;
   if (orgId) {
     where += ' AND a.org_id = ?';
     params.push(orgId);
+  }
+  // C76: the news posts about one event (its page lists them)
+  if (eventId) {
+    where += ' AND a.event_id = ?';
+    params.push(eventId);
   }
   if (q) {
     // The search text is a placeholder value, never part of the SQL
@@ -72,9 +77,12 @@ async function findPublishedById(id, viewer = {}) {
   const audience = audienceFilter(viewer);
   const [rows] = await pool.query(
     `SELECT a.id, a.title, a.category, a.audience, a.body, a.news_date, a.published_at,
-            a.org_id, o.acronym AS org_acronym, o.name AS org_name
+            a.org_id, o.acronym AS org_acronym, o.name AS org_name,
+            a.attachment_file, a.attachment_type, a.attachment_label,
+            ev.id AS event_id, ev.title AS event_title
      FROM announcements a
      JOIN organizations o ON o.id = a.org_id
+     LEFT JOIN events ev ON ev.id = a.event_id AND ev.status IN ('published', 'completed')
      WHERE a.id = ? AND a.status = 'published' AND o.status IN (?)${LIVE_NOW}${audience.sql}`,
     [id, PUBLIC_STATUSES, ...audience.params]
   );
@@ -107,12 +115,14 @@ async function findById(orgId, id) {
   const [rows] = await pool.query(
     `SELECT a.id, a.org_id, a.created_by, a.title, a.category, a.audience, a.body, a.status, a.review_remarks,
             a.news_date, a.published_at, a.publish_at, a.created_at, a.updated_at,
+            a.attachment_file, a.attachment_type, a.attachment_label, a.event_id, ev.title AS event_title,
             (a.publish_at IS NOT NULL AND a.publish_at > NOW()) AS is_scheduled,
             CONCAT(u.first_name, ' ', u.last_name) AS author_name,
             CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name
      FROM announcements a
      JOIN users u ON u.id = a.created_by
      LEFT JOIN users r ON r.id = a.reviewed_by
+     LEFT JOIN events ev ON ev.id = a.event_id
      WHERE a.id = ? AND a.org_id = ?`,
     [id, orgId]
   );
@@ -121,10 +131,13 @@ async function findById(orgId, id) {
 
 async function create(orgId, announcement, userId) {
   const [result] = await pool.query(
-    `INSERT INTO announcements (org_id, title, category, audience, body, news_date, publish_at, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    `INSERT INTO announcements (org_id, title, category, audience, body, news_date, publish_at, event_id,
+       attachment_file, attachment_type, attachment_label, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
     [orgId, announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, announcement.publishAt, userId]
+      announcement.news_date, announcement.publishAt, announcement.eventId,
+      announcement.file ? announcement.file.name : null, announcement.file ? announcement.file.type : null,
+      announcement.file ? announcement.file.label : null, userId]
   );
   return result.insertId;
 }
@@ -132,10 +145,10 @@ async function create(orgId, announcement, userId) {
 // Only drafts can be edited
 async function updateDraft(orgId, id, announcement) {
   const [result] = await pool.query(
-    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?
+    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?, event_id = ?
      WHERE id = ? AND org_id = ? AND status = 'draft'`,
     [announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, announcement.publishAt, id, orgId]
+      announcement.news_date, announcement.publishAt, announcement.eventId, id, orgId]
   );
   return result.affectedRows;
 }
@@ -144,11 +157,22 @@ async function updateDraft(orgId, id, announcement) {
 // status change happen in ONE query, so the public never sees unapproved text.
 async function updatePublished(orgId, id, announcement) {
   const [result] = await pool.query(
-    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?,
+    `UPDATE announcements SET title = ?, category = ?, audience = ?, body = ?, news_date = ?, publish_at = ?, event_id = ?,
             status = 'pending', review_remarks = NULL
      WHERE id = ? AND org_id = ? AND status = 'published'`,
     [announcement.title, announcement.category, announcement.audience, announcement.body,
-      announcement.news_date, announcement.publishAt, id, orgId]
+      announcement.news_date, announcement.publishAt, announcement.eventId, id, orgId]
+  );
+  return result.affectedRows;
+}
+
+// C76: replace (file) or remove (null) the attached file. Runs right after a successful edit of the
+// same post by the same route, so only the organization is checked here.
+async function setAttachment(orgId, id, file) {
+  const [result] = await pool.query(
+    `UPDATE announcements SET attachment_file = ?, attachment_type = ?, attachment_label = ?
+     WHERE id = ? AND org_id = ?`,
+    [file ? file.name : null, file ? file.type : null, file ? file.label : null, id, orgId]
   );
   return result.affectedRows;
 }
@@ -227,6 +251,7 @@ async function sendBackForApproval(orgId, id) {
 }
 
 module.exports = {
+  setAttachment,
   AUDIENCES,
   sendBackForApproval,
   listPublished,

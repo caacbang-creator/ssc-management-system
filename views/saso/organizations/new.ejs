@@ -31,6 +31,17 @@
           </select>
         </div>
       </div>
+      <%# C75: a college organization takes only that college's students %>
+      <div class="form-field">
+        <label for="college">College</label>
+        <select id="college" name="college" aria-describedby="college-hint">
+          <option value="">Open to every college</option>
+          <% colleges.forEach((c) => { %>
+            <option value="<%= c.code %>"<% if (old.college === c.code) { %> selected<% } %>><%= c.name %></option>
+          <% }) %>
+        </select>
+        <p class="hint" id="college-hint">Choose a college if only its students may join (its council and its own clubs).</p>
+      </div>
       <div class="form-field">
         <label for="description">Short description (optional)</label>
         <textarea id="description" name="description" rows="3" maxlength="1000"><%= old.description || '' %></textarea>

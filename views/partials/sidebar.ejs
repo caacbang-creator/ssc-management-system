@@ -37,6 +37,10 @@
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money']]]
     ]
   };
+  // C76: every officer helps with accreditation (uploads); only the President sends it
+  for (const p of ['pro', 'vp_internal', 'treasurer', 'secretary', 'auditor']) {
+    orgGroups[p] = [...orgGroups[p], ['SASO', [['Accreditation', '/manage/accreditation', 'check']]]];
+  }
   const sscGroups = {
     president: [
       ['SSC office duty', [['Office now', '/manage/duty/now', 'users'], ['Officer performance', '/manage/duty/performance', 'check'], ['Schedule and code', '/manage/duty', 'calendar']]],

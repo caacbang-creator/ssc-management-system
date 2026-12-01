@@ -217,6 +217,18 @@ async function findById(orgId, id) {
   return rows[0] || null;
 }
 
+// C76: this organization's events that already happened (published or completed, date today or
+// earlier), newest first: the choices for "This news is about the event…"
+async function listPastForOrg(orgId) {
+  const [rows] = await pool.query(
+    `SELECT id, title, event_date FROM events
+     WHERE org_id = ? AND status IN ('published', 'completed') AND event_date <= CURDATE()
+     ORDER BY event_date DESC LIMIT 100`,
+    [orgId]
+  );
+  return rows;
+}
+
 async function create(orgId, event, userId) {
   const [result] = await pool.query(
     `INSERT INTO events (org_id, title, description, venue, venue_id, event_date, start_time, end_time, capacity,
@@ -546,6 +558,7 @@ async function markReminded(registrationId) {
 }
 
 module.exports = {
+  listPastForOrg,
   PERMIT_STATUSES,
   assignPermitNo,
   setPermitConditions,

@@ -47,6 +47,17 @@
           <p class="keep-lines prose"><%= event.documentation %></p>
         <% } %>
       </article>
+      <%# C76: news written about this event after it happened %>
+      <% if (recaps.length > 0) { %>
+        <section class="card section-gap" aria-labelledby="recaps-title">
+          <h2 id="recaps-title">News from this event</h2>
+          <ul class="plain-list">
+            <% recaps.forEach((n) => { %>
+              <li><a href="/announcements/<%= n.id %>"><%= n.title %></a> <span class="meta">&middot; <%= formatDate(n.news_date) %></span></li>
+            <% }) %>
+          </ul>
+        </section>
+      <% } %>
     </div>
 
     <aside class="split-aside" aria-labelledby="when-title">

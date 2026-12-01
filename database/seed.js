@@ -124,12 +124,21 @@ async function main() {
       ['sasoAdmin', null, 'Rosario', 'Villanueva', 'saso.head.demo@cspc.edu.ph', 'saso_admin'],
       ['sasoModerator', null, 'Nor-Ain', 'Pangandaman', 'saso.staff.demo@cspc.edu.ph', 'saso_moderator']
     ];
+    // C75: department, program, year level and section of the demo students (fake values)
+    const academic = {
+      president: ['CCS', 'BSIT', 4, '4A'], vpInternal: ['CEA', 'BSCE', 4, '4B'], vpExternal: ['CAS', 'BSMath', 4, '4A'],
+      secretary: ['CTDE', 'BPEd', 3, '3A'], treasurer: ['CTHBM', 'BSBA-FM', 3, '3B'], auditor: ['CHS', 'BSN', 3, '3A'],
+      pro: ['CTHBM', 'BSTM', 3, '3A'], custodian: ['CEA', 'BSME', 3, '3C'], paolo: ['CCS', 'BSCS', 2, '2A'],
+      aisha: ['CCS', 'BSIS', 2, '2B'], liza: ['CAS', 'ABEL', 2, '2A'], joshua: ['CTDE', 'BTVTEd', 1, '1A'],
+      mika: ['CCS', 'BSIT', 2, '2A'], rafael: ['CCS', 'BSIS', 3, '3A']
+    };
     const ids = {};
     for (const [key, studentNo, first, last, email, role] of users) {
+      const [college, program, yearLevel, section] = academic[key] || [null, null, null, null];
       const [result] = await conn.query(
-        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [studentNo, first, last, email, hash, role]
+        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role, college, program, year_level, section)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [studentNo, first, last, email, hash, role, college, program, yearLevel, section]
       );
       ids[key] = result.insertId;
     }
@@ -172,6 +181,11 @@ async function main() {
       orgIds[acronym] = result.insertId;
     }
     if (orgIds.SSC !== 1) throw new Error('The SSC must be organization id 1 (SSC_ORG_ID).');
+    // C75: each college council takes only its own college's students; the SSC and Buhi stay open
+    const councilColleges = { 'CEA-SC': 'CEA', 'CAS-SC': 'CAS', 'CCS-CSC': 'CCS', 'CHS-SC': 'CHS', 'CTHBM-CSC': 'CTHBM', 'CTDE-SC': 'CTDE' };
+    for (const [acronym, college] of Object.entries(councilColleges)) {
+      await conn.query('UPDATE organizations SET college = ? WHERE id = ?', [college, orgIds[acronym]]);
+    }
     const SSC = orgIds.SSC;
 
     // ---------- organization members, SY 2026-2027 (C28, FR-TRM-01) ----------

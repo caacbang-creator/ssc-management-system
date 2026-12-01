@@ -13,6 +13,7 @@ const nominationModel = require('../models/nominationModel');
 const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
+const collegeModel = require('../models/collegeModel');   // C75
 const router = express.Router();
 const adminOnly = requireRole('saso_admin');
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}$/;
@@ -39,7 +40,8 @@ router.get('/', async (req, res, next) => {
 // ---------- New organization (admin) ----------
 function renderForm(res, status, old, errors) {
   return res.status(status).render('saso/organizations/new', {
-    title: 'Register an organization', old, errors, categories: organizationModel.CATEGORIES
+    title: 'Register an organization', old, errors, categories: organizationModel.CATEGORIES,
+    colleges: collegeModel.COLLEGES   // C75
   });
 }
 
@@ -51,6 +53,7 @@ router.post('/', adminOnly, async (req, res, next) => {
       name: String(req.body.name ?? '').trim(),
       acronym: String(req.body.acronym ?? '').trim().toUpperCase(),
       category: String(req.body.category ?? '').trim(),
+      college: String(req.body.college ?? '').trim(),
       description: String(req.body.description ?? '').trim(),
       adviserName: String(req.body.adviserName ?? '').trim(),
       adviserEmail: String(req.body.adviserEmail ?? '').trim().toLowerCase()
@@ -59,6 +62,7 @@ router.post('/', adminOnly, async (req, res, next) => {
     if (old.name.length < 3 || old.name.length > 150) errors.push('Name must be 3 to 150 characters.');
     if (!/^[A-Z0-9&-]{2,20}$/.test(old.acronym)) errors.push('Acronym must be 2 to 20 letters or numbers (A-Z, 0-9, & or -).');
     if (!organizationModel.CATEGORIES.includes(old.category)) errors.push('Choose a category.');
+    if (old.college !== '' && !collegeModel.isCollege(old.college)) errors.push('Choose a college from the list, or "Open to every college".');
     if (old.description.length > 1000) errors.push('Description must be 1000 characters or fewer.');
     if (old.adviserName.length > 120) errors.push("Adviser's name must be 120 characters or fewer.");
     if (old.adviserEmail && (old.adviserEmail.length > 120 || !EMAIL_PATTERN.test(old.adviserEmail))) {
@@ -74,6 +78,7 @@ router.post('/', adminOnly, async (req, res, next) => {
     const id = await organizationModel.create({
       ...old,
       description: old.description || null,
+      college: old.college || null,
       adviserName: old.adviserName || null,
       adviserEmail: old.adviserEmail || null
     });
@@ -107,6 +112,7 @@ router.get('/:id', async (req, res, next) => {
     const notes = await noteModel.listForOrg(id);
     const nomination = await nominationModel.findPendingForOrg(id);   // C51
     res.render('saso/organizations/show', {
+      colleges: collegeModel.COLLEGES,   // C75
       nomination,
       title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents, notes, oldNote: '',
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
@@ -148,6 +154,31 @@ router.post('/:id/status', adminOnly, async (req, res, next) => {
       }
     }
     req.session.flash = { type: 'success', message: `${org.acronym} is now: ${req.app.locals.orgStatusLabels[status]}.` };
+    res.redirect(303, `/saso/organizations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C75: tie the organization to a college (only its students may join) or open it to everyone.
+// Existing members are kept; the rule applies to new requests and bulk adds.
+router.post('/:id/college', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const college = String(req.body.college ?? '').trim();
+    const org = id ? await organizationModel.findById(id) : null;
+    if (!org) return res.status(404).render('errors/404', { title: 'Page not found' });
+    if (college !== '' && !collegeModel.isCollege(college)) {
+      req.session.flash = { type: 'error', message: 'Choose a college from the list.' };
+      return res.redirect(303, `/saso/organizations/${id}`);
+    }
+    if (id === organizationModel.SSC_ORG_ID && college !== '') {
+      req.session.flash = { type: 'error', message: 'The SSC serves every student and stays open to every college.' };
+      return res.redirect(303, `/saso/organizations/${id}`);
+    }
+    await organizationModel.setCollege(id, college || null);
+    await auditModel.record(req, 'saso.org.college', { targetType: 'organization', targetId: id, orgId: id, details: college || 'open' });
+    req.session.flash = { type: 'success', message: college ? `${org.acronym} now takes only ${college} students.` : `${org.acronym} is open to every college.` };
     res.redirect(303, `/saso/organizations/${id}`);
   } catch (err) {
     next(err);

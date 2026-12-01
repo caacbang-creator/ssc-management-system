@@ -39,17 +39,14 @@ describe('activity proposal: organization -> SASO moderator -> SASO head (C35)',
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
     expect((await (await visitor()).get(`/events/${eventId}`)).status).toBe(404);
   });
-  it('the SASO head cannot approve before a moderator endorses it', async () => {
-    await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`);
-    expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
-  });
   it('the moderator cannot approve and the head cannot endorse (403)', async () => {
     expect((await post(await login('sasoModerator'), `/saso/reviews/events/${eventId}/approve`)).status).toBe(403);
     expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/endorse`)).status).toBe(403);
+    expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
   });
-  it('endorsed, then approved: published and public', async () => {
-    await post(await login('sasoModerator'), `/saso/reviews/events/${eventId}/endorse`);
-    await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`);
+  it('C74: the SASO head approves directly, without a moderator: published and public', async () => {
+    expect((await one('SELECT saso_endorsed_by FROM events WHERE id = ?', [eventId])).saso_endorsed_by).toBeNull();
+    expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`)).status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('published');
     expect((await (await visitor()).get(`/events/${eventId}`)).status).toBe(200);
   });
@@ -61,6 +58,9 @@ describe('activity proposal: organization -> SASO moderator -> SASO head (C35)',
     const row = await one('SELECT status, review_remarks FROM events WHERE id = ?', [demo]);
     expect(row.status).toBe('draft');
     expect(row.review_remarks).toBe('SASO: Add the program flow.');
+    // A draft is no longer with SASO: the head's approve changes nothing
+    await post(await login('sasoAdmin'), `/saso/reviews/events/${demo}/approve`);
+    expect((await one('SELECT status FROM events WHERE id = ?', [demo])).status).toBe('draft');
   });
   it('an unknown review kind is a 404', async () => {
     expect((await (await login('sasoModerator')).get('/saso/reviews/concerns')).status).toBe(404);
