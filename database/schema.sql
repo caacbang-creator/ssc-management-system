@@ -900,7 +900,7 @@ CREATE TABLE audit_log (
 -- CSRF token) - never a password. expires is a Unix time in seconds; old rows are deleted hourly.
 CREATE TABLE sessions (
   session_id VARCHAR(128) NOT NULL PRIMARY KEY,
-  expires INT UNSIGNED NOT NULL,
+  expires BIGINT UNSIGNED NOT NULL,   -- milliseconds since 1970 (Date.now()), models/sessionModel.js
   data MEDIUMTEXT NOT NULL,
   INDEX idx_sessions_expires (expires)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

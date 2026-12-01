@@ -76,7 +76,7 @@ as environment variables, plus `NODE_ENV=production`, then `npm run db:reset` on
 ```
 app.js          the Express app (middleware, routes, error pages); server.js starts it
 db.js           the MySQL connection pool        mailer.js     e-mail (never breaks an action)
-sessionStore.js login sessions in MySQL
+models/sessionModel.js  login sessions in MySQL
 middleware/     auth (login, roles, positions), security (CSRF, headers, login limit), uploads
 routes/         one router per module; officer pages under /manage, SASO under /saso, admin under /admin
 models/         all SQL, one file per table

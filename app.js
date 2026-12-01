@@ -7,7 +7,6 @@ const path = require('path');
 const crypto = require('crypto');
 const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
-const { MySqlSessionStore, startCleanup } = require('./sessionStore');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
 const manageMemberRoutes = require('./routes/manageMembers');
@@ -64,6 +63,7 @@ const eventModel = require('./models/eventModel');
 const orgMemberModel = require('./models/orgMemberModel');
 const organizationModel = require('./models/organizationModel');
 const { SSC_ORG_ID } = organizationModel;
+const MySQLSessionStore = require('./models/sessionModel');   // sessions in MySQL (PR #2, deployment)
 
 // A short secret can be guessed, and then anyone could sign a session cookie (W12)
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
@@ -218,12 +218,13 @@ app.use(express.urlencoded({ extended: false }));
 // Serve CSS and images from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Sessions: the browser keeps only a signed cookie with a random id; the data stays on the server,
-// in the MySQL sessions table (C39), so a restart or a new deployment does not log everyone out
+// Sessions: the browser keeps only a signed cookie with a random id; the data stays in MySQL
+// (models/sessionModel.js), so a restart or a new deployment does not log everyone out.
+// "trust proxy" for the host's HTTPS proxy is set near the top, in production only.
 app.use(session({
   name: 'ssc.sid',
   secret: process.env.SESSION_SECRET,
-  store: new MySqlSessionStore(),
+  store: new MySQLSessionStore(),
   resave: false,
   saveUninitialized: false,
   rolling: true,              // the 2 hours count from the LAST request, so only inactivity logs you out
@@ -234,7 +235,7 @@ app.use(session({
     maxAge: 2 * 60 * 60 * 1000 // 2 hours
   }
 }));
-startCleanup();
+// (Expired sessions are deleted by the session store itself, models/sessionModel.js)
 
 // CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
 app.locals.csrfToken = '';   // fallback for a page rendered before the session exists

@@ -5,7 +5,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
-const { destroyUserSessions } = require('../sessionStore');
+const { destroyUserSessions } = require('../models/sessionModel');
 
 const router = express.Router();
 const OFFICE_ROLES = ['saso_moderator', 'saso_admin', 'superadmin'];

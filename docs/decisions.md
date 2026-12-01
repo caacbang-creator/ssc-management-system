@@ -1301,3 +1301,20 @@ the gaps are built in six slices, one at a time, each tested and reviewed before
   Governor for CCS-CSC, President for the SSC, dues fee pre-filled).
 
 **Assisted-by:** Claude Code (content entered from the team's documents); reviewed by the team.
+
+## C72 — Merging main (deployment, PR #2) into feat/saso-org-management: one session store
+
+**Date:** 2026-12-01
+
+Both branches had added a MySQL session store with a different `sessions` table: this branch's `sessionStore.js`
+(C39, `expires` in seconds) and main's `models/sessionModel.js` (PR #2, `expires` in milliseconds, already
+reviewed and deployed). **The team kept main's.** `sessionStore.js` is removed; its `destroyUserSessions()`
+(log a user out everywhere after a password change or an account lock) is added to `models/sessionModel.js`,
+and expired sessions are deleted by main's store on every save, so the hourly cleanup is no longer needed.
+`trust proxy` stays set once, in production only. Main's `DB_SSL` / `DB_CA_CERT` settings and this branch's
+SMTP settings are both in `.env.example`.
+
+**Existing databases:** `DELETE FROM sessions; ALTER TABLE sessions MODIFY expires BIGINT UNSIGNED NOT NULL;`
+(everyone logs in again once).
+
+**Assisted-by:** Claude Code (merge resolution); session store choice made by the team.

@@ -7,7 +7,7 @@ const auditModel = require('../models/auditModel');
 const passwordResetModel = require('../models/passwordResetModel');
 const mailer = require('../mailer');
 const { loginLimiter } = require('../middleware/security');
-const { destroyUserSessions } = require('../sessionStore');
+const { destroyUserSessions } = require('../models/sessionModel');
 
 const router = express.Router();
 
