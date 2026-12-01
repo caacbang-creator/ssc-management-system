@@ -57,6 +57,7 @@ const sasoVenueRoutes = require('./routes/sasoVenues');
 const formRoutes = require('./routes/forms');
 const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
+const sasoTransitionRoutes = require('./routes/sasoTransition');   // C80
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
 const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
@@ -357,6 +358,7 @@ app.use('/saso/statistics', sasoStaff, sasoStatisticsRoutes);   // statistics, r
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
+app.use('/saso/new-year', sasoStaff, sasoTransitionRoutes);   // C80: year-end hand-over; changes: SASO head only (inside)
 app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
 app.use('/saso/report', sasoStaff, sasoReportRoutes);   // SASO head and moderators (C62)
 app.use('/saso/venues', requireRole('saso_admin'), sasoVenueRoutes);

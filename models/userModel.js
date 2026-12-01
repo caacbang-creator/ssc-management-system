@@ -60,7 +60,7 @@ async function updateSettings(userId, s) {
 // Walk-in loans: the custodian finds the borrower by student number (C19)
 async function findByStudentNo(studentNo) {
   const [rows] = await pool.query(
-    'SELECT id, student_no, first_name, last_name FROM users WHERE student_no = ? AND is_active = 1',
+    'SELECT id, student_no, first_name, last_name, college FROM users WHERE student_no = ? AND is_active = 1',
     [studentNo]
   );
   return rows[0] || null;
@@ -191,6 +191,16 @@ async function setStaffRole(id, role) {
   return result.affectedRows;
 }
 
+// C79: the superadmin's student list (newest first), so a student can be locked without searching
+async function listStudents(limit) {
+  const [rows] = await pool.query(
+    `SELECT id, student_no, first_name, last_name, email, role, is_active, college
+     FROM users WHERE role = 'student' ORDER BY created_at DESC, id DESC LIMIT ?`,
+    [limit]
+  );
+  return rows;
+}
+
 async function setActive(id, active) {
   const [result] = await pool.query(
     `UPDATE users SET is_active = ? WHERE id = ? AND (? = 1 OR ${NOT_LAST_SUPERADMIN})`,
@@ -201,6 +211,7 @@ async function setActive(id, active) {
 
 module.exports = {
   updateSettings,
+  listStudents,
   SYSTEM_ROLES,
   SASO_ROLES,
   listStaff,

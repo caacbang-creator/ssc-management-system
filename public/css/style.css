@@ -6610,3 +6610,25 @@ img.team-avatar {
 .btn-icon { width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }
 .attachment-field input[type="file"] { padding: 0.5rem; height: auto; }
 .attachment-current { margin: 0.5rem 0 0.35rem; font-size: var(--text-sm); }
+
+/* C79: SASO inbox filters: the four fields on one row and the buttons beside them, all on one baseline */
+.inbox-filters { display: grid; gap: 1rem; align-items: end; padding-bottom: 1.25rem; }
+.inbox-filters .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 1rem; align-items: end; margin: 0; }
+.inbox-filters .form-row > .form-field { margin: 0; padding-bottom: 0; }
+.inbox-filters > .action-row { display: flex; gap: 1rem; align-items: center; margin: 0; padding: 0; }
+.inbox-filters > .action-row .text-link { white-space: nowrap; }
+@media (min-width: 1000px) {
+  .inbox-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .inbox-filters > .action-row { padding: 0; height: var(--bar-control); }
+}
+
+/* C80: New school year steps */
+.transition-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.transition-steps > li { position: relative; padding-top: 1.4rem; }
+.transition-steps h2 { font-size: 1.15rem; margin: 0.35rem 0 0.5rem; }
+.step-no {
+  display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--navy); color: var(--gold); font-weight: 700; border: 2px solid var(--gold);
+}
+.transition-table td { vertical-align: middle; }
+.transition-table .inline-form > input[type="text"] { width: 10rem; }

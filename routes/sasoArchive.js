@@ -38,7 +38,8 @@ router.post('/close', requireRole('saso_admin'), async (req, res, next) => {
     req.session.flash = changed === 1
       ? { type: 'success', message: `${schoolYear} is closed. Its reports and accreditations are now read-only.` }
       : { type: 'error', message: `${schoolYear} was already closed.` };
-    res.redirect(303, '/saso/archive');
+    // C80: back to the New school year page when closed from there (allow-list, never a typed address)
+    res.redirect(303, req.body.back === 'new-year' ? '/saso/new-year' : '/saso/archive');
   } catch (err) {
     next(err);
   }

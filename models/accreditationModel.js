@@ -186,6 +186,23 @@ async function trackerItems(schoolYear) {
   }));
 }
 
+// C79: every organization that has NOT sent this school year's application (none yet, or a draft),
+// with its President / Governor if it has one, so SASO sees all organizations, not only the senders
+async function listNotSent(schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT o.id, o.acronym, o.name, o.category, o.status, a.status AS application_status,
+            CONCAT(u.first_name, ' ', u.last_name) AS president_name
+     FROM organizations o
+     LEFT JOIN accreditations a ON a.org_id = o.id AND a.school_year = ?
+     LEFT JOIN org_members m ON m.org_id = o.id AND m.school_year = ? AND m.position = 'president' AND m.status = 'active'
+     LEFT JOIN users u ON u.id = m.user_id
+     WHERE o.status <> 'inactive' AND (a.id IS NULL OR a.status = 'draft')
+     ORDER BY o.id = 1 DESC, o.acronym`,
+    [schoolYear, schoolYear]
+  );
+  return rows;
+}
+
 // ---------- Reminders (C65, reminders.js) ----------
 // Presidents of public organizations that have not sent this year's application yet
 // (none, draft or returned)
@@ -269,6 +286,17 @@ async function submit(orgId, id, userId, orgRemarks) {
        AND NOT EXISTS (SELECT 1 FROM accreditation_items i WHERE i.accreditation_id = accreditations.id
                        AND (i.file_name IS NULL OR i.valid_until < CURDATE()))`,
     [orgRemarks, userId, id, orgId]
+  );
+  return result.affectedRows;
+}
+
+// C77: submitted -> draft. The organization takes its application back to add or change files, but
+// only BEFORE a SASO moderator starts reviewing it (status 'submitted', checked in the WHERE).
+async function withdraw(orgId, id) {
+  const [result] = await pool.query(
+    `UPDATE accreditations SET status = 'draft', submitted_by = NULL, submitted_at = NULL
+     WHERE id = ? AND org_id = ? AND status = 'submitted' AND ${notClosed('accreditations')}`,
+    [id, orgId]
   );
   return result.affectedRows;
 }
@@ -362,6 +390,38 @@ async function approve(id, adminId) {
 
 // under_review -> rejected with remarks (admin). The organization's status is not changed here:
 // the SASO admin sets it on the registry page.
+// C78: the SASO head cancels an APPROVED accreditation, with the reason. The application goes back
+// to the organization as 'returned' (they fix it and send it again), and the organization is no longer
+// accredited: 'pending' again, hidden from the public directory, until SASO approves again.
+// The SSC (id 1) runs the campus services, so its own status never changes here (C29).
+// One transaction: the two changes happen together or not at all.
+async function cancelApproval(id, adminId, remarks) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.query(
+      `UPDATE accreditations SET status = 'returned', saso_remarks = ?, decided_by = ?, decided_at = NOW()
+       WHERE id = ? AND status = 'approved' AND ${notClosed('accreditations')}`,
+      [remarks, adminId, id]
+    );
+    if (result.affectedRows === 1) {
+      await conn.query(
+        `UPDATE organizations o JOIN accreditations a ON a.org_id = o.id
+         SET o.status = 'pending', o.status_changed_at = NOW()
+         WHERE a.id = ? AND o.id <> 1 AND o.status IN ('active', 'probation')`,
+        [id]
+      );
+    }
+    await conn.commit();
+    return result.affectedRows;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 async function reject(id, adminId, remarks) {
   const [result] = await pool.query(
     `UPDATE accreditations SET status = 'rejected', decided_by = ?, decided_at = NOW(), saso_remarks = ?
@@ -373,6 +433,7 @@ async function reject(id, adminId, remarks) {
 
 module.exports = {
   ITEMS, ITEM_KEYS, EXPIRING_DAYS, listItems, ensureItems, findForOrg, listForOrg, create, submit,
+  withdraw, cancelApproval, listNotSent,
   listForSaso, findForSaso, startReview, setReceived, returnToOrg, approve, reject,
   attachFile, findFile, findDeadline, setDeadline, tracker, trackerItems,
   listDeadlineTargets, listExpiringFiles, logReminder

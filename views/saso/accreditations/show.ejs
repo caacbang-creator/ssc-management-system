@@ -129,6 +129,23 @@
             <% if (a.status === 'approved') { %>Accredited for <%= a.school_year %>.<% } %>
             <% if (a.status === 'rejected') { %>Rejected. Set the organization's status on its registry page.<% } %>
           </p>
+          <%# C78: the SASO head can cancel an approved accreditation, with a reason %>
+          <% if (a.status === 'approved' && isAdmin) { %>
+            <details class="confirm section-gap"<% if (locals.errors && errors.length > 0) { %> open<% } %>>
+              <summary class="btn btn-danger">Cancel the accreditation</summary>
+              <form method="post" action="/saso/accreditations/<%= a.id %>/cancel" class="confirm-box" novalidate>
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <%- include('../../partials/form-errors') %>
+                <div class="form-field">
+                  <label for="cancel-remarks">Reason</label>
+                  <textarea id="cancel-remarks" name="remarks" rows="3" maxlength="500" aria-describedby="cancel-hint" required><%= oldRemarks %></textarea>
+                  <p class="hint" id="cancel-hint">Required. The organization reads it. Its application comes back to them to fix and send again,
+                    and the organization is not accredited (pending) until you approve again.</p>
+                </div>
+                <button type="submit" class="btn btn-danger">Yes, cancel the accreditation</button>
+              </form>
+            </details>
+          <% } %>
         <% } %>
       </div>
     </aside>

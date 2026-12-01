@@ -28,7 +28,12 @@ router.get('/', async (req, res, next) => {
   try {
     const status = STATUSES.includes(req.query.status) ? req.query.status : '';
     const accreditations = await accreditationModel.listForSaso(status);
-    res.render('saso/accreditations/index', { title: 'Accreditation', accreditations, status });
+    // C79: the organizations that have not sent this school year's application
+    const schoolYear = req.app.locals.schoolYearOf();
+    const notSent = status ? [] : await accreditationModel.listNotSent(schoolYear);
+    res.render('saso/accreditations/index', {
+      title: 'Accreditation', accreditations, status, notSent, schoolYear, isAdmin: req.user.role === 'saso_admin'
+    });
   } catch (err) {
     next(err);
   }
@@ -165,6 +170,28 @@ router.post('/:id/approve', adminOnly, async (req, res, next) => {
     await reviewHistoryModel.record({ itemType: 'accreditation', itemId: id, orgId: application.org_id, reviewerId: req.user.id, stage: 'saso', action: 'approved' });
     await tellOrganization(application, 'approved');
     req.session.flash = { type: 'success', message: `${application.org_acronym} is accredited for ${application.school_year} and is now active.` };
+    res.redirect(303, `/saso/accreditations/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C78: the SASO head cancels an accreditation that was approved (a reason is required)
+router.post('/:id/cancel', adminOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const application = id ? await accreditationModel.findForSaso(id) : null;
+    if (!application) return notFound(res);
+    const { remarks, valid } = readRemarks(req.body);
+    if (!valid) {
+      return renderShow(res, 422, application, remarks, ['A reason is required (up to 500 characters): say why the accreditation is cancelled.']);
+    }
+    const changed = await accreditationModel.cancelApproval(id, req.user.id, `Accreditation cancelled: ${remarks}`);
+    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only an approved accreditation of an open school year can be cancelled.');
+    await auditModel.record(req, 'saso.accreditation.cancel', { targetType: 'accreditation', targetId: id, orgId: application.org_id, details: application.school_year });
+    await reviewHistoryModel.record({ itemType: 'accreditation', itemId: id, orgId: application.org_id, reviewerId: req.user.id, stage: 'saso', action: 'returned', remarks: `Accreditation cancelled: ${remarks}` });
+    await tellOrganization(application, 'cancelled');
+    req.session.flash = { type: 'success', message: `The ${application.org_acronym} accreditation is cancelled. It is back with the organization, and the organization is pending until SASO approves again.` };
     res.redirect(303, `/saso/accreditations/${id}`);
   } catch (err) {
     next(err);

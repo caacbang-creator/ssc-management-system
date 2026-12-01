@@ -1450,3 +1450,74 @@ that sends memos or papers"; "news and announcements with a file, also for a pas
 - **Tests:** `tests/attachments.test.js` (9), `accreditation-docs.test.js` updated. Mutation: the first-bytes check removed.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C77 — Take a sent accreditation back to add files
+
+**Date:** 2026-12-02. Asked for by the team: a sent application (status *Received*) showed no way to add files.
+
+- Documents stay **locked** while the application is with SASO (unchanged): uploads only in *draft* or *returned*.
+  The page now says so above the list.
+- New: the President (Governor) can **Take it back to add files** while it is still `submitted` (SASO has not started
+  reviewing). It becomes a `draft`; the officers upload; the President sends it again. Once a moderator has taken it
+  for review (`under_review`) it cannot be taken back; SASO returns it if something must change.
+- The status rule is in the SQL (`WHERE ... AND status = 'submitted'`); other officers get 403; audited as
+  `org.accreditation.withdraw`.
+- **Tests:** `tests/accreditation-withdraw.test.js` (4).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C78 — The SASO head can cancel an accreditation
+
+**Date:** 2026-12-02. Asked for by the team: "even if accredited, SASO can undo it, like cancel accreditation".
+
+- On an **approved** application the SASO head (only; the moderator gets 403) has **Cancel the accreditation**,
+  behind a confirm box, with a **required reason** (up to 500 characters).
+- Effect, in one transaction: the application goes back to the organization as `returned`, with the remarks
+  "Accreditation cancelled: <reason>" (they can fix it and send it again); the organization becomes `pending`
+  (not accredited, hidden from the public directory) until SASO approves again. The SSC never becomes pending (C29).
+- Only `approved` → refused otherwise (in the SQL); a closed school year is read-only (FR-ARC-01).
+- Audited as `saso.accreditation.cancel`; kept in the review history; the organization is notified.
+- **Tests:** `tests/accreditation-cancel.test.js` (6). Mutation: the `status = 'approved'` guard removed.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C79 — Connected data: every organization on the accreditation page, Governor assignment, student locks
+
+**Date:** 2026-12-02. Asked for by the team ("only 3 organizations in accreditation", "who adds a Governor",
+"the superadmin cannot lock students", "the inbox filter is not good UI").
+
+- **Accreditation page:** besides the applications SASO received, a *Not sent yet* table lists every other
+  organization (no application, or a draft) with its President / Governor, or **None yet** and an *Assign* link
+  for the SASO head.
+- **Who adds a Governor:** the SASO head, on the organization's SASO page (unchanged rule, C32: the moderator
+  reviews, the head decides; the superadmin never touches organization records). The card now shows who holds it
+  and uses the organization's own title (Governor for college councils). New: the student must be of the
+  organization's college (C75). Fixed: a wrong student number crashed the page (the college list was missing).
+- **Superadmin:** the Accounts page lists the newest 100 student accounts with their Lock buttons; search finds
+  anyone else. (Locking itself already worked, but only after a search.)
+- **SASO inbox:** the four filters on one row with *Show* beside them; the search hint became a placeholder
+  (still read by screen readers).
+- **Tests:** `tests/saso-connected.test.js` (6).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C80 — New school year: the year-end hand-over on one page
+
+**Date:** 2026-12-02. Asked for by the team: "when the school year ends, how can SASO archive everything, assign the
+new set of officers and transition everything?"
+
+- **Page:** *New school year* (`/saso/new-year`), in the SASO sidebar. Both SASO roles see it; every change is the
+  SASO head's (403 for the moderator), as on the other SASO pages (C32).
+- **Step 1 — Close the year that ended:** the existing archive close (FR-ARC-01), with a confirm box; it comes back
+  to this page. That year's financial reports and accreditations become read-only; nothing is deleted.
+- **Step 2 — Officers:** one row per organization (not inactive) for **this** or **next** school year (allow-list;
+  any other year is 422): its President / Governor or "No Governor yet", and a student-number box to assign or
+  replace one. Naming **next** year's Governor is allowed before the year starts (elections are in April–May):
+  they get officer pages only on June 1, because `loadUser` reads the current school year's roster. The college rule
+  (C75) applies; the student is notified.
+- **Step 3 — Each organization:** members and accreditation status per organization for that year. When the year
+  starts, its President carries over last year's members (FR-TRM-01) and sends the accreditation (C65).
+- **Unchanged:** a school year starts on June 1 (`schoolYearOf`); last year's rosters and records stay.
+- **Tests:** `tests/new-year.test.js` (5). Mutation: the year allow-list removed.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

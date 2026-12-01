@@ -53,7 +53,8 @@
   </section>
 
   <section class="section-gap" aria-labelledby="find-title">
-    <div class="section-heading"><h2 id="find-title">Find any account</h2></div>
+    <div class="section-heading"><h2 id="find-title"><%= q ? 'Search results' : 'Student accounts' %></h2></div>
+    <p class="muted"><%= q ? 'Every account matching your search.' : 'The newest ' + listSize + ' student accounts. Search by name, e-mail or student number to find anyone else.' %> Lock logs the person out at once.</p>
     <form method="get" action="/admin/accounts" class="card org-search" role="search">
       <div class="form-field">
         <label for="q">Name, e-mail or student number</label>
@@ -64,7 +65,7 @@
 
     <% if (results) { %>
       <% if (results.length === 0) { %>
-        <div class="card empty-state section-gap"><p>No account matches "<%= q %>".</p></div>
+        <div class="card empty-state section-gap"><p><%= q ? 'No account matches "' + q + '".' : 'No student accounts yet.' %></p></div>
       <% } else { %>
         <div class="card table-wrap section-gap">
           <table>
