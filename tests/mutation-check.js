@@ -23,8 +23,14 @@ const MUTATIONS = [
     'login limit: never blocks'],
   ['routes/auth.js', 'if (!user || !passwordOk || !user.is_active) {', 'if (!user || !passwordOk) {',
     'login: a locked account can still log in'],
-  ['models/sasoReviewModel.js', "AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL ${closedGuard(kind)}", "AND status = 'saso_review' ${closedGuard(kind)}",
-    'SASO: the head can approve without a moderator\'s endorsement'],
+  ['models/sasoReviewModel.js', "WHERE id = ? AND status = 'saso_review' ${closedGuard(kind)}", "WHERE id = ? ${closedGuard(kind)}",
+    'SASO: the head can publish a record that is not waiting for SASO (a draft)'],
+  ['middleware/attachment.js', "if (!type || !req.file.filename.endsWith(`.${type}`)) {", 'if (false) {',
+    'C76: a text file named .pdf is kept as an attachment'],
+  ['models/collegeModel.js', 'if (user.college !== org.college) return', 'if (false) return',
+    'C75: a student of another college can join a college organization'],
+  ['models/orgMemberModel.js', "WHERE id = ? AND org_id = ? AND status = 'pending' AND ? <> 'president'", "WHERE id = ? AND org_id = ? AND status = 'pending'",
+    'C74: an org President can approve a member straight in as President'],
   ['models/accreditationModel.js', 'AND NOT EXISTS (SELECT 1 FROM accreditation_items i WHERE i.accreditation_id = a.id AND i.is_received = 0)`', '`',
     'accreditation: approved with documents missing'],
   ['models/orgMemberModel.js', "AND position <> 'president' AND ? <> 'president'`", "AND position <> 'president' AND ? <> 'nobody'`",
@@ -54,7 +60,9 @@ const MUTATIONS = [
   ["models/statisticsModel.js", "- 5 * o.open_violations;", "- 0 * o.open_violations;",
     "ranking: open violations do not lower the score (C70)"],
   ["models/venueModel.js", "if (!venue.open_days.includes(day)) {", "if (false) {",
-    "venues: an event can be booked on a day the venue is closed (C64)"]
+    "venues: an event can be booked on a day the venue is closed (C64)"],
+  ["middleware/recaptcha.js", "return result.success === true ? null :", "return true ? null :",
+    "recaptcha: a failed robot check is accepted (C73)"]
 ];
 
 function runTests() {

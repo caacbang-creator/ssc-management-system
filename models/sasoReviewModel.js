@@ -1,9 +1,9 @@
 // SASO's review of activity proposals (events, C30b) and financial reports (C30c).
 // The organization's own approval moves a record to 'saso_review'. Then:
 //   SASO moderator: endorse (checked), or return to the organization as a draft with remarks
-//   SASO admin:     approve an ENDORSED record -> published; or return it
-// Separation of duties (C32): the admin's approve query requires saso_endorsed_by, so one SASO
-// person alone cannot both check and approve.
+//   SASO admin:     approve -> published, with or without a moderator's endorsement (C74); or return it
+// Separation of duties still holds (C32): only the admin approves, a moderator never does. The
+// endorsement is an optional "checked by staff" mark the admin sees before deciding.
 const pool = require('../db');
 const { notClosed } = require('./archiveModel');
 
@@ -65,12 +65,12 @@ async function endorse(kind, id, moderatorId) {
   return result.affectedRows;
 }
 
-// Admin: endorsed -> published
+// Admin: saso_review -> published. C74: the SASO head does not have to wait for a moderator.
 async function approve(kind, id) {
   const { table } = KINDS[kind];
   const [result] = await pool.query(
     `UPDATE ${table} SET status = 'published', published_at = NOW(), review_remarks = NULL
-     WHERE id = ? AND status = 'saso_review' AND saso_endorsed_by IS NOT NULL ${closedGuard(kind)} ${partnersGuard(kind)}`,
+     WHERE id = ? AND status = 'saso_review' ${closedGuard(kind)} ${partnersGuard(kind)}`,
     [id]
   );
   return result.affectedRows;

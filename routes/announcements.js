@@ -7,6 +7,7 @@ const announcementVideoModel = require('../models/announcementVideoModel');
 const { publicOrg, useOrg } = require('../middleware/publicOrg');
 const { viewerOf } = require('../middleware/auth');
 
+const { sendAttachment } = require('../middleware/attachment');   // C76
 const router = express.Router();
 
 // Search and pages (FR-SRC-01): ?q= (up to 80 characters) and ?page= (a whole number)
@@ -43,6 +44,18 @@ router.get('/:id', async (req, res, next) => {
     const photos = await announcementPhotoModel.listForAnnouncement(id);
     const videos = await announcementVideoModel.listForAnnouncement(id);
     res.render('announcements/show', { title: announcement.title, announcement, photos, videos });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C76: the attached file, under the same rules as the post itself (published, live, and members-only
+// posts only for members)
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const id = /^[1-9]\d*$/.test(req.params.id) ? Number(req.params.id) : null;
+    const notFound = (r) => r.status(404).render('errors/404', { title: 'Page not found' });
+    sendAttachment(res, id ? await announcementModel.findPublishedById(id, viewerOf(req)) : null, notFound);
   } catch (err) {
     next(err);
   }

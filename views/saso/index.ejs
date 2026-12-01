@@ -7,8 +7,8 @@
   const tiles = [
     [counts.accreditations_submitted, 'Accreditations to take for review', '/saso/accreditations?status=submitted'],
     [counts.accreditations_under_review, 'Accreditations under review', '/saso/accreditations?status=under_review'],
-    [isAdmin ? counts.events_endorsed : counts.events_to_check, isAdmin ? 'Activities endorsed, ready to approve' : 'Activities to check', '/saso/reviews/events'],
-    [isAdmin ? counts.reports_endorsed : counts.reports_to_check, isAdmin ? 'Reports endorsed, ready to acknowledge' : 'Financial reports to check', '/saso/reviews/financial-reports'],
+    [isAdmin ? counts.events_to_check + counts.events_endorsed : counts.events_to_check, isAdmin ? 'Activities waiting for your approval' : 'Activities to check', '/saso/reviews/events'],
+    [isAdmin ? counts.reports_to_check + counts.reports_endorsed : counts.reports_to_check, isAdmin ? 'Reports waiting to be acknowledged' : 'Financial reports to check', '/saso/reviews/financial-reports'],
     [counts.activity_reports_pending, 'Post-activity reports to check', '/saso/activity-reports'],
     [counts.orgs_pending, 'Organizations not yet accredited', '/saso/organizations?status=pending']
   ];

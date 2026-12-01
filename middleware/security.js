@@ -5,11 +5,16 @@
 //   csrfMatches     - the same check, used by middleware/upload.js AFTER multer has read a file form
 //   loginLimiter    - counts failed logins and blocks guessing for a while
 const crypto = require('crypto');
+const recaptcha = require('./recaptcha');
 
 // ---------- Headers ----------
 // The CSP allows scripts, styles, images, media and frames only from this site. The app has no
 // JavaScript and no inline styles, so nothing needs 'unsafe-inline'. frame-ancestors 'self' lets
 // the resolution page show its own PDF in an <iframe>, and stops other sites from framing ours.
+// C73: when the reCAPTCHA keys are set, Google's reCAPTCHA script and its checkbox frame are also
+// allowed (exactly the addresses Google documents); without keys the policy stays "this site only".
+const RECAPTCHA_SCRIPTS = 'https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/';
+const RECAPTCHA_FRAMES = 'https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/';
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -25,7 +30,9 @@ const CSP = [
 
 function securityHeaders(req, res, next) {
   res.set({
-    'Content-Security-Policy': CSP,
+    'Content-Security-Policy': recaptcha.isEnabled()
+      ? CSP.replace("script-src 'self'", `script-src 'self' ${RECAPTCHA_SCRIPTS}`) + `; frame-src 'self' ${RECAPTCHA_FRAMES}`
+      : CSP,
     'X-Content-Type-Options': 'nosniff',        // the browser must not guess a file's type
     'X-Frame-Options': 'SAMEORIGIN',            // older browsers: same rule as frame-ancestors
     'Referrer-Policy': 'same-origin',           // links to other sites do not get our URLs

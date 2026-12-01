@@ -133,6 +133,10 @@ app.locals.initials = (name) => {
 };
 
 const GOVERNOR_TITLES = { president: 'Governor', vp_internal: 'Vice-Governor for Internal Affairs' };
+// C75: names of a college and a program for the views
+const collegeModel = require('./models/collegeModel');
+app.locals.collegeName = collegeModel.collegeName;
+app.locals.programName = collegeModel.programName;
 app.locals.positionTitle = (position, org) => {
   const id = org ? (org.org_id ?? org.id) : null;
   const category = org ? (org.org_category ?? org.category) : null;
@@ -240,6 +244,7 @@ app.use(session({
 // CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
 app.locals.csrfToken = '';   // fallback for a page rendered before the session exists
 app.use(csrfToken);
+app.use(require('./middleware/recaptcha').recaptchaLocals);   // C73: shows the robot check when keys are set
 app.use(verifyCsrf);
 
 // Values every view can use: the current path and a one-time flash message
@@ -306,14 +311,15 @@ app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
 app.use('/items', requireLogin, sscOrg, itemRoutes);
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
-app.use(['/dashboard', '/profile', '/preferences', '/my-organizations'], requireLogin);
+app.use(['/dashboard', '/profile', '/settings', '/preferences', '/my-organizations'], requireLogin);
 app.use('/', dashboardRoutes);
 
 // Organization officer pages. The position check is attached here, so every route inside is
 // protected, and it is the position in the ACTIVE organization (req.org, see middleware/auth.js).
 // Every query inside uses req.org.id, so another organization's record is not found (404).
 app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
-app.use('/manage/accreditation', requireOrgRole('president'), manageAccreditationRoutes);
+// C76: every officer uploads the documents; only the President starts and submits (checked inside)
+app.use('/manage/accreditation', requireOrgRole(...orgMemberModel.OFFICER_POSITIONS), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
 app.use('/manage/memos', requireOrgRole('president'), manageMemoRoutes);
 app.use('/manage/violations', requireOrgRole('president'), manageViolationRoutes);   // own organization only, read-only (C67)

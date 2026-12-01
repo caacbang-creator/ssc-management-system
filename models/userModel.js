@@ -10,7 +10,7 @@ const SASO_ROLES = ['saso_moderator', 'saso_admin'];
 // A locked or deactivated account (is_active = 0) is not loaded, so it is logged out at once.
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, created_at
+    `SELECT id, student_no, first_name, last_name, email, role, college, program, year_level, section, created_at
      FROM users WHERE id = ? AND is_active = 1`,
     [id]
   );
@@ -38,11 +38,23 @@ async function findDuplicate(studentNo, email) {
 // Students register themselves (C10). privacy_consent_at records when they accepted the notice.
 async function create(user) {
   const [result] = await pool.query(
-    `INSERT INTO users (student_no, first_name, last_name, email, password_hash, privacy_consent_at)
-     VALUES (?, ?, ?, ?, ?, NOW())`,
-    [user.studentNo, user.firstName, user.lastName, user.email, user.passwordHash]
+    `INSERT INTO users (student_no, first_name, last_name, email, password_hash, college, program, year_level, section, privacy_consent_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
+    [user.studentNo, user.firstName, user.lastName, user.email, user.passwordHash,
+      user.college, user.program, user.yearLevel, user.section]
   );
   return result.insertId;
+}
+
+// Settings (C75): a student changes their own name and school details. Only id = ? (their own row);
+// the student number, e-mail and role are never changed here.
+async function updateSettings(userId, s) {
+  const [result] = await pool.query(
+    `UPDATE users SET first_name = ?, last_name = ?, college = ?, program = ?, year_level = ?, section = ?
+     WHERE id = ? AND role = 'student'`,
+    [s.firstName, s.lastName, s.college, s.program, s.yearLevel, s.section, userId]
+  );
+  return result.affectedRows;
 }
 
 // Walk-in loans: the custodian finds the borrower by student number (C19)
@@ -67,7 +79,7 @@ async function findPasswordHash(id) {
 async function exportOwnData(userId) {
   const q = async (sql) => (await pool.query(sql, [userId]))[0];
   const [profile] = await q(
-    `SELECT student_no, first_name, last_name, email, role, privacy_consent_at, created_at
+    `SELECT student_no, first_name, last_name, email, role, college, program, year_level, section, privacy_consent_at, created_at
      FROM users WHERE id = ?`
   );
   return {
@@ -188,6 +200,7 @@ async function setActive(id, active) {
 }
 
 module.exports = {
+  updateSettings,
   SYSTEM_ROLES,
   SASO_ROLES,
   listStaff,

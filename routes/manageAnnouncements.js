@@ -14,6 +14,8 @@ const {
   photoUpload, videoUpload, isRealImage, isRealVideo, removeFiles, removeUploadedPhoto, MAX_FILES
 } = require('../middleware/upload');
 
+const { attachmentUpload, readAttachment, sendAttachment, deleteAttachment } = require('../middleware/attachment');   // C76
+const eventModel = require('../models/eventModel');   // C76: recaps
 const router = express.Router();
 
 const CATEGORIES = ['general', 'academic', 'advisory', 'opportunity'];
@@ -132,23 +134,46 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---------- Create ----------
-router.get('/new', writersOnly, (req, res) => {
-  res.render('manage/announcements/form', {
-    title: 'New announcement', action: '/manage/announcements', categories: CATEGORIES,
-    errors: [], old: { category: 'general', audience: 'all', news_date: today() }, remarks: null
-  });
+// C76: the optional event link must be one of THIS organization's past events (allow-list from the
+// database; never trust the id in the form). Adds an error and sets old.eventId (null = none).
+async function checkEvent(req, old, errors, pastEvents) {
+  old.event_id = String(req.body.event_id ?? '').trim();
+  old.eventId = null;
+  if (old.event_id === '') return;
+  const match = pastEvents.find((e) => String(e.id) === old.event_id);
+  if (match) old.eventId = match.id;
+  else errors.push('Choose one of your organization\'s past events, or "Not about an event".');
+}
+
+router.get('/new', writersOnly, async (req, res, next) => {
+  try {
+    const eventId = String(req.query.event ?? '');   // "Write a recap" link on an event page
+    res.render('manage/announcements/form', {
+      title: 'New announcement', action: '/manage/announcements', categories: CATEGORIES,
+      errors: [], old: { category: 'general', audience: 'all', news_date: today(), event_id: eventId }, remarks: null,
+      pastEvents: await eventModel.listPastForOrg(req.org.id)
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.post('/', writersOnly, async (req, res, next) => {
+// writersOnly runs BEFORE multer (C13): nobody else can even send a file
+router.post('/', writersOnly, attachmentUpload, async (req, res, next) => {
   try {
+    const attachment = readAttachment(req);
     const { old, errors } = validate(req.body);
+    const pastEvents = await eventModel.listPastForOrg(req.org.id);
+    await checkEvent(req, old, errors, pastEvents);
+    if (attachment.error) errors.push(attachment.error);
     if (errors.length > 0) {
+      if (attachment.file) deleteAttachment(attachment.file.name);
       return res.status(422).render('manage/announcements/form', {
         title: 'New announcement', action: '/manage/announcements', categories: CATEGORIES,
-        errors, old, remarks: null
+        errors, old, remarks: null, pastEvents
       });
     }
-    const id = await announcementModel.create(req.org.id, old, req.user.id);
+    const id = await announcementModel.create(req.org.id, { ...old, file: attachment.file }, req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it for approval when it is ready.' };
     res.redirect(303, `/manage/announcements/${id}`);
   } catch (err) {
@@ -186,27 +211,41 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
     }
     res.render('manage/announcements/form', {
       title: 'Edit announcement', action: `/manage/announcements/${id}`, categories: CATEGORIES,
-      errors: [], old: announcement, remarks: announcement.review_remarks,
-      live: announcement.status === 'published'
+      errors: [], old: { ...announcement, event_id: announcement.event_id ? String(announcement.event_id) : '' },
+      remarks: announcement.review_remarks, live: announcement.status === 'published',
+      pastEvents: await eventModel.listPastForOrg(req.org.id)
     });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/:id', writersOnly, async (req, res, next) => {
+router.post('/:id', writersOnly, attachmentUpload, async (req, res, next) => {
   try {
+    const attachment = readAttachment(req);
+    const discard = () => { if (attachment.file) deleteAttachment(attachment.file.name); };
     const id = parseId(req.params.id);
     const existing = id ? await announcementModel.findById(req.org.id, id) : null;
-    if (!existing) return notFound(res);
-    if (!EDITABLE.includes(existing.status)) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
+    if (!existing) {
+      discard();
+      return notFound(res);
+    }
+    if (!EDITABLE.includes(existing.status)) {
+      discard();
+      return refuseOrNotFound(req, res, id, NOT_EDITABLE);
+    }
     const live = existing.status === 'published';
 
     const { old, errors } = validate(req.body, existing.publish_at);
+    const pastEvents = await eventModel.listPastForOrg(req.org.id);
+    await checkEvent(req, old, errors, pastEvents);
+    if (attachment.error) errors.push(attachment.error);
     if (errors.length > 0) {
+      discard();
       return res.status(422).render('manage/announcements/form', {
         title: 'Edit announcement', action: `/manage/announcements/${id}`, categories: CATEGORIES,
-        errors, old, remarks: existing.review_remarks, live
+        errors, old: { ...old, attachment_file: existing.attachment_file, attachment_label: existing.attachment_label },
+        remarks: existing.review_remarks, live, pastEvents
       });
     }
 
@@ -214,7 +253,15 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     const changed = live
       ? await announcementModel.updatePublished(req.org.id, id, old)
       : await announcementModel.updateDraft(req.org.id, id, old);
-    if (changed === 0) return refuseOrNotFound(req, res, id, NOT_EDITABLE);
+    if (changed === 0) {
+      discard();
+      return refuseOrNotFound(req, res, id, NOT_EDITABLE);
+    }
+    // C76: a new file replaces the old one; "Remove" clears it. The old file is deleted afterwards.
+    if (attachment.file || req.body.removeFile === 'yes') {
+      await announcementModel.setAttachment(req.org.id, id, attachment.file || null);
+      deleteAttachment(existing.attachment_file);
+    }
     req.session.flash = {
       type: 'success',
       message: live
@@ -227,15 +274,27 @@ router.post('/:id', writersOnly, async (req, res, next) => {
   }
 });
 
+// C76: the attached file, for this organization's officers (org_id = ? in the SQL), any status
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    sendAttachment(res, id ? await announcementModel.findById(req.org.id, id) : null, notFound);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------- Delete (drafts only) ----------
 router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    const existing = await announcementModel.findById(req.org.id, id);
     const changed = await announcementModel.deleteDraft(req.org.id, id);
     if (changed === 0) {
       return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published announcements are unpublished instead.');
     }
+    deleteAttachment(existing && existing.attachment_file);   // C76
     req.session.flash = { type: 'success', message: 'Draft deleted.' };
     res.redirect(303, '/manage/announcements');
   } catch (err) {
@@ -503,6 +562,7 @@ router.post('/:id/remove', presidentOnly, async (req, res, next) => {
     const deleted = await announcementModel.deletePublished(req.org.id, announcement.id);
     if (deleted === 0) return refuseOrNotFound(req, res, announcement.id, 'Only published posts can be deleted this way.');
     media.forEach((m) => removeUploadedPhoto(m.file_path));
+    deleteAttachment(announcement.attachment_file);   // C76
     req.session.flash = { type: 'success', message: `"${announcement.title}" was deleted permanently.` };
     res.redirect(303, '/manage/announcements');
   } catch (err) {

@@ -49,10 +49,10 @@ DROP TABLE IF EXISTS concerns;
 DROP TABLE IF EXISTS event_videos;
 DROP TABLE IF EXISTS event_photos;
 DROP TABLE IF EXISTS event_registrations;
-DROP TABLE IF EXISTS events;
 DROP TABLE IF EXISTS announcement_videos;
 DROP TABLE IF EXISTS announcement_photos;
-DROP TABLE IF EXISTS announcements;
+DROP TABLE IF EXISTS announcements;   -- C76: before events (a news post may link to an event)
+DROP TABLE IF EXISTS events;
 DROP TABLE IF EXISTS officers;
 DROP TABLE IF EXISTS committees;
 DROP TABLE IF EXISTS org_about;
@@ -77,10 +77,17 @@ CREATE TABLE users (
   role ENUM('student', 'saso_moderator', 'saso_admin', 'superadmin') NOT NULL DEFAULT 'student',
   is_active TINYINT(1) NOT NULL DEFAULT 1,     -- 0 = locked or deactivated by the superadmin (FR-SU-01/02)
   privacy_consent_at DATETIME NULL,            -- when the user accepted the privacy notice (FR-PRV-01)
+  -- C75: a student's department (college code), program, year level and section. NULL for office
+  -- accounts. Allow-listed in models/collegeModel.js; the college decides which organizations they may join.
+  college VARCHAR(10) NULL,
+  program VARCHAR(12) NULL,
+  year_level TINYINT UNSIGNED NULL,
+  section VARCHAR(10) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  CONSTRAINT chk_users_year_level CHECK (year_level IS NULL OR year_level BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -101,6 +108,7 @@ CREATE TABLE organizations (
   logo_path VARCHAR(255) NULL,             -- directory logo (FR-DIR-01); NULL = acronym badge
   cover_path VARCHAR(255) NULL,            -- C66: wide cover photo on the organization page; NULL = none
   semester_dues DECIMAL(10, 2) NULL,       -- C71: membership fee per semester from its constitution; NULL = not set
+  college VARCHAR(10) NULL,                -- C75: set = only students of this college may join; NULL = open to all
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_organizations_name (name),
@@ -122,6 +130,9 @@ CREATE TABLE org_members (
   school_year CHAR(9) NOT NULL,            -- e.g. '2026-2027'
   position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor')
     NOT NULL DEFAULT 'member',               -- auditor: C69
+  -- C74: the officer position the student asked for when joining (NULL = an ordinary member).
+  -- Never 'president' (the SASO head assigns it). The org President decides when approving.
+  requested_position ENUM('vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor') NULL,
   status ENUM('pending', 'active', 'rejected') NOT NULL DEFAULT 'pending',
   decided_by INT UNSIGNED NULL,            -- who approved or rejected the request
   decided_at DATETIME NULL,
@@ -228,6 +239,13 @@ CREATE TABLE announcements (
   audience ENUM('all', 'members') NOT NULL DEFAULT 'all',
   body TEXT NOT NULL,
   news_date DATE NOT NULL,                -- the date shown on the post, set by the PRO (C24)
+  -- C76: one attached file (PDF/JPG/PNG) in uploads-private/attachments; the name is chosen by the server
+  attachment_file VARCHAR(64) NULL,
+  attachment_type ENUM('pdf', 'jpg', 'png') NULL,
+  attachment_label VARCHAR(150) NULL,
+  -- C76: a recap of one of this organization's past events (NULL = not about an event).
+  -- The FOREIGN KEY is added after the events table (see the ALTER TABLE below it).
+  event_id INT UNSIGNED NULL,
   status ENUM('draft', 'pending', 'published') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,
   created_by INT UNSIGNED NOT NULL,
@@ -365,6 +383,12 @@ CREATE TABLE event_partners (
   CONSTRAINT fk_event_partners_verifier FOREIGN KEY (saso_verified_by)
     REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- C76: a news post may be a recap of an event (announcements is created before events, so the
+-- link is added here). Deleting an event keeps the news post, without the link.
+ALTER TABLE announcements
+  ADD INDEX idx_announcements_event (event_id),
+  ADD CONSTRAINT fk_announcements_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE SET NULL;
 
 -- One row per student per event. UNIQUE blocks duplicate registration.
 CREATE TABLE event_registrations (
@@ -677,6 +701,10 @@ CREATE TABLE documents (
   title VARCHAR(150) NOT NULL,
   doc_type ENUM('minutes', 'memorandum', 'letter', 'other') NOT NULL,
   body TEXT NOT NULL,
+  -- C76: one attached file (PDF/JPG/PNG) in uploads-private/attachments; the name is chosen by the server
+  attachment_file VARCHAR(64) NULL,
+  attachment_type ENUM('pdf', 'jpg', 'png') NULL,
+  attachment_label VARCHAR(150) NULL,     -- the original file name, cleaned, shown as the link text
   status ENUM('draft', 'pending', 'published') NOT NULL DEFAULT 'draft',
   review_remarks VARCHAR(500) NULL,
   created_by INT UNSIGNED NOT NULL,
@@ -981,6 +1009,10 @@ CREATE TABLE memos (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   title VARCHAR(150) NOT NULL,
   body TEXT NOT NULL,
+  -- C76: one attached file (PDF/JPG/PNG) in uploads-private/attachments; the name is chosen by the server
+  attachment_file VARCHAR(64) NULL,
+  attachment_type ENUM('pdf', 'jpg', 'png') NULL,
+  attachment_label VARCHAR(150) NULL,     -- the original file name, cleaned, shown as the link text
   created_by INT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_memos_created (created_at),

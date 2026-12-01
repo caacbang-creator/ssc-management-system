@@ -38,6 +38,8 @@
       <% } %>
       <article class="card">
         <p class="keep-lines prose"><%= a.body %></p>
+        <% if (a.event_title) { %><p class="meta">About the event: <strong><%= a.event_title %></strong></p><% } %>
+        <%- include('../../partials/attachment-link', { record: a, href: '/manage/announcements/' + a.id + '/file' }) %>
       </article>
       <p class="meta">
         By <%= a.author_name %> &middot; updated <%= formatDate(a.updated_at) %>

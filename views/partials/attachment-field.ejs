@@ -1,0 +1,16 @@
+<%#
+  C76: one attached file (PDF, JPG or PNG, up to 10 MB). The form needs enctype="multipart/form-data".
+  Optional: current = the saved record (shows its file and a "remove it" box), hint = extra help text.
+%>
+<div class="form-field attachment-field">
+  <label for="file">Attach a file <span class="optional">(optional)</span></label>
+  <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="file-hint">
+  <p class="hint" id="file-hint">PDF, JPG or PNG, up to 10 MB.<% if (locals.hint) { %> <%= hint %><% } %></p>
+  <% if (locals.current && current.attachment_file) { %>
+    <p class="attachment-current">Attached now: <strong><%= current.attachment_label %></strong>. A new file replaces it.</p>
+    <div class="form-check">
+      <input type="checkbox" id="removeFile" name="removeFile" value="yes">
+      <label for="removeFile">Remove the attached file</label>
+    </div>
+  <% } %>
+</div>

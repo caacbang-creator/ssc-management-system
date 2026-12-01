@@ -24,7 +24,7 @@
 
     <%- include('../../partials/form-errors') %>
 
-    <form method="post" action="<%= action %>" novalidate>
+    <form method="post" action="<%= action %>" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">
         <label for="title">Title</label>
@@ -75,6 +75,18 @@
         <label for="body">Announcement text</label>
         <textarea id="body" name="body" rows="10" maxlength="10000" required><%= old.body || '' %></textarea>
       </div>
+      <%# C76: a recap of a past event, shown on that event's page %>
+      <div class="form-field">
+        <label for="event_id">About an event <span class="optional">(optional)</span></label>
+        <select id="event_id" name="event_id" aria-describedby="event-hint">
+          <option value="">Not about an event</option>
+          <% (locals.pastEvents || []).forEach((e) => { %>
+            <option value="<%= e.id %>"<% if (String(old.event_id || '') === String(e.id)) { %> selected<% } %>><%= e.title %> (<%= formatDate(e.event_date) %>)</option>
+          <% }) %>
+        </select>
+        <p class="hint" id="event-hint">For news about something that already happened. The post is listed on that event's page.</p>
+      </div>
+      <%- include('../../partials/attachment-field', { current: old, hint: 'For example the full memo, results or a printable flyer. Photos for the post go in "Photos" after saving.' }) %>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary"><%= locals.live ? 'Save and send for approval' : 'Save draft' %></button>
         <a class="btn btn-secondary" href="/manage/announcements">Cancel</a>

@@ -45,9 +45,37 @@
           <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
         </div>
       </div>
+      <%- include('../partials/academic-fields', { old }) %>
+      <%# C74: optional join request. An officer position is only a REQUEST: that organization's
+          President (or Governor) approves it; until then the account is an ordinary student. %>
+      <fieldset class="form-fieldset">
+        <legend>Join an organization <span class="optional">(optional)</span></legend>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="orgId">Organization</label>
+            <select id="orgId" name="orgId">
+              <option value="">None for now</option>
+              <% (locals.orgChoices || []).forEach((o) => { %>
+                <option value="<%= o.id %>"<% if (String(o.id) === old.orgId) { %> selected<% } %>><%= o.name %> (<%= o.acronym %>)</option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="joinAs">Join as</label>
+            <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
+              <option value="member">Member</option>
+              <% (locals.officerChoices || []).forEach((p) => { %>
+                <option value="<%= p %>"<% if (p === old.joinAs) { %> selected<% } %>><%= positionTitle(p) %> (officer)</option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+        <p class="hint" id="joinAs-hint">An officer position is a request: the organization's President (or Governor)
+          approves it. Until then you use the system as a student. You can also join later from the Organizations page.</p>
+      </fieldset>
       <%# Right to be informed (RA 10173, W3): what is collected and why, at the point of collection %>
       <div class="notice" id="privacy-summary">
-        <p><strong>Your privacy.</strong> We keep your name, student number and CSPC e-mail so you can log in,
+        <p><strong>Your privacy.</strong> We keep your name, student number, CSPC e-mail, department, program, year level and section so you can log in,
           join organizations and use their services. Officers of an organization see your name and student
           number only when you join it or use its service; SASO sees them only for its review work.
           <a href="/privacy">Read the full privacy notice</a>.</p>
@@ -56,6 +84,7 @@
         <input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="privacy-summary"<% if (old.consent) { %> checked<% } %> required>
         <label for="consent">I have read the privacy notice and agree to it.</label>
       </div>
+      <%- include('../partials/recaptcha') %>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Create account <span class="arrow" aria-hidden="true">&rarr;</span></button>
       </div>

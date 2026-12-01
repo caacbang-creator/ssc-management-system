@@ -4,6 +4,7 @@
 const express = require('express');
 const memoModel = require('../models/memoModel');
 const auditModel = require('../models/auditModel');
+const { sendAttachment } = require('../middleware/attachment');   // C76
 
 const router = express.Router();
 
@@ -30,6 +31,16 @@ router.get('/:id', async (req, res, next) => {
     const memo = id ? await memoModel.findForOrg(req.org.id, id) : null;
     if (!memo) return notFound(res);
     res.render('manage/memos/show', { title: memo.title, memo });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C76: the attached file, only for an organization the memo was sent to (org_id = ? in the SQL)
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    sendAttachment(res, id ? await memoModel.findForOrg(req.org.id, id) : null, notFound);
   } catch (err) {
     next(err);
   }

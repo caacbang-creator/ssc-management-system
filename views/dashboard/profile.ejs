@@ -18,7 +18,17 @@
       <dd><%= u.email %></dd>
       <dt>Account type</dt>
       <dd><%= roleLabels[u.role] %></dd>
+      <% if (u.role === 'student') { %>
+        <%# C75: school details %>
+        <dt>Department</dt>
+        <dd><%= collegeName(u.college) || 'Not set' %></dd>
+        <dt>Program</dt>
+        <dd><%= u.program ? u.program + ' · ' + programName(u.college, u.program) : 'Not set' %></dd>
+        <dt>Year and section</dt>
+        <dd><%= u.year_level ? ['', '1st', '2nd', '3rd', '4th', '5th'][u.year_level] + ' year' : 'Not set' %><% if (u.section) { %>, section <%= u.section %><% } %></dd>
+      <% } %>
     </dl>
+    <p><a class="text-link" href="/settings">Edit in Settings <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
 
     <h2 class="section-gap">My organizations (<%= schoolYearOf() %>)</h2>
     <% if (memberships.length === 0) { %>

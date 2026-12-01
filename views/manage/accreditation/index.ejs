@@ -11,7 +11,7 @@
 <main id="main" class="container">
   <div class="page-heading">
     <div>
-      <p class="eyebrow">President only &middot; <%= activeOrg.acronym %></p>
+      <p class="eyebrow">Officers &middot; <%= activeOrg.acronym %></p>
       <h1>Accreditation <%= schoolYear %></h1>
       <p class="page-lead">Apply each school year: upload every document, send it to SASO, and the SASO head approves.</p>
     </div>
@@ -38,10 +38,14 @@
   <% if (!current) { %>
     <div class="card empty-state">
       <p>No application for <%= schoolYear %> yet.</p>
-      <form method="post" action="/manage/accreditation/start">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <button type="submit" class="btn btn-primary">Start the application</button>
-      </form>
+      <% if (activeOrg.position === 'president') { %>
+        <form method="post" action="/manage/accreditation/start">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary">Start the application</button>
+        </form>
+      <% } else { %>
+        <p class="muted">The <%= positionTitle('president', activeOrg) %> starts it. Then every officer can upload the documents here.</p>
+      <% } %>
     </div>
   <% } else { %>
     <% if (current.saso_remarks) { %>
@@ -95,6 +99,9 @@
             <% if (ready < items.length) { %>
               <p class="muted">Upload all <%= items.length %> documents (none expired) before sending. <%= items.length - ready %> to go.</p>
             <% } %>
+            <% if (activeOrg.position !== 'president') { %>
+              <p class="muted">Upload the documents here. The <%= positionTitle('president', activeOrg) %> sends the application to SASO.</p>
+            <% } else { %>
             <form method="post" action="/manage/accreditation/submit" novalidate>
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <div class="form-field">
@@ -104,6 +111,7 @@
               </div>
               <button type="submit" class="btn btn-primary"><%= current.status === 'returned' ? 'Send again' : 'Send to SASO' %> <span class="arrow" aria-hidden="true">&rarr;</span></button>
             </form>
+            <% } %>
           <% } else if (current.status === 'approved') { %>
             <p>Accredited for <%= schoolYear %>.</p>
           <% } else if (current.status === 'rejected') { %>

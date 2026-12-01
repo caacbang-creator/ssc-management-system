@@ -1,0 +1,55 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# Settings (C75): a student edits their own name and school details. The student number and e-mail
+    identify the account and are not changed here. %>
+<main id="main" class="container form-page">
+  <a class="back-link" href="/profile"><span aria-hidden="true">&larr;</span> My profile</a>
+  <section class="card">
+    <p class="eyebrow">Settings</p>
+    <h1>Edit my profile</h1>
+
+    <% if (currentUser.role !== 'student') { %>
+      <p>Office accounts have no school details. To correct your name, ask the system administrator.</p>
+      <dl class="details">
+        <dt>Name</dt><dd><%= currentUser.first_name %> <%= currentUser.last_name %></dd>
+        <dt>E-mail</dt><dd><%= currentUser.email %></dd>
+      </dl>
+    <% } else { %>
+      <p class="muted">Your department decides which college organizations you can join.</p>
+      <%- include('../partials/form-errors') %>
+      <form method="post" action="/settings" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row">
+          <div class="form-field">
+            <label for="firstName">First name</label>
+            <input type="text" id="firstName" name="firstName" value="<%= old.firstName %>" maxlength="60" autocomplete="given-name" required>
+          </div>
+          <div class="form-field">
+            <label for="lastName">Last name</label>
+            <input type="text" id="lastName" name="lastName" value="<%= old.lastName %>" maxlength="60" autocomplete="family-name" required>
+          </div>
+        </div>
+        <dl class="details">
+          <dt>Student number</dt><dd><%= currentUser.student_no || '—' %></dd>
+          <dt>E-mail</dt><dd><%= currentUser.email %></dd>
+        </dl>
+        <%- include('../partials/academic-fields', { old }) %>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Save settings</button>
+        </div>
+      </form>
+    <% } %>
+  </section>
+
+  <section class="card section-gap" aria-labelledby="more-title">
+    <h2 id="more-title">More settings</h2>
+    <div class="action-row">
+      <a class="btn btn-secondary" href="/profile/password">Change password</a>
+      <a class="btn btn-secondary" href="/profile/data" download>Download my data</a>
+    </div>
+    <p class="hint">Light or dark mode: the round button in the lower-right corner of every page.</p>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

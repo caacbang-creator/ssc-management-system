@@ -11,7 +11,8 @@
   </div>
 
   <div class="split">
-    <article class="card"><p class="keep-lines prose"><%= memo.body %></p></article>
+    <article class="card"><p class="keep-lines prose"><%= memo.body %></p>
+      <%- include('../../partials/attachment-link', { record: memo, href: '/manage/memos/' + memo.id + '/file' }) %></article>
     <aside class="split-aside" aria-label="Acknowledgement">
       <div class="card">
         <% if (memo.acknowledged_at) { %>

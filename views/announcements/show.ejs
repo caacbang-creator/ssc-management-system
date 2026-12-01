@@ -27,6 +27,10 @@
       <p class="meta"><span class="tag"><%= announcement.category.charAt(0).toUpperCase() + announcement.category.slice(1) %></span><% if (announcement.audience === 'members') { %> <span class="tag">Members only</span><% } %> <%= formatDate(announcement.news_date) %></p>
       <h1><%= announcement.title %></h1>
       <p class="keep-lines prose"><%= announcement.body %></p>
+      <% if (announcement.event_title) { %>
+        <p class="meta">About the event: <a href="/events/<%= announcement.event_id %>"><%= announcement.event_title %></a></p>
+      <% } %>
+      <%- include('../partials/attachment-link', { record: announcement, href: '/announcements/' + announcement.id + '/file' }) %>
     </div>
   </article>
 

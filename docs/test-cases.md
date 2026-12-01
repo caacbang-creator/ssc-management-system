@@ -47,8 +47,10 @@ superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 | ID | Steps | Expected | Auto | Result |
 |---|---|---|---|---|
 | TC-D1 | SSC VP approves "Campus Clean-up Drive" | "Approved and sent to SASO"; status "With SASO"; not on the public Events page | workflows | |
-| TC-D2 | SASO head opens it before a moderator checks it | No Approve button; "after a SASO moderator endorses it" | workflows | |
-| TC-D3 | SASO staff endorses; SASO head approves | Published; visible on the public Events page | workflows | |
+| TC-D2 | SASO head opens it before a moderator checks it | "Not checked by a SASO moderator yet. You can still decide now." and the Approve button (C74) | workflows | |
+| TC-D3 | SASO head approves it without an endorsement | Published; visible on the public Events page | workflows | |
+| TC-D3b | Student registers choosing CCS-CSC, *Join as* Treasurer; the CCS-CSC Governor opens *Members* | Pending row, *Approve as* preselected "Treasurer", note "Asked to be Treasurer"; after approval the student is Treasurer (C74) | officer-request | |
+| TC-D3c | Same, but *Join as* is changed to "president" in the browser's developer tools | 422 "Choose a position from the list."; no account created | officer-request | |
 | TC-D4 | SASO staff returns "Web Development Workshop" with empty remarks, then with remarks | 422 first; then a draft with "SASO: …" remarks the CCS-SC President can read | workflows | |
 | TC-D5 | SSC President presses "Send to SASO" on a pending financial report | Status "With SASO"; SASO acknowledges → published | workflows | |
 | TC-D6 | CTDE-SC accreditation: staff takes it for review; head tries to approve | Approve not possible until all six documents are ticked | workflows | |

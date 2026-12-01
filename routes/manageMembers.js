@@ -6,7 +6,6 @@ const express = require('express');
 const orgMemberModel = require('../models/orgMemberModel');
 const auditModel = require('../models/auditModel');
 const { notify } = require('../notify');
-const { SSC_ORG_ID } = require('../models/organizationModel');
 const nominationModel = require('../models/nominationModel');
 
 const router = express.Router();
@@ -16,10 +15,10 @@ function parseId(value) {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
 }
 
-// Positions this President may give. Never 'president' (the SASO admin assigns it, FR-OR-06);
-// 'property_custodian' only in the SSC (C19).
+// Positions this President may give: member, or an officer position other than 'president'
+// (the SASO admin assigns it, FR-OR-06); 'property_custodian' only in the SSC (C19).
 function assignablePositions(orgId) {
-  return orgMemberModel.POSITIONS.filter((p) => p !== 'president' && (p !== 'property_custodian' || orgId === SSC_ORG_ID));
+  return ['member', ...orgMemberModel.requestablePositions(orgId)];
 }
 
 function notFound(res) {
@@ -134,7 +133,9 @@ router.post('/bulk', async (req, res, next) => {
     const parts2 = [`${result.added.length} member${result.added.length === 1 ? '' : 's'} added.`];
     if (result.already.length) parts2.push(`Already listed this year: ${result.already.join(', ')}.`);
     if (result.notFound.length) parts2.push(`No student account found: ${result.notFound.join(', ')}.`);
-    req.session.flash = { type: result.notFound.length ? 'error' : 'success', message: parts2.join(' ') };
+    if (result.otherCollege.length) parts2.push(`Not added, from another college (C75): ${result.otherCollege.join(', ')}.`);
+    const problem = result.notFound.length || result.otherCollege.length;
+    req.session.flash = { type: problem ? 'error' : 'success', message: parts2.join(' ') };
     res.redirect(303, '/manage/members');
   } catch (err) {
     next(err);
@@ -161,16 +162,24 @@ router.post('/carry-over', async (req, res, next) => {
 });
 
 // pending -> active / rejected. The model only changes a PENDING row of THIS organization.
+// C74: on approval the President chooses the position (the one the student asked for is preselected).
 async function decide(req, res, next, status, message) {
   try {
     const id = parseId(req.params.id);
-    const changed = id ? await orgMemberModel.decide(req.org.id, id, status, req.user.id) : 0;
+    const position = status === 'active' ? (String(req.body.position ?? '').trim() || 'member') : 'member';
+    // Allow-list: a typed 'president' or an unknown value is refused before any SQL runs
+    if (!assignablePositions(req.org.id).includes(position)) {
+      req.session.flash = { type: 'error', message: 'Choose a position from the list.' };
+      return res.redirect(303, '/manage/members');
+    }
+    const changed = id ? await orgMemberModel.decide(req.org.id, id, status, req.user.id, position) : 0;
     if (changed === 0) return notFound(res);
-    await auditModel.record(req, `org.member.${status === 'active' ? 'approve' : 'reject'}`, { targetType: 'org_member', targetId: id, orgId: req.org.id });
+    await auditModel.record(req, `org.member.${status === 'active' ? 'approve' : 'reject'}`, { targetType: 'org_member', targetId: id, orgId: req.org.id, details: status === 'active' ? position : null });
     const member = await orgMemberModel.findInOrg(req.org.id, id);
     if (member) {
+      const title = req.app.locals.positionTitle(position, req.org);
       await notify(member.user_id, status === 'active'
-        ? `Your request to join ${req.org.acronym} was approved. Welcome!`
+        ? `Your request to join ${req.org.acronym} was approved${position === 'member' ? '' : ` as ${title}`}. Welcome!`
         : `Your request to join ${req.org.acronym} was not approved this school year.`, '/profile');
     }
     req.session.flash = { type: 'success', message };

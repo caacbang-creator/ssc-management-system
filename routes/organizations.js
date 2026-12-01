@@ -9,6 +9,7 @@ const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 const { requireLogin, viewerOf } = require('../middleware/auth');
 
+const collegeModel = require('../models/collegeModel');   // C75
 const router = express.Router();
 
 // Turns '12' into 12; anything else (e.g. 'abc', '-1', '1.5') into null
@@ -56,7 +57,10 @@ router.get('/:id', async (req, res, next) => {
       about,
       announcements,
       events,
-      membership
+      membership,
+      joinPositions: orgMemberModel.requestablePositions(org.id),   // C74
+      // C75: why this student may not join (another college), or null
+      joinRefusal: req.user && req.user.role === 'student' ? collegeModel.joinRefusal(org, req.user) : null
     });
   } catch (err) {
     next(err);
@@ -77,9 +81,24 @@ router.post('/:id/join', requireLogin, async (req, res, next) => {
       req.session.flash = { type: 'error', message: `${org.acronym} is suspended by SASO and is not taking new members right now.` };
       return res.redirect(303, `/orgs/${org.id}`);
     }
+    // C75: an organization tied to a college takes only that college's students
+    const refusal = collegeModel.joinRefusal(org, req.user);
+    if (refusal) {
+      req.session.flash = { type: 'error', message: refusal };
+      return res.redirect(303, `/orgs/${org.id}`);
+    }
+    // C74: 'member', or an officer position this organization has (allow-list; never 'president')
+    const joinAs = String(req.body.joinAs ?? '').trim() || 'member';
+    const requested = joinAs === 'member' ? null : joinAs;
+    if (requested && !orgMemberModel.requestablePositions(org.id).includes(requested)) {
+      req.session.flash = { type: 'error', message: 'Choose a position from the list.' };
+      return res.redirect(303, `/orgs/${org.id}`);
+    }
     try {
-      await orgMemberModel.requestJoin(org.id, req.user.id, req.app.locals.schoolYearOf());
-      req.session.flash = { type: 'success', message: `Request sent. The ${org.acronym} President will review it.` };
+      await orgMemberModel.requestJoin(org.id, req.user.id, req.app.locals.schoolYearOf(), requested);
+      const head = req.app.locals.positionTitle('president', org);
+      const asked = requested ? ` and decide on the ${req.app.locals.positionTitle(requested, org)} position` : '';
+      req.session.flash = { type: 'success', message: `Request sent. The ${org.acronym} ${head} will review it${asked}.` };
     } catch (err) {
       // UNIQUE (org_id, user_id, school_year): a second request this school year is refused
       if (err.code !== 'ER_DUP_ENTRY') throw err;

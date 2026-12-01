@@ -1318,3 +1318,135 @@ SMTP settings are both in `.env.example`.
 (everyone logs in again once).
 
 **Assisted-by:** Claude Code (merge resolution); session store choice made by the team.
+
+## C73 — Google reCAPTCHA "I'm not a robot" on log in, register, forgot password and concerns
+
+**Date:** 2026-12-01. **Outside the course boundary on purpose:** it adds Google's JavaScript to four pages and a
+second third-party service. The team chose it after the server-side alternative (honeypot + a question after
+failed logins) was offered; the trade-offs below were accepted.
+
+- **No npm package.** `middleware/recaptcha.js` checks the answer with Google's `siteverify` using Node's built-in
+  `fetch` (5-second limit). Only the secret key and the answer are sent; the visitor's IP address is not.
+- **Keys in `.env`:** `RECAPTCHA_SITE_KEY` (public, printed in the page) and `RECAPTCHA_SECRET_KEY` (server only,
+  never logged). Either one empty = the check is **off** (development, tests), like e-mail without SMTP (C37).
+- **Content-Security-Policy:** only when the keys are set, `script-src` adds `https://www.google.com/recaptcha/`
+  and `https://www.gstatic.com/recaptcha/`, and `frame-src` adds `https://www.google.com/recaptcha/` and
+  `https://recaptcha.google.com/recaptcha/` (Google's documented addresses). Otherwise "this site only", as before.
+- **Order:** after CSRF and the login rate limit, before the password or form is checked. A missing or rejected
+  answer is 422 with a message; the form keeps the typed values (never the password).
+- **If Google cannot be reached:** the form is allowed and a warning is logged (W13: an outside service must never
+  break the main action). The login rate limit (W12) still protects log-in and password reset.
+- **Privacy notice:** says the check is Google reCAPTCHA and that Google receives browser information under its own
+  policy; the system sends Google no name and no form content (RA 10173).
+- **Tests:** `tests/recaptcha.test.js` (checkbox and CSP only with keys, secret never in the page, missing answer
+  422 without calling Google, Google "no" 422, "yes" logs in, Google down still works, register / forgot refuse,
+  a too-long token refused). Google is replaced by a fake `fetch`, so tests never go online. One new mutation.
+- **Deployment:** create the keys at https://www.google.com/recaptcha/admin (v2 checkbox), add the site's domain,
+  and put both keys in the host's environment settings.
+
+**Assisted-by:** Claude Code; the choice of reCAPTCHA was made by the team.
+
+## C74 — The SASO head approves directly; students ask for an officer position, their own President decides
+
+**Date:** 2026-12-01. Asked for by the team.
+
+**1. SASO head approval without a moderator** (activity proposals and financial reports; they share one route)
+
+| Before (C35) | Now |
+|---|---|
+| The SASO head could approve only a record a moderator had **endorsed** (`saso_endorsed_by IS NOT NULL` in the SQL). | The SASO head approves any record **waiting for SASO** (`status = 'saso_review'`), endorsed or not. |
+
+- The moderator's endorsement stays as an **optional** "checked by staff" mark; the head sees it on the review page.
+- Separation of duties still holds the way C32 needs it: **only the SASO head approves**; a moderator still gets
+  403 on approve, and the head still cannot "endorse" (403).
+- The SASO dashboard tile for the head now counts **everything waiting**, not only endorsed records.
+- **Unchanged:** accreditation (the moderator takes it for review and ticks the documents; the head approves when
+  every document is in). The closed-school-year and co-host guards on approve are unchanged.
+- **Tests:** `workflows.test.js` — the head approves an unendorsed event (published, public); a draft cannot be
+  approved. Mutation: removing `status = 'saso_review'` from the approve query must fail a test.
+
+**2. Asking for an officer position** (replaces Round 1's `users.requested_role`, which Round 2 dropped)
+
+- **Where:** (a) the registration form has an optional *Join an organization* box: organization + *Join as*
+  (Member, or an officer position); (b) every organization page has *Join as* + *Ask to join*.
+- **Data:** `org_members.requested_position` (ENUM of officer positions, **never 'president'**; NULL = member).
+  The row stays `position = 'member'`, `status = 'pending'` until decided, so the student has **no officer access**
+  while waiting (pending default in CLAUDE.md §3).
+- **Who decides:** only **that organization's President** (shown as **Governor** for college councils, C71), on
+  *Members*. The asked-for position is preselected in *Approve as*; the President may choose another one.
+- **Checks:** the position is checked against an allow-list for that organization (`requestablePositions`:
+  no 'president'; Property Custodian only in the SSC) on join, registration and approval; the approve query also
+  refuses 'president' in its WHERE. Another organization's member id → 404 (`org_id = ?` in the SQL).
+  A suspended or hidden organization cannot be chosen at registration.
+- **Existing databases:** `ALTER TABLE org_members ADD COLUMN requested_position ENUM('vp_internal','pro','treasurer','secretary','property_custodian','auditor') NULL AFTER position;`
+- **Tests:** `tests/officer-request.test.js` (8). Mutation: the approve query without `? <> 'president'`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C75 — Student school details, Settings, and college-only organizations
+
+**Date:** 2026-12-01. Asked for by the team (answers: program from a list; councils **and** academic / non-academic
+organizations of a college are restricted).
+
+- **Data (RA 10173, every column traces to a screen):** `users.college`, `program`, `year_level` (1–5, CHECK),
+  `section` (≤10 letters/numbers/hyphens). NULL for office accounts. Asked at registration (required), shown on
+  *My profile*, edited in **Settings** (`/settings`), included in *Download my data*, named in the privacy notice.
+- **Lists:** `models/collegeModel.js` holds the six colleges and their programs (allow-lists; the program must
+  belong to the chosen college). CCS and CTHBM programs come from their Constitutions (C71); the team
+  confirmed the CEA, CAS and CHS lists, and CTDE offers BTVTEd and BPEd.
+- **Rule:** `organizations.college` (NULL = open). An organization with a college takes only that college's
+  students, checked on *Ask to join*, on the registration join box, and in the President's bulk add (others are
+  listed as "Not added, from another college"). The organization page explains why instead of showing the button.
+  The SSC (id 1) can never be tied to a college; BUHI-SC (a campus council) is open until SASO sets it.
+- **Who sets it:** the SASO head, on the registration form and on the organization's SASO page ("Who may join").
+  Current members stay; the rule applies to new requests.
+- **No going around it:** a student cannot change their department while they belong to (or wait for) an
+  organization of another college this school year.
+- **Settings:** a student edits their name and school details (own row only, `WHERE id = ? AND role = 'student'`);
+  the student number and e-mail are not editable. Office accounts get 403 on save.
+- **Existing databases:**
+  `ALTER TABLE users ADD COLUMN college VARCHAR(10) NULL AFTER privacy_consent_at, ADD COLUMN program VARCHAR(12) NULL AFTER college, ADD COLUMN year_level TINYINT UNSIGNED NULL AFTER program, ADD COLUMN section VARCHAR(10) NULL AFTER year_level, ADD CONSTRAINT chk_users_year_level CHECK (year_level IS NULL OR year_level BETWEEN 1 AND 5);`
+  `ALTER TABLE organizations ADD COLUMN college VARCHAR(10) NULL AFTER semester_dues;`
+  then set each council's college (see `database/seed.js`). Existing students fill in their details in Settings.
+- **Tests:** `tests/college.test.js` (12); `bulk-members.test.js` updated. Mutation: the college check removed.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C76 — Files: accreditation by every officer, attachments on memos / documents / news, news about a past event
+
+**Date:** 2026-12-01. Asked for by the team ("every officer uploads accreditation documents"; "a file on everything
+that sends memos or papers"; "news and announcements with a file, also for a past event").
+
+**1. Accreditation documents**
+- `/manage/accreditation` is now mounted with `requireOrgRole(every officer position)`: every officer can open it and
+  upload, replace or view the six documents (PDF, JPG, PNG; C65 rules unchanged).
+- **Only the President (Governor)** starts and sends the application to SASO (`presidentOnly` on `/start` and
+  `/submit`, 403 otherwise). A plain member gets 403 on everything. The sidebar shows *Accreditation* to every officer.
+
+**2. One attached file on SASO memos, documents and news posts**
+- Columns `attachment_file` (server-chosen name), `attachment_type` ENUM('pdf','jpg','png'), `attachment_label`
+  (the original name, cleaned of anything but letters, numbers, spaces and `._()-`, shown as the link text) on
+  `memos`, `documents` and `announcements`.
+- One shared helper, `middleware/attachment.js`, on top of `documentUpload` (C13): the role check at the mount (and
+  `writersOnly`) runs **before** multer; 10 MB; browser type **and** first bytes must agree; a refused form deletes the
+  file it received. Files are in `uploads-private/attachments`, never in `public/`.
+- **Who can open a file** (the same query as the record's page, so the same 404 rules):
+  memo — SASO staff, and the President of an organization it was sent to (`org_id = ?`); document — its organization's
+  writers on the manage page, everyone once **published**; news — its officers on the manage page, and the public
+  under the News page rules (published, live, members-only posts only for members, C55).
+- Editing: a new file replaces the old one; *Remove the attached file* clears it; deleting a draft or a post deletes
+  its file.
+- Resolutions already had a pubmat and a signed PDF (C17); financial reports keep their receipts (unchanged).
+
+**3. News about a past event (recap)**
+- `announcements.event_id` (FK to `events`, ON DELETE SET NULL). The form offers **this organization's** events that
+  already happened (published or completed, date today or earlier); any other id is refused (422).
+- The event page lists "News from this event"; the post shows "About the event: …" with a link.
+- **Existing databases:**
+  `ALTER TABLE memos ADD COLUMN attachment_file VARCHAR(64) NULL AFTER body, ADD COLUMN attachment_type ENUM('pdf','jpg','png') NULL AFTER attachment_file, ADD COLUMN attachment_label VARCHAR(150) NULL AFTER attachment_type;`
+  — the same for `documents`; and for `announcements` (after `news_date`) plus
+  `ADD COLUMN event_id INT UNSIGNED NULL AFTER attachment_label, ADD INDEX idx_announcements_event (event_id), ADD CONSTRAINT fk_announcements_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE SET NULL;`
+  In `schema.sql` the announcements tables are now dropped before `events`.
+- **Tests:** `tests/attachments.test.js` (9), `accreditation-docs.test.js` updated. Mutation: the first-bytes check removed.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

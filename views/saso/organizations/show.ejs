@@ -124,6 +124,25 @@
           </form>
         </div>
 
+        <%# C75: which students may join %>
+        <div class="card section-gap">
+          <h2>Who may join</h2>
+          <form method="post" action="/saso/organizations/<%= org.id %>/college">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="college">College</label>
+              <select id="college" name="college" aria-describedby="college-hint">
+                <option value="">Open to every college</option>
+                <% colleges.forEach((c) => { %>
+                  <option value="<%= c.code %>"<% if (c.code === org.college) { %> selected<% } %>><%= c.name %></option>
+                <% }) %>
+              </select>
+              <p class="hint" id="college-hint">A college organization takes only that college's students. Current members stay.</p>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save</button>
+          </form>
+        </div>
+
         <%# Handover nominated by the outgoing President (C51) %>
         <% if (nomination) { %>
           <div class="card section-gap" id="handover">

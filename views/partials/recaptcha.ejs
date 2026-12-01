@@ -1,0 +1,12 @@
+<%#
+  Google reCAPTCHA "I'm not a robot" checkbox (C73). Shown only when the keys are set in .env;
+  the server checks the answer again (middleware/recaptcha.js), so removing this box changes nothing.
+  Usage: include('partials/recaptcha')  inside a <form>, just before its buttons.
+%>
+<% if (locals.recaptchaSiteKey) { %>
+  <div class="form-field recaptcha-field">
+    <div class="g-recaptcha" data-sitekey="<%= recaptchaSiteKey %>"></div>
+    <noscript><p class="hint">The robot check needs JavaScript. Turn it on in your browser to send this form.</p></noscript>
+  </div>
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+<% } %>

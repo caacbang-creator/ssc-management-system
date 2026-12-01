@@ -19,9 +19,10 @@ describe('bulk member invite', () => {
     const res = await post(mika, '/manage/members/bulk', { studentNos: '2025-10010\n2025-10011, 2099-99999;2025-10013\n2025-10010' });
     expect(res.status).toBe(303);
     expect(await rowFor('2025-10010')).toEqual({ status: 'active', position: 'member' });
-    expect(await rowFor('2025-10011')).toEqual({ status: 'active', position: 'member' });
+    expect(await rowFor('2025-10011')).toBeUndefined();   // C75: Liza is a CAS student
     const page = await mika.get('/manage/members');
-    expect(page.text).toContain('2 members added.');
+    expect(page.text).toContain('1 member added.');
+    expect(page.text).toContain('Not added, from another college (C75): 2025-10011.');
     expect(page.text).toContain('No student account found: 2099-99999.');
     expect(page.text).toContain('Already listed this year: 2025-10013.');   // Mika is the President already
     expect((await one('SELECT position FROM org_members m JOIN users u ON u.id = m.user_id WHERE u.student_no = ? AND m.org_id = ? AND m.school_year = ?', ['2025-10013', ccsId, app.locals.schoolYearOf()])).position).toBe('president');
@@ -43,9 +44,9 @@ describe('bulk member invite', () => {
   });
   it('only the President, and only into their own organization', async () => {
     expect((await post(await login('ccsTreasurer'), '/manage/members/bulk', { studentNos: '2024-10004' })).status).toBe(403);
-    await post(await login('ccsPresident'), '/manage/members/bulk', { studentNos: '2024-10004', org_id: '1' });
-    expect(await rowFor('2024-10004')).toEqual({ status: 'active', position: 'member' });
-    const ssc = await one("SELECT COUNT(*) AS n FROM org_members m JOIN users u ON u.id = m.user_id WHERE u.student_no = '2024-10004' AND m.org_id = 1 AND m.position = 'member'");
+    await post(await login('ccsPresident'), '/manage/members/bulk', { studentNos: '2023-10001', org_id: '1' });   // a CCS student
+    expect(await rowFor('2023-10001')).toEqual({ status: 'active', position: 'member' });
+    const ssc = await one("SELECT COUNT(*) AS n FROM org_members m JOIN users u ON u.id = m.user_id WHERE u.student_no = '2023-10001' AND m.org_id = 1 AND m.position = 'member'");
     expect(ssc.n).toBe(0);
   });
   it('SASO accounts (no student number) are never added', async () => {

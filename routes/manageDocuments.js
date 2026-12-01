@@ -8,6 +8,7 @@ const documentModel = require('../models/documentModel');
 const reviewHistoryModel = require('../models/reviewHistoryModel');
 const { requireOrgRole } = require('../middleware/auth');
 
+const { attachmentUpload, readAttachment, sendAttachment, deleteAttachment } = require('../middleware/attachment');   // C76
 const router = express.Router();
 
 const BASE = '/manage/documents';
@@ -73,11 +74,17 @@ router.get('/new', writersOnly, (req, res) => {
   renderForm(res, 200, 'New document', BASE, [], { doc_type: 'minutes' }, null);
 });
 
-router.post('/', writersOnly, async (req, res, next) => {
+// C76: writersOnly runs BEFORE multer, so nobody else can even send a file
+router.post('/', writersOnly, attachmentUpload, async (req, res, next) => {
   try {
+    const attachment = readAttachment(req);
     const { old, errors } = validate(req.body);
-    if (errors.length > 0) return renderForm(res, 422, 'New document', BASE, errors, old, null);
-    const id = await documentModel.create(req.org.id, toRecord(old), req.user.id);
+    if (attachment.error) errors.push(attachment.error);
+    if (errors.length > 0) {
+      if (attachment.file) deleteAttachment(attachment.file.name);
+      return renderForm(res, 422, 'New document', BASE, errors, old, null);
+    }
+    const id = await documentModel.create(req.org.id, { ...toRecord(old), file: attachment.file }, req.user.id);
     req.session.flash = { type: 'success', message: 'Draft saved. Submit it to the President when it is ready.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -99,6 +106,16 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// C76: the attached file, for this organization's officers on this page (org_id = ? in the SQL)
+router.get('/:id/file', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    sendAttachment(res, id ? await documentModel.findById(req.org.id, id) : null, notFound);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/:id/edit', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
@@ -114,18 +131,32 @@ router.get('/:id/edit', writersOnly, async (req, res, next) => {
   }
 });
 
-router.post('/:id', writersOnly, async (req, res, next) => {
+router.post('/:id', writersOnly, attachmentUpload, async (req, res, next) => {
   try {
+    const attachment = readAttachment(req);
     const id = parseId(req.params.id);
-    if (!id) return notFound(res);
+    if (!id) {
+      if (attachment.file) deleteAttachment(attachment.file.name);
+      return notFound(res);
+    }
     const { old, errors } = validate(req.body);
-    if (errors.length > 0) {
-      const existing = await documentModel.findById(req.org.id, id);
+    if (attachment.error) errors.push(attachment.error);
+    const existing = await documentModel.findById(req.org.id, id);
+    if (!existing || errors.length > 0) {
+      if (attachment.file) deleteAttachment(attachment.file.name);
       if (!existing) return notFound(res);
-      return renderForm(res, 422, 'Edit document', `${BASE}/${id}`, errors, old, existing.review_remarks);
+      return renderForm(res, 422, 'Edit document', `${BASE}/${id}`, errors, { ...old, attachment_file: existing.attachment_file, attachment_label: existing.attachment_label }, existing.review_remarks);
     }
     const changed = await documentModel.updateDraft(req.org.id, id, toRecord(old));
-    if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be edited.');
+    if (changed === 0) {
+      if (attachment.file) deleteAttachment(attachment.file.name);
+      return refuseOrNotFound(req, res, id, 'Only drafts can be edited.');
+    }
+    // C76: a new file replaces the old one; "Remove" clears it. The old file is deleted afterwards.
+    if (attachment.file || req.body.removeFile === 'yes') {
+      await documentModel.setAttachment(req.org.id, id, attachment.file || null);
+      deleteAttachment(existing.attachment_file);
+    }
     req.session.flash = { type: 'success', message: 'Draft updated.' };
     res.redirect(303, `${BASE}/${id}`);
   } catch (err) {
@@ -137,8 +168,10 @@ router.post('/:id/delete', writersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    const existing = await documentModel.findById(req.org.id, id);
     const changed = await documentModel.deleteDraft(req.org.id, id);
     if (changed === 0) return refuseOrNotFound(req, res, id, 'Only drafts can be deleted. Published documents are unpublished instead.');
+    deleteAttachment(existing && existing.attachment_file);   // C76
     req.session.flash = { type: 'success', message: 'Draft deleted.' };
     res.redirect(303, BASE);
   } catch (err) {
