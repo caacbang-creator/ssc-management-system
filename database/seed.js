@@ -33,8 +33,8 @@ const ACCREDITATION_DIR = path.join(__dirname, '..', process.env.UPLOADS_PRIVATE
 
 // Writes a one-page FAKE PDF ("Sample document - fake data") into ACCREDITATION_DIR and returns its
 // server-chosen file name. Demo data only; never a real organization's document.
-function samplePdf(title) {
-  const dir = ACCREDITATION_DIR;
+function samplePdf(title, folder = null) {
+  const dir = folder ? path.join(path.dirname(ACCREDITATION_DIR), folder) : ACCREDITATION_DIR;
   fs.mkdirSync(dir, { recursive: true });
   const text = `Sample document - fake data: ${title}`.replace(/[()\\]/g, '');
   const stream = `BT /F1 14 Tf 72 720 Td (${text}) Tj ET`;
@@ -817,6 +817,18 @@ async function main() {
       [CCS, 'Tech Talk: Careers in IT', 'Alumni share what working in the IT industry is like.',
         'CSPC Amphitheater', weekdayFromToday(25), '09:00', 30, ids.mika, ids.mika, ids.sasoModerator]
     );
+    // C86: the required documents of an on-campus activity (Student Handbook Appendix IV). The Tech Talk has
+    // all of them (the SASO head can approve it); the workshop still misses two (SASO sees the gap).
+    const ON_CAMPUS_DOCS = ['permission_to_conduct', 'proposal', 'budget', 'participants', 'program', 'house_rules', 'responsibility_slip'];
+    for (const [title, docs] of [['Tech Talk: Careers in IT', ON_CAMPUS_DOCS], ['Web Development Workshop', ON_CAMPUS_DOCS.slice(0, 5)]]) {
+      const [[ev]] = await conn.query('SELECT id FROM events WHERE title = ?', [title]);
+      for (const key of docs) {
+        await conn.query(
+          "INSERT INTO event_documents (event_id, doc_key, file_name, file_type, uploaded_by) VALUES (?, ?, ?, 'pdf', ?)",
+          [ev.id, key, samplePdf(`${title} - ${key}`, 'event-docs'), ids.mika]
+        );
+      }
+    }
     const [yecReport] = await conn.query(
       `INSERT INTO financial_reports (org_id, title, school_year, period_start, period_end, notes,
          status, created_by, reviewed_by)

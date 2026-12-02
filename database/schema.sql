@@ -10,6 +10,10 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS participant_documents;
+DROP TABLE IF EXISTS event_documents;
+DROP TABLE IF EXISTS exam_periods;
+DROP TABLE IF EXISTS school_year_setting;
 DROP TABLE IF EXISTS org_violations;
 DROP TABLE IF EXISTS reminder_log;
 DROP TABLE IF EXISTS accreditation_deadlines;
@@ -299,6 +303,10 @@ CREATE TABLE events (
   org_id INT UNSIGNED NOT NULL,            -- the organization this belongs to (C28)
   title VARCHAR(150) NOT NULL,
   description TEXT NOT NULL,
+  -- C86 (Student Handbook ch. 6): the kind of activity decides its required documents, how many days
+  -- before it should be filed, and whether parents' permits are needed
+  activity_type ENUM('on_campus', 'off_campus', 'overnight', 'outreach', 'field_trip') NOT NULL DEFAULT 'on_campus',
+  sent_to_saso_at DATETIME NULL,         -- C86: when the organization sent it to SASO (the filing date)
   venue VARCHAR(150) NULL,               -- optional; NULL = "to be announced" (C22); free text for off-campus
   venue_id INT UNSIGNED NULL,            -- campus venue from the list (FR-ACT-02); used by the conflict check
   event_date DATE NOT NULL,
@@ -1093,6 +1101,55 @@ CREATE TABLE closed_school_years (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
+-- event_documents (C86, Student Handbook ch. 6 and Appendix IV): the signed papers an activity proposal
+-- needs (Permission to Conduct, proposal, budget, participants, program, house rules, responsibility slip,
+-- CMO 63 form, syllabus, medical clearance). The list depends on events.activity_type
+-- (models/eventDocumentModel.js). One file per document; a new upload replaces it.
+-- ---------------------------------------------------------------
+CREATE TABLE event_documents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  doc_key VARCHAR(30) NOT NULL,            -- allow-listed in eventDocumentModel.DOCUMENTS
+  file_name VARCHAR(64) NOT NULL,          -- server-chosen, in uploads-private/event-docs
+  file_type ENUM('pdf', 'jpg', 'png') NOT NULL,
+  uploaded_by INT UNSIGNED NULL,
+  uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_event_documents (event_id, doc_key),
+  CONSTRAINT fk_event_documents_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_event_documents_user FOREIGN KEY (uploaded_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- exam_periods (C86, Student Handbook ch. 6, 3b): major examinations entered by SASO. No activity may
+-- be held during an exam period or in the week before it.
+-- ---------------------------------------------------------------
+CREATE TABLE exam_periods (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  label VARCHAR(60) NOT NULL,              -- e.g. 'First semester midterms'
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_exam_periods_dates (start_date, end_date),
+  CONSTRAINT chk_exam_periods_dates CHECK (end_date >= start_date),
+  CONSTRAINT fk_exam_periods_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- school_year_setting (C81): the school year the SASO head has started. One row (id = 1), or none:
+-- with no row the school year changes by itself on June 1 (schoolYearOf in orgMemberModel).
+-- ---------------------------------------------------------------
+CREATE TABLE school_year_setting (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  school_year CHAR(9) NOT NULL,
+  started_by INT UNSIGNED NULL,
+  started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_school_year_setting_one CHECK (id = 1),
+  CONSTRAINT chk_school_year_setting_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$'),
+  CONSTRAINT fk_school_year_setting_user FOREIGN KEY (started_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
 -- event_waitlist (C47): students waiting for a spot at a full event, first come first served.
 -- When a registered student cancels, the first one waiting is registered automatically.
 -- UNIQUE: once per event. CASCADE like event_registrations (the list means nothing without the event).
@@ -1133,4 +1190,25 @@ CREATE TABLE president_nominations (
   CONSTRAINT fk_nominations_nominee FOREIGN KEY (nominee_id) REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_nominations_by FOREIGN KEY (nominated_by) REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_nominations_decider FOREIGN KEY (decided_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- participant_documents (C87, Student Handbook ch. 6, 3f and Appendix IV): what each student hands in
+-- before registering for an off-campus, overnight, outreach or field-trip activity: the parent's signed
+-- permit and a medical certificate (C87b). event_id set = for that activity only; event_id NULL = a
+-- semestral one covering every activity of that term.
+-- ---------------------------------------------------------------
+CREATE TABLE participant_documents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  doc_kind ENUM('parent_permit', 'medical_certificate') NOT NULL,
+  event_id INT UNSIGNED NULL,
+  school_year CHAR(9) NOT NULL,            -- e.g. 2026-2027, the term of the activity
+  semester ENUM('first', 'second', 'summer') NOT NULL,
+  file_name VARCHAR(64) NOT NULL,          -- server-chosen, in uploads-private/participant-docs
+  file_type ENUM('pdf', 'jpg', 'png') NOT NULL,
+  uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_participant_documents_term (user_id, doc_kind, school_year, semester),
+  CONSTRAINT fk_participant_documents_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_participant_documents_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

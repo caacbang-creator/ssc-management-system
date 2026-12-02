@@ -1,7 +1,7 @@
 // Co-hosted events (C59): the lead organization invites others; each invited organization accepts or
 // declines; SASO gets the proposal only after every invitation is answered; co-hosts see the
 // registrations but only the lead edits.
-const { pool, request, login, post, one, app, resetDatabase } = require('./helpers');
+const { pool, request, login, post, one, app, resetDatabase, completeEventDocuments } = require('./helpers');
 
 let ccs;
 let ctde;
@@ -122,6 +122,7 @@ describe('SASO verifies every partner (C61)', () => {
 
   it('the SASO head cannot approve while a partner is still waiting for SASO', async () => {
     expect((await post(await login('sasoModerator'), `/saso/reviews/events/${eventId}/endorse`)).status).toBe(303);
+    await completeEventDocuments(eventId);   // C86: SASO approves only with every document
     const res = await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`);
     expect(res.status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
@@ -163,6 +164,7 @@ describe('SASO verifies every partner (C61)', () => {
   });
 
   it('now the SASO head approves it; the permit and public pages name only the verified partners', async () => {
+    await completeEventDocuments(eventId);   // C86: SASO approves only with every document
     expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`, { conditions: 'Clean the venue by 6 PM.' })).status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('published');
     const page = await request(app).get(`/events/${eventId}`);

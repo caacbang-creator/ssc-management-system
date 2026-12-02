@@ -1,6 +1,6 @@
 // Activity permit (C60): an activity approved by SASO gets a permit number AP-YYYY-NNNN and a printable
 // page and PDF, visible only to the lead organization's officers, accepted co-hosts and SASO.
-const { pool, request, app, login, post, one, resetDatabase } = require('./helpers');
+const { pool, request, app, login, post, one, resetDatabase, completeEventDocuments } = require('./helpers');
 
 const OFFICER_OF = { SSC: 'sscPresident', 'CCS-CSC': 'ccsPresident', 'CTDE-SC': 'ctdePresident' };
 const year = new Date().getFullYear();
@@ -22,6 +22,7 @@ describe('activity permit', () => {
 
   it('SASO approval gives the next permit number of the year', async () => {
     expect((await post(await login('sasoModerator'), `/saso/reviews/events/${event.id}/endorse`)).status).toBe(303);
+    await completeEventDocuments(event.id);   // C86: SASO approves only with every document
     expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${event.id}/approve`)).status).toBe(303);
     const row = await one('SELECT status, permit_no FROM events WHERE id = ?', [event.id]);
     expect(row.status).toBe('published');

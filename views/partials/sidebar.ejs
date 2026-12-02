@@ -13,19 +13,19 @@
   if (isSscOfficer) dashboardLinks.push(['Office check-in', '/office/check-in', 'clipboard']);
   const orgGroups = {
     president: [
-      ['People', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['About page', '/manage/about', 'book'], ['Organization profile', '/manage/org-profile', 'building'], ['Concerns', '/manage/concerns', 'chat']]],
-      ['SASO', [['Memos', '/manage/memos', 'megaphone'], ['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield'], ['Violations', '/manage/violations', 'shield']]],
-      ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
+      ['Activities', [['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users'], ['Announcements', '/manage/announcements', 'megaphone']]],
+      ['Organization', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['Organization profile', '/manage/org-profile', 'building'], ['About page', '/manage/about', 'book'], ['Concerns', '/manage/concerns', 'chat']]],
+      ['SASO requirements', [['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield'], ['Memos', '/manage/memos', 'megaphone'], ['Violations', '/manage/violations', 'shield']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Membership dues', '/manage/dues', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
     ],
     pro: [
-      ['Content', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
-      ['People', [['Officer directory', '/manage/officers', 'users'], ['Concerns', '/manage/concerns', 'chat']]]
+      ['Activities', [['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users'], ['Announcements', '/manage/announcements', 'megaphone']]],
+      ['Organization', [['Officer directory', '/manage/officers', 'users'], ['Concerns', '/manage/concerns', 'chat']]]
     ],
     vp_internal: [
-      ['Approvals', [['Announcements', '/manage/announcements', 'megaphone'], ['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users']]],
+      ['Approvals', [['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users'], ['Announcements', '/manage/announcements', 'megaphone']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Resolutions', '/manage/resolutions', 'file']]],
-      ['People', [['Concerns', '/manage/concerns', 'chat']]]
+      ['Organization', [['Concerns', '/manage/concerns', 'chat']]]
     ],
     treasurer: [
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money'], ['Membership dues', '/manage/dues', 'money']]]
@@ -39,7 +39,7 @@
   };
   // C76: every officer helps with accreditation (uploads); only the President sends it
   for (const p of ['pro', 'vp_internal', 'treasurer', 'secretary', 'auditor']) {
-    orgGroups[p] = [...orgGroups[p], ['SASO', [['Accreditation', '/manage/accreditation', 'check']]]];
+    orgGroups[p] = [...orgGroups[p], ['SASO requirements', [['Accreditation', '/manage/accreditation', 'check']]]];
   }
   const sscGroups = {
     president: [
@@ -51,14 +51,24 @@
     property_custodian: [['SSC services', [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]]]
   };
   // SASO staff and the system administrator (C32): office tools by system role
+  // SASO staff: one long list split by task (C88b). The head has a few extra tools in the same groups.
+  const sasoGroups = (isHead) => [
+    ['Reviews', [['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money']]],
+    ['Organizations', [['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Compliance', '/saso/compliance', 'shield'], ['Violations', '/saso/violations', 'shield'], ['Memos', '/saso/memos', 'megaphone']]],
+    ['Reports', [['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Semester report', '/saso/report', 'file'], ...(isHead ? [['Decisions log', '/saso/audit', 'clipboard']] : [])]],
+    ['School year', [['New school year', '/saso/new-year', 'calendar'], ['Exam periods', '/saso/exams', 'calendar'], ...(isHead ? [['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file']] : []), ['Archive', '/saso/archive', 'box']]]
+  ];
   const systemGroups = {
-    saso_moderator: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['New school year', '/saso/new-year', 'calendar'], ['Archive', '/saso/archive', 'box']]]],
-    saso_admin: [['SASO office', [['Office home', '/saso', 'check'], ['Compliance', '/saso/compliance', 'shield'], ['Memos', '/saso/memos', 'megaphone'], ['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Violations', '/saso/violations', 'shield'], ['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Semester report', '/saso/report', 'file'], ['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file'], ['New school year', '/saso/new-year', 'calendar'], ['Archive', '/saso/archive', 'box'], ['Decisions log', '/saso/audit', 'clipboard']]]],
+    saso_moderator: sasoGroups(false),
+    saso_admin: sasoGroups(true),
     superadmin: [['System', [['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
   };
   const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || [])];
   // Office accounts have no organization position: show their system role instead
-  if (systemGroups[user.role]) dashboardLinks.length = 0;
+  if (systemGroups[user.role]) {
+    dashboardLinks.length = 0;
+    if (user.role !== 'superadmin') dashboardLinks.push(['Office home', '/saso', 'check']);
+  }
   const officerOrgs = locals.officerOrgs || [];
 
   // The current page is the LONGEST link the address starts with, so /manage/duty/now marks
@@ -67,6 +77,10 @@
   const currentHref = allHrefs
     .filter((href) => path === href || path.startsWith(href + '/'))
     .sort((a, b) => b.length - a.length)[0];
+  const currentGroup = myGroups.findIndex(([, links]) => links.some(([, href]) => href === currentHref));
+  // A short menu (two groups or fewer) stays fully open; a long one opens only the group you are in
+  // (on a home page, where no group holds the page, the first group)
+  const openGroup = (i) => myGroups.length <= 2 || i === (currentGroup === -1 ? 0 : currentGroup);
 %>
 <%# The same menu twice: a sidebar on wide screens (shown or hidden with the header's Menu
     button) and a "My tools" box on phones. CSS shows one of them. %>
@@ -98,13 +112,15 @@
         <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>
       <% }) %>
     </ul>
-    <% myGroups.forEach(([groupLabel, links]) => { %>
-      <p class="side-nav-group"><span class="side-nav-label"><%= groupLabel %></span></p>
-      <ul>
-        <% links.forEach(([label, href, icon]) => { %>
-          <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>
-        <% }) %>
-      </ul>
+    <% myGroups.forEach(([groupLabel, links], i) => { %>
+      <details class="side-nav-section"<% if (openGroup(i)) { %> open<% } %>>
+        <summary class="side-nav-group"><span class="side-nav-label"><%= groupLabel %></span><span class="side-nav-count" aria-label="<%= links.length %> links"><%= links.length %></span></summary>
+        <ul>
+          <% links.forEach(([label, href, icon]) => { %>
+            <li><a href="<%= href %>"<% if (href === currentHref) { %> aria-current="page"<% } %>><span class="side-nav-icon"><%- include('icon', { name: icon }) %></span><span class="side-nav-label"><%= label %></span></a></li>
+          <% }) %>
+        </ul>
+      </details>
     <% }) %>
   </nav>
   <% if (variant === 'side-nav-mobile') { %></details><% } %>

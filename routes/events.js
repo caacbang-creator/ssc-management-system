@@ -13,6 +13,11 @@ const waitlistModel = require('../models/waitlistModel');
 const { notify } = require('../notify');
 
 const announcementModel = require('../models/announcementModel');   // C76: recaps
+const path = require('path');
+const fs = require('fs');
+const eventDocumentModel = require('../models/eventDocumentModel');   // C87: which kinds need student documents
+const participantDocumentModel = require('../models/participantDocumentModel');   // C87, C87b
+const { documentUpload, realDocumentType, privateDir } = require('../middleware/upload');
 const router = express.Router();
 
 // Search and pages (FR-SRC-01): ?q= (up to 80 characters) and ?page= (a whole number)
@@ -59,28 +64,133 @@ router.get('/my-registrations', requireLogin, async (req, res, next) => {
   }
 });
 
+// C87 / C87b: what this student still has to hand in for this activity (null = the kind needs nothing)
+async function participantState(event, user) {
+  if (!eventDocumentModel.needsParticipantDocs(event.activity_type)) return null;
+  const docs = user ? await participantDocumentModel.findCovering(user.id, event.id, event.event_date) : {};
+  const items = participantDocumentModel.KIND_KEYS.map((kind) => ({ kind, ...participantDocumentModel.KINDS[kind], doc: docs[kind] || null }));
+  return {
+    items,
+    missing: items.filter((i) => !i.doc),
+    termLabel: participantDocumentModel.termLabel(participantDocumentModel.termOf(event.event_date))
+  };
+}
+
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     const event = id ? await eventModel.findPublicById(id) : null;
     if (!event) return notFound(res);
-    await useOrg(res, event.org_id);
-    const registered = req.user ? await eventModel.isRegistered(id, req.user.id) : false;
-    const attended = req.user ? await attendanceModel.hasAttended(id, req.user.id) : false;
-    const evaluated = attended ? await evaluationModel.hasEvaluated(id, req.user.id) : false;
-    // Waitlist (C47): this student's place in line, and how many are waiting
-    const waitPlace = req.user && !registered ? await waitlistModel.position(id, req.user.id) : null;
-    const waitCount = await waitlistModel.countForEvent(id);
-    // The gallery is part of the documentation, so only completed events show photos
-    const photos = event.status === 'completed' ? await eventPhotoModel.listForEvent(id) : [];
-    const videos = event.status === 'completed' ? await eventVideoModel.listForEvent(id) : [];
-    // C76: news posts written about this event (recaps), with the same reading rules as the News page
-    const recaps = await announcementModel.listPublished(null, { eventId: event.id, viewer: viewerOf(req), limit: 6 });
-    res.render('events/show', { title: event.title, event, registered, attended, evaluated, photos, videos, waitPlace, waitCount, recaps });
+    await renderShow(req, res, 200, event);
   } catch (err) {
     next(err);
   }
 });
+
+// docErrors = { kind, errors } after a refused upload (422), shown beside that upload form
+async function renderShow(req, res, status, event, docErrors = null) {
+  const id = event.id;
+  await useOrg(res, event.org_id);
+  const registered = req.user ? await eventModel.isRegistered(id, req.user.id) : false;
+  const attended = req.user ? await attendanceModel.hasAttended(id, req.user.id) : false;
+  const evaluated = attended ? await evaluationModel.hasEvaluated(id, req.user.id) : false;
+  // Waitlist (C47): this student's place in line, and how many are waiting
+  const waitPlace = req.user && !registered ? await waitlistModel.position(id, req.user.id) : null;
+  const waitCount = await waitlistModel.countForEvent(id);
+  // The gallery is part of the documentation, so only completed events show photos
+  const photos = event.status === 'completed' ? await eventPhotoModel.listForEvent(id) : [];
+  const videos = event.status === 'completed' ? await eventVideoModel.listForEvent(id) : [];
+  // C76: news posts written about this event (recaps), with the same reading rules as the News page
+  const recaps = await announcementModel.listPublished(null, { eventId: event.id, viewer: viewerOf(req), limit: 6 });
+  const participant = await participantState(event, req.user);
+  res.status(status).render('events/show', {
+    title: event.title, event, registered, attended, evaluated, photos, videos, waitPlace, waitCount, recaps, participant, docErrors
+  });
+}
+
+// ---------- Parent's permit and medical certificate (C87, C87b) ----------
+// The student uploads each one: for this activity only, or for every activity of the term.
+// :kind is allow-listed (parent-permit, medical-certificate). requireLogin runs BEFORE multer, so no
+// file is stored without a login (C13).
+const UPLOAD_FOLDER = 'participant-docs';
+router.post('/:id/documents/:kind', requireLogin, documentUpload(UPLOAD_FOLDER), async (req, res, next) => {
+  const discard = () => { if (req.file) fs.unlink(req.file.path, () => {}); };
+  try {
+    const id = parseId(req.params.id);
+    const kind = participantDocumentModel.KIND_BY_SLUG[req.params.kind];
+    const event = id && kind ? await eventModel.findPublicById(id) : null;
+    if (!event || !eventDocumentModel.needsParticipantDocs(event.activity_type)) {
+      discard();
+      return notFound(res);
+    }
+    const label = participantDocumentModel.KINDS[kind].label;
+    const scope = String(req.body.scope ?? '').trim();
+    const errors = [];
+    if (event.status !== 'published') errors.push('Documents can be uploaded only while the activity is open.');
+    else if (!['activity', 'semester'].includes(scope)) errors.push(`Choose whether the ${label.toLowerCase()} is for this activity or for the whole term.`);
+    if (errors.length === 0) {
+      if (req.uploadError) errors.push(req.uploadError);
+      else if (!req.file) errors.push(`Choose your ${label.toLowerCase()} (PDF, JPG or PNG).`);
+      else {
+        const type = realDocumentType(req.file.path);
+        if (!type || !req.file.filename.endsWith(`.${type}`)) errors.push('That file is not a real PDF, JPG or PNG.');
+      }
+    }
+    if (errors.length > 0) {
+      discard();
+      return renderShow(req, res, 422, event, { kind, errors });
+    }
+    const previous = await participantDocumentModel.save(req.user.id, kind, event.id, event.event_date, scope === 'activity',
+      req.file.filename, realDocumentType(req.file.path));
+    if (previous) fs.unlink(path.join(privateDir(UPLOAD_FOLDER), path.basename(previous)), () => {});
+    const state = await participantState(event, req.user);
+    req.session.flash = {
+      type: 'success',
+      message: state.missing.length === 0 ? `${label} uploaded. You can now register.` : `${label} uploaded. Still needed: ${state.missing.map((m) => m.label.toLowerCase()).join(', ')}.`
+    };
+    res.redirect(303, `/events/${id}#before-you-register`);
+  } catch (err) {
+    discard();
+    next(err);
+  }
+});
+
+// The student's own document for this activity (ownership inside the SQL: user_id = the logged-in user)
+router.get('/:id/documents/:kind', requireLogin, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const kind = participantDocumentModel.KIND_BY_SLUG[req.params.kind];
+    const event = id && kind ? await eventModel.findPublicById(id) : null;
+    const docs = event ? await participantDocumentModel.findCovering(req.user.id, event.id, event.event_date) : {};
+    if (!docs[kind]) return notFound(res);
+    sendParticipantDocument(res, docs[kind], notFound);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Shown inline with a safe name; shared with the officers' and SASO's pages
+const DOC_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+function sendParticipantDocument(res, doc, notFoundFn) {
+  res.set('Content-Type', DOC_MIME[doc.file_type]);
+  res.set('Content-Disposition', `inline; filename="${participantDocumentModel.KINDS[doc.doc_kind].slug}.${doc.file_type}"`);
+  res.set('Cache-Control', 'private, no-store');
+  res.sendFile(path.join(privateDir(UPLOAD_FOLDER), path.basename(doc.file_name)), (err) => {
+    if (err && !res.headersSent) notFoundFn(res);
+  });
+}
+
+// C87 / C87b: registration and the waitlist are refused until every document is on file
+async function refuseWithoutDocuments(req, res, event) {
+  const state = await participantState(event, req.user);
+  if (!state || state.missing.length === 0) return false;
+  req.session.flash = {
+    type: 'error',
+    message: `This activity needs your ${state.missing.map((m) => m.label.toLowerCase()).join(' and ')}. Upload ${state.missing.length === 1 ? 'it' : 'them'} first, then register.`
+  };
+  res.redirect(303, `/events/${event.id}#before-you-register`);
+  return true;
+}
 
 router.post('/:id/register', requireLogin, async (req, res, next) => {
   try {
@@ -93,6 +203,9 @@ router.post('/:id/register', requireLogin, async (req, res, next) => {
       req.session.flash = { type: 'error', message: 'You are already registered for this event.' };
       return res.redirect(303, `/events/${id}`);
     }
+
+    // C87: off-campus, overnight, outreach and field trips need the parents' permit first
+    if (await refuseWithoutDocuments(req, res, event)) return;
 
     const result = await eventModel.register(id, req.user.id);
     const messages = {
@@ -136,6 +249,7 @@ router.post('/:id/waitlist', requireLogin, async (req, res, next) => {
     const id = parseId(req.params.id);
     const event = id ? await eventModel.findPublicById(id) : null;
     if (!event) return notFound(res);
+    if (await refuseWithoutDocuments(req, res, event)) return;   // C87
     const result = await waitlistModel.join(id, req.user.id);
     const messages = {
       ok: { type: 'success', message: "You're on the waitlist. We'll tell you if a spot opens up." },
@@ -318,3 +432,4 @@ router.post('/:id/evaluate', requireLogin, async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.sendParticipantDocument = sendParticipantDocument;

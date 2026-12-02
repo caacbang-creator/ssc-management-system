@@ -166,7 +166,8 @@ Positions: `member`, `pro`, `vp_internal`, `treasurer`, `secretary`, `property_c
 | Module | Student / member | Org officers | SASO moderator (staff) | SASO admin (head) | Superadmin (external) |
 |---|---|---|---|---|---|
 | Organization registry | view active orgs | edit own org profile | view all | create, set status | – |
-| Membership / positions | request to join, as member or asking for an officer position (C74) | org President (Governor) approves members and assigns positions | view rosters | assign or replace an org's President | – |
+| Membership / positions | request to join, as member or asking for an officer position (C74) | org President (Governor) approves members and assigns positions | view rosters; **enter elected officers** for this or next year (C81) | assign or replace an org's President; enter elected officers (C81) | – |
+| School year (C81) | – | – | – | **start the next school year**; close an ended year (archive) | – |
 | Accreditation (per school year) | – | org President submits | review, tick checklist, return with remarks | approve / reject | – |
 | Activity proposals (events) | view published | as today, then send to SASO | review, endorse (optional), return with remarks | approve (endorsed or not, C74) | – |
 | Financial reports | view published | as today, then send to SASO | review, endorse (optional), return with remarks | acknowledge (publish, endorsed or not, C74) | – |
@@ -338,6 +339,8 @@ Rules:
 - Every page has: unique `<title>`, skip link, `<main id="main">`, labelled form fields,
   an empty-state message for empty lists, and errors shown in text beside the form.
 - No CSS frameworks, no icon libraries, no external fonts, no JavaScript for effects.
+  **Exception (C85, approved by the team):** one plain progressive-enhancement file, `public/js/app.js` (pop-up
+  keyboard support, live list filtering, loading skeleton). Every page must still work without it; no framework.
 
 ---
 

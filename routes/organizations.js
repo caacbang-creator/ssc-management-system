@@ -23,7 +23,9 @@ router.get('/', async (req, res, next) => {
     const category = organizationModel.CATEGORIES.includes(req.query.category) ? req.query.category : '';
     const search = String(req.query.q ?? '').trim().slice(0, 80);
     const organizations = await organizationModel.listPublic(category, search);
+    const suggestions = await organizationModel.listPublicNames();   // C84: type-ahead for the search box
     res.render('organizations/index', {
+      suggestions,
       title: 'Organizations',
       organizations,
       category,

@@ -1521,3 +1521,203 @@ new set of officers and transition everything?"
 - **Tests:** `tests/new-year.test.js` (5). Mutation: the year allow-list removed.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C81 — The SASO head starts the school year; SASO staff enter elected officers; past years stay in the archive
+
+**Date:** 2026-12-02. Asked for by the team: "the SASO head can change the school year while the SASO staff put the
+names of newly elected officers per organization; the records of the previous year stay available in the archive".
+
+- **School year:** new table `school_year_setting` (one row, id = 1). The SASO head clicks *Start <next year>* on
+  *New school year*; only the year right after the current one is accepted (no skipping, no going back by a typed
+  value). With no row the year still changes by itself on June 1. `schoolYearOf()` (orgMemberModel) returns the
+  started year; `models/schoolYearModel.js` reloads it on every request (`refreshMiddleware`, before `loadUser`) and
+  before the reminders run, so every page agrees at once. Audited as `saso.year.start`.
+- **Elected officers:** **SASO staff and the SASO head** (changed from C80, where only the head could) enter an
+  organization's officers for this or the next school year on one form: President / Governor and every officer
+  position it has (Property Custodian only in the SSC). Empty box = no change. Checks: a real active student, of the
+  organization's college (C75), not named twice; one transaction (`setOfficers`); whoever held a position that
+  year becomes a member; each student is notified. Officers named for next year get their pages only when the
+  SASO head starts that year. Assigning a President on the organization's own SASO page stays the head's.
+- **Archive:** every school year that has ended opens in the archive, closed or not ("Ended, not closed yet");
+  the year page now also lists **each organization's officers that year**. Closing still makes reports and
+  accreditations read-only; nothing is ever deleted. A future or current year is 404.
+- **Existing databases:**
+  `CREATE TABLE school_year_setting (id TINYINT UNSIGNED NOT NULL PRIMARY KEY, school_year CHAR(9) NOT NULL, started_by INT UNSIGNED NULL, started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT chk_school_year_setting_one CHECK (id = 1), CONSTRAINT chk_school_year_setting_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$'), CONSTRAINT fk_school_year_setting_user FOREIGN KEY (started_by) REFERENCES users (id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`
+- **Tests:** `tests/new-year.test.js` (9), `f3.test.js` updated. Mutation: the "next year only" check removed.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C82 — DAGITAB intro animation
+
+**Date:** 2026-12-02. Asked for by the team: rain and a thunderstorm, one big lightning strike, the DAGITAB logo
+appearing in 3D, then the name.
+
+- **CSS only, no JavaScript** (CLAUDE.md 8a): `views/partials/intro.ejs` (included at the top of `<body>` in
+  `head.ejs`) and the C82 block in `style.css`. Rain is two masked line patterns moving down; two small flickers and
+  one big strike light the clouds; the bolt is an SVG line drawn with `stroke-dashoffset`; the logo turns in with
+  `rotateY` and `perspective`; the letters of DAGITAB rise one by one; the whole intro fades out by itself after
+  about 4.9 seconds.
+- **Once per visit:** `app.js` sets `showIntro` on the first HTML page of a session and marks the session, so it
+  never replays while browsing (file downloads do not use it up).
+- **Accessibility:** `aria-hidden="true"` (decoration only), `pointer-events: none` (the page under it can be used at
+  once, and the skip link still works), switched off for `prefers-reduced-motion` and in print, and at most 3
+  flashes in any one second (WCAG 2.3.1 three-flashes rule).
+- **Tests:** `tests/intro.test.js` (2).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C83 — Motion across the system
+
+**Date:** 2026-12-02. Asked for by the team: "animation in all parts of the system so it is not boring", professional but
+with a wow factor (not only the thunder intro, C82).
+
+- **CSS only** (CLAUDE.md 8a), one block at the end of `style.css`: pages rise in section by section; cards, tables
+  and section titles reveal as they scroll into view (scroll timelines, shown at once in browsers without them);
+  table rows arrive one after another and get a gold edge on hover; section underlines draw themselves; status
+  pills pop in; success and error banners slide down and a form with errors shakes once; the main button gets a
+  light sweep; clickable cards lift with a gold glow and their pictures zoom a little; big numbers arrive with a
+  glow; the home banner has slow drifting light; the logo tilts and glows; the unread badge sends a soft ring;
+  sidebar links slide; confirm boxes drop open; fields get a gold halo; the theme button turns its icon.
+- **Accessibility:** the existing reduced-motion block switches every animation and transition off; no element is
+  hidden by a static style (only inside keyframes), so without motion everything is simply shown. Nothing flashes.
+- No new package, no JavaScript, no change to any page or test.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C84 — UI/UX patterns: toasts, pop-ups, steps with progress, type-ahead, empty states, skeletons, field sizes
+
+**Date:** 2026-12-02. Asked for by the team. All **without JavaScript** (CLAUDE.md 8a); where a pattern normally needs
+JavaScript, the closest HTML/CSS version is used and the difference is written here.
+
+- **Toasts:** the one-time message after a form is a toast in the top-right corner (bottom on phones), with an icon and
+  a close ×. Success: fades away by itself after 6 s with a gold timer bar (`role="status"`). Error: stays until closed
+  (`role="alert"`). The × is a label for a hidden but focusable checkbox, so it works with the keyboard too.
+- **Pop-ups:** every confirm box (`details.confirm`: lock, remove, close a year, cancel accreditation, ...) opens in the
+  middle of the screen over a dark, blurred backdrop; a click outside (the backdrop is part of the button) or Enter on
+  the button closes it. Not possible without JavaScript: Esc to close and keeping keyboard focus inside the box.
+  Page animations are switched off on any element holding an open pop-up, because a transform on an ancestor would
+  trap the fixed pop-up inside it.
+- **Steps and progress:** registration is 4 steps (Account, School, Organization, Finish) with a progress bar and a
+  tick per step when its required fields are valid (`:invalid`). Next / Back are links to `#reg-step-N` (`:target`),
+  so Tab, Enter and the browser Back button work. Still one form and one POST; after a 422 every step is shown
+  together so no error hides. Browsers without `:has()` show all steps.
+- **Type or scroll:** search boxes suggest while typing with `<datalist>` (organizations, the SASO inbox, the
+  superadmin accounts list), and the result lists still scroll. No list of students is ever sent as suggestions to
+  anyone who could not already see it.
+- **Empty states:** one design everywhere (dashed card, icon, muted line), applied by CSS to all 57 empty states.
+- **Skeletons:** JPG / WebP photos shimmer until they load. The pages themselves come complete from the server, so
+  there is no data-loading moment for a page skeleton.
+- **Field sizes:** dates, times, money, student numbers and sections get short boxes; registration fields have the
+  right `autocomplete`, `inputmode`, `spellcheck` and examples.
+- **Fix:** the intro no longer replays right after logging in or out (the session is renewed, so the mark is carried over).
+- **Tests:** `tests/ux-patterns.test.js` (6).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C85 — One small JavaScript file (progressive enhancement)
+
+**Date:** 2026-12-02. **Approved by the team** ("add the javascript") after C84 listed what CSS alone cannot do.
+This is an exception to "no JavaScript for effects" (CLAUDE.md 8a, updated).
+
+- **One file, plain JavaScript, no framework or library:** `public/js/app.js`, loaded with `defer` from `foot.ejs`.
+  The CSP stays `script-src 'self'` (no inline script). **Every page works without it** (tested: all tests run without a
+  browser, so without the script).
+- **Pop-ups:** Esc closes an open `details.confirm`; focus moves to its first button, Tab stays inside the box, and
+  focus returns to the button that opened it; only one pop-up is open at a time; `role="dialog"` and
+  `aria-modal="true"` are added.
+- **Live search:** an input with `data-live-filter="<selector>"` hides the items that do not match while typing (all
+  typed words must appear; `data-search` adds words a card does not print, such as an acronym shown only as a logo).
+  A hidden `role="status"` line says "3 of 8 shown". Used on the organization directory (with a "no match" card),
+  the superadmin accounts list and the New school year table (its Find box is shown only when the script runs).
+  The Search button still asks the server, as before.
+- **Skeleton screen:** when a link inside the site or a form is used, the page shows a gold loading bar and grey
+  placeholders until the next page arrives (only after 0.18 s, so quick pages never flicker); the Back button
+  (`pageshow`) clears it. File downloads and links opened in a new tab are left alone.
+- **Privacy and security:** the script sends nothing anywhere and stores nothing; it only reads and changes the page.
+- **Tested in a real browser** (headless Chrome): live search counts, pop-up focus / Tab / Esc, skeleton, no errors.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C86 — Activity types, required documents, exam weeks, filing deadline (Student Handbook ch. 6)
+
+**Date:** 2026-12-02. From the CSPC Student Handbook 2024 (chapter 6, Appendices IV, V, VIII); team answers: deadline
+is a **warning only**.
+
+- `events.activity_type`: on-campus, off-campus, overnight, community service/outreach/immersion, field trip /
+  educational tour (allow-list). `events.sent_to_saso_at` records the filing date.
+- **Required documents** (`event_documents`, `models/eventDocumentModel.js`): every kind needs Permission to Conduct,
+  proposal, budget/source of funds, participants, program, house rules, Responsibility Acceptance Slip; off-campus,
+  overnight, outreach and tours add the CMO 63 form; overnight, outreach and tours the syllabus; tours the medical
+  clearance. Any officer of the activity page uploads (PDF/JPG/PNG, C13 checks, private folder). **The SASO head
+  approves only when every document is in** (Appendix VIII: "with complete attachments").
+- **Filing deadline** (ch. 6, 3e: 5 days on-campus, 10 off-campus/overnight, 15 outreach/tours): shown as a warning to
+  the organization and as "Late filing" to SASO; never blocks (team choice; ch. 7 says 10/15 working days).
+- **Exam periods** (`exam_periods`, `/saso/exams`, SASO staff): no activity may be dated during exams or in the 7 days
+  before them (ch. 6, 3b) — the event form refuses it (422).
+- **Existing databases:** see the C86 `ALTER TABLE events` and the two `CREATE TABLE` lines in `schema.sql`.
+  Activities already waiting for SASO need their documents uploaded before the SASO head can approve them.
+- **Tests:** `tests/activity-rules.test.js` (9); approval tests use `completeEventDocuments`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C87 — Parents' permits (Student Handbook ch. 6, 3f; Appendix IV)
+
+**Date:** 2026-12-02. Team answer: **the student uploads the signed permit** (per activity or semestral).
+
+- Off-campus, overnight, outreach/immersion and field-trip activities (`needsParentPermit`, C86) need the parent's or
+  guardian's signed permit. `parent_permits` (`models/parentPermitModel.js`): `event_id` set = this activity only;
+  `event_id` NULL = **semestral**, covering every activity of the term (Aug–Dec first semester, Jan–May second,
+  Jun–Jul midyear, `termOf`). A new upload replaces the old one of the same kind.
+- Student: the event page shows a "Parent's permit" box; POST `/events/:id/parent-permit` (requireLogin **before** multer,
+  C13 type + first-bytes check, private `uploads-private/permits`); GET the same URL opens their own permit. (The
+  name avoids `/events/:id/permit`, the C60 activity permit.)
+- **Registration and the waitlist are refused without a covering permit** (flash + 303 to the permit box); on-campus
+  activities need none (upload is 404).
+- Officers: a "Parent's permit" column on the registrants list; `/manage/events/:id/parent-permits/:permitId` is
+  org-scoped (`findById` with `req.org.id`) and only serves a permit whose owner registered for that activity → else 404.
+- SASO: "Parents' permits (x of y registrants)" on the review page of a published/completed activity, with
+  `/saso/reviews/events/:id/parent-permits/:permitId` (SASO staff only).
+- **Existing databases:** run the `CREATE TABLE parent_permits` block of `schema.sql`.
+- **Tests:** `tests/parent-permits.test.js` (8).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C88a — Only accredited organizations send activity proposals to SASO
+
+**Date:** 2026-12-02. Team answer: option **A** (block sending; drafts still allowed).
+
+- `accreditationModel.isAccredited(orgId, schoolYear)`: true when the accreditation for the **active school year** is
+  `approved`. The **SSC is exempt** (student government, not an accredited club; same as C78).
+- Officers may still draft and submit inside the organization, but "Approve and send to SASO" is refused (flash + 303)
+  until the organization is accredited; the event page explains why beforehand.
+- The **SASO head** check is repeated on approval, because SASO may cancel an accreditation (C78) while a proposal waits;
+  SASO then returns the proposal with remarks.
+- **Tests:** `tests/accredited-only.test.js` (3).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C87b — Each student's medical certificate (with the parent's permit)
+
+**Date:** 2026-12-02. Team answers: **each student uploads** their own; required for **every off-campus kind**
+(off-campus, overnight, outreach/immersion, field trip — the same kinds as the parent's permit).
+
+- Replaces C87's table: `participant_documents` (`doc_kind` ENUM(`parent_permit`, `medical_certificate`)) in
+  `models/participantDocumentModel.js`; `parent_permits` is gone. Same rules for both: per activity or semestral; a new
+  upload replaces the old one of the same kind and scope.
+- The organization's single "Medical clearance of the students" is **removed** from the SASO checklist (C86).
+- Student: "Before you register" box; POST/GET `/events/:id/documents/:kind` (`parent-permit`, `medical-certificate`,
+  allow-listed → anything else 404). **Registration and the waitlist need both.**
+- Officers: two columns on the registrants list, files at `/manage/events/:id/participant-documents/:docId` (org-scoped,
+  registrant only → else 404). SASO: "Participants' documents (x of y complete)" with links to
+  `/saso/reviews/events/:id/participant-documents/:docId`.
+- **Existing databases:** `DROP TABLE IF EXISTS parent_permits;` then run the `CREATE TABLE participant_documents` block.
+- **Tests:** `tests/participant-documents.test.js` (8, replaces `parent-permits.test.js`).
+
+## C88b — Sidebar grouped and folding
+
+- Each account's tools are grouped by task (Activities, Organization, SASO requirements, Records; SASO: Reviews,
+  Organizations, Reports, School year). Each group is a `<details>` section (no JavaScript): the group holding the current
+  page opens; on a home page the first group opens; menus with two groups or fewer stay open. SASO accounts get an
+  "Office home" link at the top. Links are unchanged, so every route keeps its server-side role check.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

@@ -236,6 +236,7 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
       try {
         req.session.userId = user.id;
         if (theme) req.session.theme = theme;   // a display preference only, not a secret
+        req.session.introShown = true;          // C82: the DAGITAB intro does not play again after logging in
         req.session.flash = { type: 'success', message: 'You are now logged in.' };
         await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
         // A marker only (no id, no secret): if it is still here when the session is gone, the
@@ -268,6 +269,7 @@ router.post('/logout', async (req, res, next) => {
   req.session.regenerate((err) => {
     if (err) return next(err);
     if (theme) req.session.theme = theme;
+    req.session.introShown = true;   // C82: no intro again right after logging out
     res.clearCookie('ssc.seen');   // logged out on purpose: no "session expired" message later
     req.session.flash = { type: 'success', message: 'You have been logged out.' };
     res.redirect(303, '/');

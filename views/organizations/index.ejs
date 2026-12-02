@@ -14,7 +14,12 @@
   <form method="get" action="/orgs" class="card org-search" role="search">
     <div class="form-field">
       <label for="q">Search by name or acronym</label>
-      <input id="q" name="q" type="search" maxlength="80" value="<%= search %>">
+      <%# C84: type or pick: the browser suggests matching organizations as you type (datalist, no JavaScript) %>
+      <input id="q" name="q" type="search" maxlength="80" value="<%= search %>" list="org-suggestions" autocomplete="off"
+        data-live-filter="#org-list > li" data-live-empty="#org-none">
+      <datalist id="org-suggestions">
+        <% (locals.suggestions || []).forEach((o) => { %><option value="<%= o.acronym %>"><%= o.name %></option><option value="<%= o.name %>"></option><% }) %>
+      </datalist>
     </div>
     <div class="form-field">
       <label for="category">Category</label>
@@ -33,9 +38,9 @@
       <p>No organization matches that search. <a href="/orgs">Show all organizations</a></p>
     </div>
   <% } else { %>
-    <ul class="org-grid section-gap">
+    <ul class="org-grid section-gap" id="org-list">
       <% organizations.forEach((o) => { %>
-        <li>
+        <li data-search="<%= o.acronym %> <%= o.name %> <%= o.college || '' %>">
           <a class="card feature-card org-card" href="/orgs/<%= o.id %>">
             <%- include('../partials/org-badge', { o }) %>
             <h2><%= o.name %></h2>
@@ -49,6 +54,10 @@
         </li>
       <% }) %>
     </ul>
+    <%# C85: shown by the live search when nothing on this page matches what is typed %>
+    <div class="card empty-state section-gap" id="org-none" hidden>
+      <p>No organization here matches what you typed. Press Search to look again, or <a href="/orgs">show all organizations</a>.</p>
+    </div>
   <% } %>
 </main>
 

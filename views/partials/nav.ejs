@@ -113,9 +113,24 @@
   </aside>
   <div class="app-content">
 <% } %>
+<%# C84: the one-time message after a form is a toast in the corner. No JavaScript: a success toast
+    fades away by itself after 6 seconds (CSS); an error toast stays until the person closes it. The ×
+    is a label for a hidden checkbox that hides the toast. role=status / alert: screen readers read it. %>
 <% if (locals.flash) { %>
-  <div class="container">
-    <p class="flash flash-<%= flash.type %>" role="status"><%= flash.message %></p>
+  <div class="toast-region">
+    <input type="checkbox" id="toast-close" class="toast-toggle" aria-label="Close this message">
+    <div class="toast toast-<%= flash.type === 'error' ? 'error' : 'success' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>">
+      <span class="toast-icon" aria-hidden="true">
+        <% if (flash.type === 'error') { %>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" focusable="false"><path d="M12 7v6M12 17h.01"/></svg>
+        <% } else { %>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <% } %>
+      </span>
+      <p class="toast-text"><%= flash.message %></p>
+      <label for="toast-close" class="toast-close" title="Close" aria-hidden="true">&times;</label>
+      <% if (flash.type !== 'error') { %><span class="toast-timer" aria-hidden="true"></span><% } %>
+    </div>
   </div>
 <% } %>
 <%# C66: officers of a suspended organization see why sending is refused (the server enforces it) %>

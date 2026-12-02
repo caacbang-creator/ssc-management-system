@@ -14,10 +14,26 @@ function requestablePositions(orgId) {
   return OFFICER_POSITIONS.filter((p) => p !== 'president' && (p !== 'property_custodian' || orgId === SSC_ORG_ID));
 }
 
-// The school year a date falls in, e.g. '2026-2027'. A school year runs June to May,
+// C81: the school year the SASO head started (models/schoolYearModel.js keeps this up to date on every
+// request). null = not set: the year then changes by itself on June 1.
+let activeSchoolYear = null;
+function setActiveSchoolYear(schoolYear) {
+  activeSchoolYear = schoolYear || null;
+}
+
+// The current school year, e.g. '2026-2027': the one the SASO head started (C81), otherwise the one
+// today falls in. With a date: the school year that date falls in. A school year runs June to May,
 // so July 2026 -> '2026-2027' and March 2027 -> '2026-2027'.
-function schoolYearOf(date = new Date()) {
-  const start = date.getMonth() >= 5 ? date.getFullYear() : date.getFullYear() - 1;
+function schoolYearOf(date) {
+  if (!date && activeSchoolYear) return activeSchoolYear;
+  const d = date || new Date();
+  const start = d.getMonth() >= 5 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${start}-${start + 1}`;
+}
+
+// The year after a school year: '2026-2027' -> '2027-2028'
+function nextSchoolYear(schoolYear) {
+  const start = Number(schoolYear.slice(0, 4)) + 1;
   return `${start}-${start + 1}`;
 }
 
@@ -250,6 +266,68 @@ async function setPresident(conn, orgId, userId, schoolYear, deciderId) {
   );
 }
 
+// C81: SASO enters an organization's newly elected officers for one school year, all in ONE
+// transaction. officers = [{ position, userId }], positions already allow-listed by the route.
+// Each position has one holder: whoever held it that year becomes a member. The President goes first,
+// so an old President named to another position keeps that new position.
+async function setOfficers(orgId, schoolYear, officers, deciderId) {
+  const ordered = [...officers].sort((a, b) => (a.position === 'president' ? -1 : 0) - (b.position === 'president' ? -1 : 0));
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const { position, userId } of ordered) {
+      if (position === 'president') {
+        await setPresident(conn, orgId, userId, schoolYear, deciderId);
+        continue;
+      }
+      await conn.query(
+        `UPDATE org_members SET position = 'member'
+         WHERE org_id = ? AND school_year = ? AND position = ? AND user_id <> ?`,
+        [orgId, schoolYear, position, userId]
+      );
+      await conn.query(
+        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+         VALUES (?, ?, ?, ?, 'active', ?, NOW())
+         ON DUPLICATE KEY UPDATE position = VALUES(position), status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
+        [orgId, userId, schoolYear, position, deciderId]
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+// C81: the officers (not plain members) of one organization in one school year, by position
+async function listOfficersForYear(orgId, schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT m.position, u.student_no, u.first_name, u.last_name
+     FROM org_members m JOIN users u ON u.id = m.user_id
+     WHERE m.org_id = ? AND m.school_year = ? AND m.status = 'active' AND m.position <> 'member'`,
+    [orgId, schoolYear]
+  );
+  return rows;
+}
+
+// C81: every organization's officers in one school year (the archive page), grouped by the route
+async function listAllOfficersForYear(schoolYear) {
+  const [rows] = await pool.query(
+    `SELECT o.id AS org_id, o.acronym, o.name AS org_name, o.category, o.college, m.position,
+            u.first_name, u.last_name
+     FROM org_members m
+     JOIN organizations o ON o.id = m.org_id
+     JOIN users u ON u.id = m.user_id
+     WHERE m.school_year = ? AND m.status = 'active' AND m.position <> 'member'
+     ORDER BY o.id = ? DESC, o.acronym,
+              FIELD(m.position, 'president', 'vp_internal', 'secretary', 'treasurer', 'auditor', 'pro', 'property_custodian')`,
+    [schoolYear, SSC_ORG_ID]
+  );
+  return rows;
+}
+
 // ---------- SSC officers (office duty C25, appointments C26) ----------
 // A user's current SSC officer position, as a column of a query that has the users row as "u".
 // SSC_ORG_ID is a number written in our own code, never user input, so it is safe in the SQL text.
@@ -280,6 +358,9 @@ async function findSscOfficer(userId) {
 
 module.exports = {
   setPresident,
+  setOfficers,
+  listOfficersForYear,
+  listAllOfficersForYear,
   addByStudentNumbers,
   listYearOverview,
   SSC_POSITION_SQL,
@@ -296,6 +377,8 @@ module.exports = {
   remove,
   assignPresident,
   previousSchoolYear,
+  nextSchoolYear,
+  setActiveSchoolYear,
   listYears,
   carryOver,
   listPresidents,

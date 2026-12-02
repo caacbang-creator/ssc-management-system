@@ -1,55 +1,100 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
+<%#
+  C84: registration in 4 steps with a progress bar, without JavaScript.
+  Each step is a panel with an id; "Next" and "Back" are links to it (#reg-step-2 ...), so CSS (:target)
+  shows one step at a time, Tab and Enter work, and the browser's Back button goes to the previous step.
+  A step gets a tick when none of its required fields is empty or wrong (:invalid, even with novalidate).
+  It is still ONE form and ONE POST: the server checks everything again. After an error (422) all the steps
+  are shown together (no "wizard" class), so no error can hide in a step the person cannot see.
+%>
+<% const wizard = errors.length === 0; %>
 <main id="main" class="container form-page">
   <section class="card">
     <p class="eyebrow">CSPC student organizations</p>
     <h1>Create your account</h1>
-    <p class="muted">You can start using it right away.</p>
+    <p class="muted">Four short steps. You can start using it right away.</p>
     <%- include('../partials/form-errors') %>
 
-    <form method="post" action="/register" novalidate>
+    <form method="post" action="/register" novalidate class="steps-form<%= wizard ? ' wizard' : '' %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="form-row">
-        <div class="form-field">
-          <label for="firstName">First name</label>
-          <input type="text" id="firstName" name="firstName" value="<%= old.firstName || '' %>"
-            maxlength="60" autocomplete="given-name" required>
+
+      <% if (wizard) { %>
+        <nav class="stepper" aria-label="Registration steps">
+          <div class="stepper-bar" aria-hidden="true"><span></span></div>
+          <ol>
+            <li class="stepper-1"><a href="#reg-step-1"><span class="stepper-dot" aria-hidden="true">1</span> Account</a></li>
+            <li class="stepper-2"><a href="#reg-step-2"><span class="stepper-dot" aria-hidden="true">2</span> School</a></li>
+            <li class="stepper-3"><a href="#reg-step-3"><span class="stepper-dot" aria-hidden="true">3</span> Organization</a></li>
+            <li class="stepper-4"><a href="#reg-step-4"><span class="stepper-dot" aria-hidden="true">4</span> Finish</a></li>
+          </ol>
+        </nav>
+      <% } %>
+
+      <%# ---------- Step 1: account ---------- %>
+      <section class="step-panel step-1" id="reg-step-1" aria-labelledby="reg-step-1-title">
+        <h2 class="step-title" id="reg-step-1-title"><span class="step-count">Step 1 of 4</span> Your account</h2>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="firstName">First name</label>
+            <input type="text" id="firstName" name="firstName" value="<%= old.firstName || '' %>"
+              maxlength="60" autocomplete="given-name" autocapitalize="words" required>
+          </div>
+          <div class="form-field">
+            <label for="lastName">Last name</label>
+            <input type="text" id="lastName" name="lastName" value="<%= old.lastName || '' %>"
+              maxlength="60" autocomplete="family-name" autocapitalize="words" required>
+          </div>
         </div>
         <div class="form-field">
-          <label for="lastName">Last name</label>
-          <input type="text" id="lastName" name="lastName" value="<%= old.lastName || '' %>"
-            maxlength="60" autocomplete="family-name" required>
-        </div>
-      </div>
-      <div class="form-field">
-        <label for="studentNo">Student number</label>
-        <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo || '' %>"
-          maxlength="20" required>
-      </div>
-      <div class="form-field">
-        <label for="email">CSPC e-mail</label>
-        <input type="email" id="email" name="email" value="<%= old.email || '' %>"
-          maxlength="120" autocomplete="email" aria-describedby="email-hint" placeholder="you@my.cspc.edu.ph" required>
-        <p class="hint" id="email-hint">Must end in @my.cspc.edu.ph</p>
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" autocomplete="new-password"
-            aria-describedby="password-hint" required>
-          <p class="hint" id="password-hint">8 to 72 characters</p>
+          <label for="studentNo">Student number</label>
+          <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo || '' %>" class="field-short"
+            maxlength="20" autocomplete="off" spellcheck="false" placeholder="2026-00001" aria-describedby="studentNo-hint" required>
+          <p class="hint" id="studentNo-hint">As printed on your school ID</p>
         </div>
         <div class="form-field">
-          <label for="confirmPassword">Confirm password</label>
-          <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
+          <label for="email">CSPC e-mail</label>
+          <input type="email" id="email" name="email" value="<%= old.email || '' %>" inputmode="email"
+            maxlength="120" autocomplete="email" spellcheck="false" aria-describedby="email-hint" placeholder="you@my.cspc.edu.ph" required>
+          <p class="hint" id="email-hint">Must end in @my.cspc.edu.ph</p>
         </div>
-      </div>
-      <%- include('../partials/academic-fields', { old }) %>
-      <%# C74: optional join request. An officer position is only a REQUEST: that organization's
-          President (or Governor) approves it; until then the account is an ordinary student. %>
-      <fieldset class="form-fieldset">
-        <legend>Join an organization <span class="optional">(optional)</span></legend>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" maxlength="72"
+              aria-describedby="password-hint" required>
+            <p class="hint" id="password-hint">8 to 72 characters</p>
+          </div>
+          <div class="form-field">
+            <label for="confirmPassword">Confirm password</label>
+            <input type="password" id="confirmPassword" name="confirmPassword" autocomplete="new-password" minlength="8" maxlength="72" required>
+          </div>
+        </div>
+        <% if (wizard) { %>
+          <div class="step-nav">
+            <span></span>
+            <a class="btn btn-secondary" href="#reg-step-2">Next: school details <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
+        <% } %>
+      </section>
+
+      <%# ---------- Step 2: school details ---------- %>
+      <section class="step-panel step-2" id="reg-step-2" aria-labelledby="reg-step-2-title">
+        <h2 class="step-title" id="reg-step-2-title"><span class="step-count">Step 2 of 4</span> School details</h2>
+        <%- include('../partials/academic-fields', { old }) %>
+        <% if (wizard) { %>
+          <div class="step-nav">
+            <a class="text-link" href="#reg-step-1"><span aria-hidden="true">&larr;</span> Back</a>
+            <a class="btn btn-secondary" href="#reg-step-3">Next: organization <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
+        <% } %>
+      </section>
+
+      <%# ---------- Step 3: optional join request (C74) ---------- %>
+      <section class="step-panel step-3" id="reg-step-3" aria-labelledby="reg-step-3-title">
+        <h2 class="step-title" id="reg-step-3-title"><span class="step-count">Step 3 of 4</span> Join an organization <span class="optional">(optional)</span></h2>
+        <%# An officer position is only a REQUEST: that organization's President (or Governor) approves it %>
         <div class="form-row">
           <div class="form-field">
             <label for="orgId">Organization</label>
@@ -71,23 +116,35 @@
           </div>
         </div>
         <p class="hint" id="joinAs-hint">An officer position is a request: the organization's President (or Governor)
-          approves it. Until then you use the system as a student. You can also join later from the Organizations page.</p>
-      </fieldset>
-      <%# Right to be informed (RA 10173, W3): what is collected and why, at the point of collection %>
-      <div class="notice" id="privacy-summary">
-        <p><strong>Your privacy.</strong> We keep your name, student number, CSPC e-mail, department, program, year level and section so you can log in,
-          join organizations and use their services. Officers of an organization see your name and student
-          number only when you join it or use its service; SASO sees them only for its review work.
-          <a href="/privacy">Read the full privacy notice</a>.</p>
-      </div>
-      <div class="form-field form-check">
-        <input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="privacy-summary"<% if (old.consent) { %> checked<% } %> required>
-        <label for="consent">I have read the privacy notice and agree to it.</label>
-      </div>
-      <%- include('../partials/recaptcha') %>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Create account <span class="arrow" aria-hidden="true">&rarr;</span></button>
-      </div>
+          approves it. Until then you use the system as a student. A college council takes only its own college's students.
+          You can also join later from the Organizations page.</p>
+        <% if (wizard) { %>
+          <div class="step-nav">
+            <a class="text-link" href="#reg-step-2"><span aria-hidden="true">&larr;</span> Back</a>
+            <a class="btn btn-secondary" href="#reg-step-4">Next: finish <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
+        <% } %>
+      </section>
+
+      <%# ---------- Step 4: privacy (RA 10173: told what is collected, at the point of collection) ---------- %>
+      <section class="step-panel step-4" id="reg-step-4" aria-labelledby="reg-step-4-title">
+        <h2 class="step-title" id="reg-step-4-title"><span class="step-count">Step 4 of 4</span> Privacy and finish</h2>
+        <div class="notice" id="privacy-summary">
+          <p><strong>Your privacy.</strong> We keep your name, student number, CSPC e-mail, department, program, year level and section so you can log in,
+            join organizations and use their services. Officers of an organization see your name and student
+            number only when you join it or use its service; SASO sees them only for its review work.
+            <a href="/privacy">Read the full privacy notice</a>.</p>
+        </div>
+        <div class="form-field form-check">
+          <input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="privacy-summary"<% if (old.consent) { %> checked<% } %> required>
+          <label for="consent">I have read the privacy notice and agree to it.</label>
+        </div>
+        <%- include('../partials/recaptcha') %>
+        <div class="form-actions step-nav">
+          <% if (wizard) { %><a class="text-link" href="#reg-step-3"><span aria-hidden="true">&larr;</span> Back</a><% } else { %><span></span><% } %>
+          <button type="submit" class="btn btn-primary">Create account <span class="arrow" aria-hidden="true">&rarr;</span></button>
+        </div>
+      </section>
     </form>
   </section>
   <p class="form-footer">Already have an account? <a href="/login">Log in</a></p>

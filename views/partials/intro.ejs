@@ -1,0 +1,30 @@
+<%#
+  C82: the DAGITAB intro. Plays once per visit (app.js sets showIntro on the first page of a session).
+  CSS only, no JavaScript (CLAUDE.md 8a): rain, two small flickers, one big lightning strike, the logo
+  turning in 3D, then the name. It fades out by itself after about 4.5 seconds and never blocks clicks
+  (pointer-events: none). aria-hidden: screen readers skip it; it is decoration. Turned off for
+  prefers-reduced-motion and in print. At most 3 flashes in any second (WCAG 2.3.1).
+%>
+<% if (locals.showIntro) { %>
+  <div class="intro" aria-hidden="true">
+    <div class="intro-sky"></div>
+    <div class="intro-rain intro-rain-back"></div>
+    <div class="intro-rain intro-rain-front"></div>
+    <div class="intro-flash"></div>
+    <svg class="intro-bolt" viewBox="0 0 200 500" preserveAspectRatio="xMidYMin meet" focusable="false">
+      <path class="bolt-main" pathLength="1" d="M112 0 L98 58 L120 92 L86 168 L106 204 L74 288 L97 318 L66 408 L88 438 L100 500"/>
+      <path class="bolt-branch" pathLength="1" d="M106 204 L142 248 L134 286 L162 328"/>
+      <path class="bolt-branch" pathLength="1" d="M97 318 L60 350 L50 392"/>
+      <path class="bolt-branch" pathLength="1" d="M120 92 L150 118 L146 150"/>
+    </svg>
+    <div class="intro-brand">
+      <div class="intro-logo-wrap">
+        <img class="intro-logo" src="/img/dagitab-logo.png" alt="" width="361" height="512">
+      </div>
+      <p class="intro-name">
+        <span>D</span><span>A</span><span>G</span><span>I</span><span>T</span><span>A</span><span>B</span>
+      </p>
+      <p class="intro-tagline">CSPC Student Organizations</p>
+    </div>
+  </div>
+<% } %>

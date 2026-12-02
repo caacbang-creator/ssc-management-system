@@ -40,6 +40,7 @@ async function sendEventReminders() {
 async function sendAccreditationReminders() {
   let sent = 0;
   try {
+    await require('./models/schoolYearModel').refresh();   // C81: the year the SASO head started
     const schoolYear = schoolYearOf();
     const deadline = await accreditationModel.findDeadline(schoolYear);
     // Two reminders: one when 7 or fewer days are left, one when 1 or fewer (0 = today).

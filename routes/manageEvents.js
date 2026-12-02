@@ -20,6 +20,13 @@ const {
   photoUpload, videoUpload, isRealImage, isRealVideo, removeFiles, removeUploadedPhoto, MAX_FILES
 } = require('../middleware/upload');
 
+const eventDocumentModel = require('../models/eventDocumentModel');   // C86
+const examPeriodModel = require('../models/examPeriodModel');           // C86
+const { documentUpload, realDocumentType, privateDir } = require('../middleware/upload');   // C86
+const path = require('path');
+const participantDocumentModel = require('../models/participantDocumentModel');   // C87, C87b
+const accreditationModel = require('../models/accreditationModel');  // C88a
+const { sendParticipantDocument } = require('./events');                 // C87, C87b
 const router = express.Router();
 
 const STATUSES = ['draft', 'pending', 'saso_review', 'published', 'completed', 'cancelled'];
@@ -64,9 +71,14 @@ function validate(body) {
     event_date: String(body.event_date ?? '').trim(),
     start_time: String(body.start_time ?? '').trim(),
     end_time: String(body.end_time ?? '').trim(),
-    capacity: String(body.capacity ?? '').trim()
+    capacity: String(body.capacity ?? '').trim(),
+    activity_type: String(body.activity_type ?? '').trim() || 'on_campus'   // C86
   };
   const errors = [];
+  // C86: allow-list of the Student Handbook's kinds of activity
+  if (!eventDocumentModel.TYPE_KEYS.includes(old.activity_type)) {
+    errors.push('Choose the kind of activity from the list.');
+  }
   if (old.title === '' || old.title.length > 150) {
     errors.push('Title is required (up to 150 characters).');
   }
@@ -110,8 +122,19 @@ function toRecord(old) {
     eventDate: old.event_date,
     startTime: old.start_time,
     endTime: old.end_time || null,
-    capacity: old.capacity === '' ? null : Number(old.capacity)
+    capacity: old.capacity === '' ? null : Number(old.capacity),
+    activityType: old.activity_type
   };
+}
+
+// C86 (Student Handbook ch. 6, 3b): no activity during major examinations or in the week before them.
+// Returns an error message, or null.
+async function checkExams(old) {
+  if (!isValidDate(old.event_date)) return null;
+  const exam = await examPeriodModel.findBlocking(old.event_date);
+  return exam
+    ? `That date is during ${exam.label} or the week before it. The Student Handbook does not allow activities then; choose another date.`
+    : null;
 }
 
 // The database returns '08:00:00'; the form uses '08:00'
@@ -204,6 +227,10 @@ router.post('/', writersOnly, async (req, res, next) => {
   try {
     const { old, errors } = validate(req.body);
     if (errors.length === 0) {
+      const examError = await checkExams(old);   // C86
+      if (examError) errors.push(examError);
+    }
+    if (errors.length === 0) {
       const venueError = await checkVenue(req, old, null);
       if (venueError) errors.push(venueError);
     }
@@ -219,6 +246,8 @@ router.post('/', writersOnly, async (req, res, next) => {
 });
 
 // The lead's event page. extra: { partnerErrors, oldPartner } after a refused partner form (C59).
+const NOT_ACCREDITED = 'Your organization is not yet accredited for this school year. SASO accepts activity proposals only from accredited organizations: finish the accreditation first (Manage > Accreditation).';
+
 async function renderEventPage(req, res, status, event, extra = {}) {
   // The attendance code is shown only here, to the organization's own officers
   const attendanceCode = await attendanceModel.findCode(req.org.id, event.id);
@@ -232,7 +261,83 @@ async function renderEventPage(req, res, status, event, extra = {}) {
     partnerTypes: eventPartnerModel.TYPES,
     partnersOpen: eventPartnerModel.OPEN_STATUSES.includes(event.status),
     partnerErrors: extra.partnerErrors || [],
-    oldPartner: extra.oldPartner || { partner_type: 'co-host' }
+    oldPartner: extra.oldPartner || { partner_type: 'co-host' },
+    // C86: the documents this kind of activity needs, and the handbook's filing rule
+    docChecklist: await eventDocumentModel.checklist(event.id, event.activity_type),
+    docErrors: extra.docErrors || [],
+    // C88a: shown beside "Approve and send to SASO"
+    notAccredited: ['draft', 'pending'].includes(event.status)
+      && !(await accreditationModel.isAccredited(req.org.id, req.app.locals.schoolYearOf())) ? NOT_ACCREDITED : null,
+    lateWarning: eventDocumentModel.lateFilingWarning(event.activity_type, toDateText(event.event_date),
+      event.sent_to_saso_at ? toDateText(event.sent_to_saso_at) : today())
+  });
+}
+
+// 'YYYY-MM-DD' of a DATE / DATETIME value from the database (local time)
+function toDateText(value) {
+  const d = new Date(value);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+// ---------- Required documents (C86, Student Handbook Appendix IV) ----------
+// Every officer on this page (PRO, VP, President) may upload; the mount checked the role BEFORE multer.
+const DOCS_OPEN = ['draft', 'pending', 'saso_review'];
+const DOC_MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
+
+router.post('/:id/documents/:key', documentUpload('event-docs'), async (req, res, next) => {
+  const discard = () => { if (req.file) require('fs').unlink(req.file.path, () => {}); };
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    const docs = event ? (eventDocumentModel.TYPES[event.activity_type] || eventDocumentModel.TYPES.on_campus).docs : [];
+    // Only a document this kind of activity needs (allow-list); anything else is not found
+    if (!event || !docs.includes(req.params.key)) {
+      discard();
+      return notFound(res);
+    }
+    const errors = [];
+    if (!DOCS_OPEN.includes(event.status)) errors.push('Documents can be changed only until SASO approves the activity.');
+    else if (req.uploadError) errors.push(req.uploadError);
+    else if (!req.file) errors.push('Choose a PDF, JPG or PNG file.');
+    else {
+      const type = realDocumentType(req.file.path);
+      if (!type || !req.file.filename.endsWith(`.${type}`)) errors.push('That file is not a real PDF, JPG or PNG.');
+    }
+    if (errors.length > 0) {
+      discard();
+      return renderEventPage(req, res, 422, event, { docErrors: errors });
+    }
+    const type = realDocumentType(req.file.path);
+    const previous = await eventDocumentModel.save(event.id, req.params.key, req.file.filename, type, req.user.id);
+    if (previous) require('fs').unlink(path.join(privateDir('event-docs'), path.basename(previous)), () => {});
+    req.session.flash = { type: 'success', message: `${eventDocumentModel.DOCUMENTS[req.params.key][0]} uploaded.` };
+    res.redirect(303, `/manage/events/${id}#documents`);
+  } catch (err) {
+    discard();
+    next(err);
+  }
+});
+
+router.get('/:id/documents/:key', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    const file = event ? await eventDocumentModel.findFile(event.id, req.params.key) : null;
+    if (!file) return notFound(res);
+    sendEventDocument(res, file, notFound);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Shown inline with a safe name; shared with the SASO review page
+function sendEventDocument(res, file, notFoundFn) {
+  res.set('Content-Type', DOC_MIME[file.file_type]);
+  res.set('Content-Disposition', `inline; filename="${file.doc_key}.${file.file_type}"`);
+  res.set('Cache-Control', 'private, no-store');
+  res.sendFile(path.join(privateDir('event-docs'), path.basename(file.file_name)), (err) => {
+    if (err && !res.headersSent) notFoundFn(res);
   });
 }
 
@@ -280,6 +385,10 @@ router.post('/:id', writersOnly, async (req, res, next) => {
     // Students may already be registered: the new capacity must still fit them
     if (errors.length === 0 && old.capacity !== '' && Number(old.capacity) < existing.registered_count) {
       errors.push(`Capacity cannot be lower than the ${existing.registered_count} students already registered.`);
+    }
+    if (errors.length === 0) {
+      const examError = await checkExams(old);   // C86
+      if (examError) errors.push(examError);
     }
     if (errors.length === 0) {
       const venueError = await checkVenue(req, old, id);
@@ -348,6 +457,11 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    // C88a: only an organization accredited for this school year sends proposals to SASO
+    if (!(await accreditationModel.isAccredited(req.org.id, req.app.locals.schoolYearOf()))) {
+      req.session.flash = { type: 'error', message: NOT_ACCREDITED };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
     const taken = await venueTakenNow(req, await eventModel.findById(req.org.id, id));
     if (taken) {
       req.session.flash = { type: 'error', message: taken };
@@ -367,9 +481,11 @@ router.post('/:id/approve', reviewersOnly, async (req, res, next) => {
     await reviewHistoryModel.record({ itemType: 'event', itemId: id, orgId: req.org.id, reviewerId: req.user.id, stage: 'organization', action: 'approved' });
     const decided = await eventModel.findById(req.org.id, id);
     if (decided) await notifyAuthor(req, decided.created_by, `Your event "${decided.title}" was approved and sent to SASO.`, `/manage/events/${decided.id}`);
+    // C86: the handbook's filing rule is a warning only (team decision); SASO sees it too
+    const late = decided ? eventDocumentModel.lateFilingWarning(decided.activity_type, toDateText(decided.event_date), today()) : null;
     req.session.flash = {
       type: 'success',
-      message: 'Approved and sent to SASO. It is published when the SASO head approves the activity.'
+      message: `Approved and sent to SASO. It is published when the SASO head approves the activity.${late ? ` Note: ${late}` : ''}`
     };
     res.redirect(303, `/manage/events/${id}`);
   } catch (err) {
@@ -650,7 +766,28 @@ router.get('/:id/registrants', async (req, res, next) => {
     const event = id ? await eventModel.findById(req.org.id, id) : null;
     if (!event) return notFound(res);
     const registrants = await eventModel.listRegistrants(req.org.id, id);
-    res.render('manage/events/registrants', { title: 'Registrants', event, registrants });
+    // C87 / C87b: each registrant's parent's permit and medical certificate (only for the kinds that need them)
+    let studentDocs = null;
+    if (eventDocumentModel.needsParticipantDocs(event.activity_type)) {
+      studentDocs = {};
+      (await participantDocumentModel.listForRegistrants(id, event.event_date)).forEach((d) => { studentDocs[d.user_id] = d; });
+    }
+    res.render('manage/events/registrants', { title: 'Registrants', event, registrants, studentDocs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C87 / C87b: a registrant's permit or medical certificate. The event is found inside this organization
+// (findById with req.org.id), and the document only if its owner registered for this event -> otherwise 404.
+router.get('/:id/participant-documents/:docId', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const docId = parseId(req.params.docId);
+    const event = id && docId ? await eventModel.findById(req.org.id, id) : null;
+    const doc = event ? await participantDocumentModel.findForRegistrant(event.id, docId) : null;
+    if (!doc) return notFound(res);
+    sendParticipantDocument(res, doc, notFound);
   } catch (err) {
     next(err);
   }
@@ -877,3 +1014,4 @@ router.post('/:id/videos/:videoId/delete', writersOnly, async (req, res, next) =
 });
 
 module.exports = router;
+module.exports.sendEventDocument = sendEventDocument;

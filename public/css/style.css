@@ -6632,3 +6632,812 @@ img.team-avatar {
 }
 .transition-table td { vertical-align: middle; }
 .transition-table .inline-form > input[type="text"] { width: 10rem; }
+.officer-grid { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+
+/* =====================================================================
+   C82: DAGITAB intro (once per visit, CSS only). Timeline, about 4.9 s:
+   0.0 rain and dark clouds · 0.7 and 1.4 small flickers · 2.0 the big strike
+   2.3 the logo turns in 3D · 3.0 the name, letter by letter · 4.3 fades away.
+   Never more than 3 flashes in one second (WCAG 2.3.1). pointer-events: none,
+   so the page under it can always be used. Off for reduced motion and print.
+   ===================================================================== */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+  background: #02051F;
+  animation: intro-out 0.6s ease-in 4.3s forwards;
+}
+.intro-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 35% at 28% 0%, #1E2A5E 0, transparent 70%),
+    radial-gradient(ellipse 55% 30% at 78% 8%, #18224F 0, transparent 70%),
+    radial-gradient(ellipse 80% 40% at 50% 100%, #0A1442 0, transparent 70%),
+    linear-gradient(180deg, #050A2A 0%, #02051F 100%);
+}
+
+/* Rain: thin vertical lines, cut into drops by a mask, moved down one pattern length per loop */
+.intro-rain {
+  position: absolute;
+  inset: -200px -25%;
+  transform-origin: center;
+}
+.intro-rain-back {
+  opacity: 0.45;
+  background: repeating-linear-gradient(90deg, transparent 0 36px, rgba(170, 190, 230, 0.7) 36px 37px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0 40px, #000 40px 62px, transparent 62px 90px);
+  mask-image: repeating-linear-gradient(180deg, transparent 0 40px, #000 40px 62px, transparent 62px 90px);
+  animation: intro-rain-back 0.55s linear infinite;
+}
+.intro-rain-front {
+  opacity: 0.7;
+  background: repeating-linear-gradient(90deg, transparent 0 71px, rgba(205, 220, 250, 0.85) 71px 73px);
+  -webkit-mask-image: repeating-linear-gradient(180deg, transparent 0 70px, #000 70px 110px, transparent 110px 160px);
+  mask-image: repeating-linear-gradient(180deg, transparent 0 70px, #000 70px 110px, transparent 110px 160px);
+  animation: intro-rain-front 0.34s linear infinite;
+}
+@keyframes intro-rain-back {
+  from { transform: rotate(9deg) translateY(-90px); }
+  to { transform: rotate(9deg) translateY(0); }
+}
+@keyframes intro-rain-front {
+  from { transform: rotate(11deg) translateY(-160px); }
+  to { transform: rotate(11deg) translateY(0); }
+}
+
+/* Lightning light on the clouds: two small flickers, then the big strike (3 flashes, over 1 s apart) */
+.intro-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 18%, rgba(225, 233, 255, 0.95) 0, rgba(150, 172, 255, 0.35) 40%, transparent 72%);
+  animation: intro-flash 3s linear 0.3s forwards;
+}
+@keyframes intro-flash {
+  0%, 12% { opacity: 0; }
+  14% { opacity: 0.35; }       /* 0.72 s: small flicker */
+  18%, 35% { opacity: 0; }
+  37% { opacity: 0.28; }       /* 1.41 s: small flicker */
+  41%, 56% { opacity: 0; }
+  57% { opacity: 0.95; }       /* 2.01 s: the big strike */
+  70% { opacity: 0.35; }
+  100% { opacity: 0; }
+}
+
+/* The big bolt: a jagged line with branches, drawn from the sky down to the logo in 0.15 s (stroke-dashoffset,
+   pathLength=1), then it fades. The glow is a filter on the whole SVG, so it has no box edges. */
+.intro-bolt {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 52vh;
+  width: auto;
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 5px #DCE6FF) drop-shadow(0 0 16px rgba(242, 183, 5, 0.75));
+  opacity: 0;
+  animation: intro-bolt-show 0.8s ease-out 1.98s forwards;
+}
+.intro-bolt path {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-linejoin: miter;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.intro-bolt .bolt-main { stroke-width: 5; animation: intro-bolt-draw 0.15s ease-in 1.98s forwards; }
+.intro-bolt .bolt-branch { stroke-width: 2.5; animation: intro-bolt-draw 0.12s ease-in 2.06s forwards; }
+@keyframes intro-bolt-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-bolt-show {
+  0%, 45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Logo and name, in the middle of the screen */
+.intro-brand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.intro-logo-wrap { perspective: 900px; }
+.intro-logo {
+  display: block;
+  height: min(30vh, 210px);
+  width: auto;
+  opacity: 0;
+  transform: rotateY(-100deg) scale(0.55);
+  filter: drop-shadow(0 0 0 rgba(242, 183, 5, 0));
+  animation:
+    intro-logo-in 0.9s cubic-bezier(0.2, 0.8, 0.25, 1.1) 2.3s forwards,
+    intro-logo-glow 1.4s ease-in-out 3.2s infinite alternate;
+}
+@keyframes intro-logo-in {
+  0% { opacity: 0; transform: rotateY(-100deg) scale(0.55); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: rotateY(0) scale(1); filter: drop-shadow(0 0 22px rgba(242, 183, 5, 0.55)); }
+}
+@keyframes intro-logo-glow {
+  from { filter: drop-shadow(0 0 18px rgba(242, 183, 5, 0.45)); }
+  to { filter: drop-shadow(0 0 34px rgba(242, 183, 5, 0.8)); }
+}
+.intro-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.2rem, 8vw, 4.6rem);
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;          /* keeps the spaced word centred */
+  color: #FFFFFF;
+  text-shadow: 0 0 18px rgba(242, 183, 5, 0.55), 0 2px 0 #0B1A4A;
+}
+.intro-name span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.4em);
+  filter: blur(6px);
+  animation: intro-letter 0.45s ease-out forwards;
+}
+.intro-name span:nth-child(1) { animation-delay: 3.00s; }
+.intro-name span:nth-child(2) { animation-delay: 3.07s; }
+.intro-name span:nth-child(3) { animation-delay: 3.14s; }
+.intro-name span:nth-child(4) { animation-delay: 3.21s; }
+.intro-name span:nth-child(5) { animation-delay: 3.28s; }
+.intro-name span:nth-child(6) { animation-delay: 3.35s; }
+.intro-name span:nth-child(7) { animation-delay: 3.42s; }
+@keyframes intro-letter {
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.intro-tagline {
+  margin: 0;
+  color: #F2B705;                /* gold text on navy, about 7.6:1 */
+  font-size: clamp(0.8rem, 2.4vw, 1rem);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: intro-fade-in 0.6s ease-out 3.6s forwards;
+}
+@keyframes intro-fade-in { to { opacity: 1; } }
+@keyframes intro-out {
+  to { opacity: 0; visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro { display: none; }
+}
+@media print {
+  .intro { display: none; }
+}
+
+/* =====================================================================
+   C83: motion across the system. CSS only (no JavaScript, CLAUDE.md 8a).
+   Every effect here is switched off by the "Reduced motion" block above
+   (animation: none !important), and no element is hidden by a static style:
+   each starts hidden only inside its keyframes, so without animation it is
+   simply shown.
+   ===================================================================== */
+
+/* 1. Pages rise in, section by section */
+@keyframes c83-rise {
+  from { opacity: 0; transform: translateY(16px); }
+}
+main#main > * {
+  animation: c83-rise 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+main#main > *:nth-child(2) { animation-delay: 0.06s; }
+main#main > *:nth-child(3) { animation-delay: 0.12s; }
+main#main > *:nth-child(4) { animation-delay: 0.18s; }
+main#main > *:nth-child(5) { animation-delay: 0.24s; }
+main#main > *:nth-child(6) { animation-delay: 0.30s; }
+main#main > *:nth-child(n+7) { animation-delay: 0.36s; }
+
+/* 2. Cards, tables and section titles further down the page reveal as they scroll into view
+      (browsers without scroll timelines simply show them) */
+@keyframes c83-reveal {
+  from { opacity: 0; transform: translateY(26px) scale(0.98); }
+}
+@supports (animation-timeline: view()) {
+  main#main .card,
+  main#main .table-wrap,
+  main#main .section-heading {
+    animation: c83-reveal linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+/* 3. Table rows arrive one after another; the row under the pointer gets a gold edge */
+@keyframes c83-row {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+tbody tr { animation: c83-row 0.35s ease-out backwards; }
+tbody tr:nth-child(2) { animation-delay: 0.04s; }
+tbody tr:nth-child(3) { animation-delay: 0.08s; }
+tbody tr:nth-child(4) { animation-delay: 0.12s; }
+tbody tr:nth-child(5) { animation-delay: 0.16s; }
+tbody tr:nth-child(6) { animation-delay: 0.20s; }
+tbody tr:nth-child(7) { animation-delay: 0.24s; }
+tbody tr:nth-child(n+8) { animation-delay: 0.28s; }
+tbody tr { transition: background-color var(--speed), box-shadow var(--speed); }
+tbody tr:hover { box-shadow: inset 3px 0 0 var(--gold); }
+
+/* 4. Section titles: the gold underline draws itself */
+@keyframes c83-underline {
+  from { background-size: 0 2px; }
+}
+.section-heading h2 {
+  border-bottom-color: transparent;
+  background: linear-gradient(var(--gold), var(--gold)) left bottom / 100% 2px no-repeat;
+  animation: c83-underline 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) 0.25s backwards;
+}
+
+/* 5. Status pills and tags pop in */
+@keyframes c83-pop {
+  0% { opacity: 0; transform: scale(0.7); }
+  70% { transform: scale(1.06); }
+}
+.pill, .doc-tag { animation: c83-pop 0.4s ease-out 0.2s backwards; }
+
+/* 6. Messages: success and error banners slide down; a form with errors shakes once */
+@keyframes c83-drop {
+  from { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes c83-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.flash { animation: c83-drop 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards; }
+.alert-error { animation: c83-drop 0.35s ease-out backwards, c83-shake 0.45s ease-in-out 0.35s; }
+
+/* 7. Buttons: a light sweep crosses the main button on hover */
+.btn-primary { position: relative; overflow: hidden; isolation: isolate; }
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.6s ease;
+  pointer-events: none;
+}
+.btn-primary:hover::after { transform: translateX(120%); }
+
+/* 8. Clickable cards: lift, gold glow, and their picture zooms a little */
+a.card { transition: transform var(--speed), box-shadow var(--speed), border-color var(--speed); }
+a.card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg), 0 0 0 1px rgba(242, 183, 5, 0.45); }
+a.card img { transition: transform 0.5s ease; }
+a.card:hover img { transform: scale(1.04); }
+@keyframes c83-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-4px) rotate(-6deg); }
+  70% { transform: translateY(1px) rotate(3deg); }
+}
+.feature-card:hover .icon-tile svg,
+.stat-card:hover .icon-tile svg { animation: c83-bob 0.6s ease-in-out; }
+
+/* 9. Big numbers on the home page and dashboards arrive with a glow */
+@keyframes c83-number {
+  0% { opacity: 0; transform: scale(0.6); filter: blur(4px); }
+  60% { opacity: 1; transform: scale(1.08); filter: blur(0); }
+}
+.hero-stat-number, .stat-number {
+  display: inline-block;
+  animation: c83-number 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.2s backwards;
+}
+
+/* 10. Home banner: slow, soft light drifting behind the text */
+@keyframes c83-aurora {
+  0% { transform: translate(-8%, -4%) scale(1); }
+  50% { transform: translate(6%, 4%) scale(1.12); }
+  100% { transform: translate(-8%, -4%) scale(1); }
+}
+.hero-band > * { position: relative; z-index: 1; }
+.hero-band::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 25% 35%, rgba(242, 183, 5, 0.16), transparent),
+    radial-gradient(closest-side at 75% 60%, rgba(80, 120, 255, 0.28), transparent),
+    radial-gradient(closest-side at 50% 90%, rgba(26, 58, 214, 0.25), transparent);
+  animation: c83-aurora 18s ease-in-out infinite;
+}
+
+/* 11. Header: the DAGITAB logo tilts and glows on hover */
+.logo-img { transition: filter var(--speed), transform var(--speed); }
+a:hover > .logo-img { filter: drop-shadow(0 0 10px rgba(242, 183, 5, 0.75)); transform: rotate(-6deg) scale(1.06); }
+
+/* 12. Notifications: the unread badge sends out a soft ring now and then; the bell wiggles on hover */
+@keyframes c83-ring {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 9px rgba(220, 38, 38, 0); }
+}
+.nav-badge { animation: c83-ring 2.4s ease-out 1s infinite; }
+.nav-bell:hover svg { animation: c83-bob 0.6s ease-in-out; }
+
+/* 13. Sidebar links slide a little toward the page on hover */
+.side-nav a { transition: background-color var(--speed), color var(--speed), transform var(--speed); }
+.side-nav a:hover { transform: translateX(4px); }
+
+/* 14. Confirm boxes (delete, lock, close a year) open with a short drop */
+details.confirm[open] > .confirm-box { animation: c83-drop 0.25s ease-out backwards; }
+
+/* 15. Fields: a soft gold halo while typing */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea { transition: border-color var(--speed), box-shadow var(--speed), background-color var(--speed); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus { box-shadow: 0 0 0 4px rgba(242, 183, 5, 0.18); }
+
+/* 16. The light / dark button turns its icon on hover */
+.theme-fab button svg { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.2); }
+.theme-fab button:hover svg { transform: rotate(90deg) scale(1.1); }
+
+/* 17. Empty lists: their message fades in softly */
+.empty-state { animation: c83-rise 0.6s ease-out 0.15s backwards; }
+
+/* =====================================================================
+   C84: UI/UX patterns, all without JavaScript (CLAUDE.md 8a).
+   ===================================================================== */
+
+/* ---------- Toasts: the one-time message after a form, in the top-right corner ---------- */
+.toast-region {
+  position: fixed;
+  top: 4.75rem;
+  right: 1.25rem;
+  z-index: 950;
+  width: min(25rem, calc(100vw - 2rem));
+}
+/* The close checkbox is invisible but still reachable by Tab; its focus ring shows on the × */
+.toast-toggle {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.toast-toggle:checked + .toast { display: none; }
+.toast-toggle:focus-visible + .toast .toast-close {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ok-text);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  animation: c84-toast-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.15) backwards;
+}
+.toast-error { border-left-color: var(--danger-text); }
+/* A success toast fades away by itself after 6 seconds; an error toast stays until it is closed */
+.toast-success { animation: c84-toast-in 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.15) backwards, c84-toast-out 0.5s ease-in 6s forwards; }
+.toast-icon {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  color: #FFFFFF;
+  background: var(--ok-text);
+}
+.toast-error .toast-icon { background: var(--danger-text); }
+.toast-icon svg { width: 1.1rem; height: 1.1rem; }
+.toast-text { margin: 0.2rem 0 0; font-size: var(--text-sm); line-height: 1.45; }
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 6px;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toast-close:hover { background: var(--tint-strong); color: var(--ink); }
+.toast-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--gold);
+  transform-origin: left;
+  animation: c84-timer 6s linear forwards;
+}
+@keyframes c84-toast-in {
+  from { opacity: 0; transform: translateX(30px) scale(0.96); }
+}
+@keyframes c84-toast-out {
+  to { opacity: 0; transform: translateX(30px); visibility: hidden; }
+}
+@keyframes c84-timer {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@media (max-width: 640px) {
+  .toast-region { top: auto; bottom: 5.5rem; right: 1rem; left: 1rem; width: auto; }
+}
+/* Without motion the success toast cannot fade, so it simply stays (it can be closed) */
+
+/* ---------- Pop-ups: every confirm box (delete, lock, cancel, close a year) opens in the middle ----------
+   It is a <details>: the button is its <summary>. When open, the summary draws a dark backdrop over the
+   page, so a click outside the box closes it again; Enter on the button also closes it. */
+details.confirm[open] > summary::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(2, 5, 31, 0.6);
+  backdrop-filter: blur(3px);
+  cursor: default;
+  animation: c84-fade 0.2s ease-out backwards;
+}
+details.confirm[open] > .confirm-box {
+  position: fixed;
+  z-index: 961;
+  top: 50%;
+  left: 50%;
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  margin: 0;
+  padding: 1.5rem 1.5rem 1.25rem;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(2, 5, 31, 0.45);
+  text-align: left;
+  white-space: normal;
+  transform: translate(-50%, -50%);
+  animation: c84-modal 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.15) backwards;
+}
+details.confirm[open] > .confirm-box::before {
+  content: "Please confirm";
+  display: block;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+details.confirm[open] > .confirm-box::after {
+  content: "Click outside this box to cancel.";
+  display: block;
+  margin-top: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+details.confirm[open] > .confirm-box p { font-size: var(--text-base); margin-bottom: 1rem; }
+details.confirm[open] > .confirm-box .btn { min-height: 2.5rem; }
+@keyframes c84-fade { from { opacity: 0; } }
+@keyframes c84-modal {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------- Long forms in steps, with progress (registration) ----------
+   Browsers without :has() simply show every step, one after another. */
+.stepper { margin: 0.5rem 0 1.5rem; }
+.stepper-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tint-strong);
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+}
+.stepper-bar span {
+  display: block;
+  height: 100%;
+  width: 25%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue, #1E5AA8), var(--gold));
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.stepper ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.stepper a {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 0.25rem;
+}
+.stepper-dot {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.85rem;
+  transition: background-color var(--speed), border-color var(--speed), color var(--speed), transform var(--speed);
+}
+.step-title { font-size: 1.25rem; margin: 0 0 1rem; }
+.step-count {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-text);
+}
+.step-panel { scroll-margin-top: 6rem; }
+.steps-form:not(.wizard) .step-panel + .step-panel { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.step-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 560px) {
+  .stepper ol { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+  .stepper a { font-size: 0; gap: 0; }          /* only the numbered dots on small screens */
+  .stepper-dot { font-size: 0.85rem; }
+}
+
+@supports selector(:has(*)) {
+  .wizard .step-panel { display: none; }
+  .wizard .step-panel:target,
+  .wizard:not(:has(.step-panel:target)) .step-1 {
+    display: block;
+    animation: c84-step-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  /* Progress bar: one quarter per step */
+  .wizard:has(#reg-step-2:target) .stepper-bar span { width: 50%; }
+  .wizard:has(#reg-step-3:target) .stepper-bar span { width: 75%; }
+  .wizard:has(#reg-step-4:target) .stepper-bar span { width: 100%; }
+  /* The current step */
+  .wizard:not(:has(.step-panel:target)) .stepper-1 a,
+  .wizard:has(#reg-step-1:target) .stepper-1 a,
+  .wizard:has(#reg-step-2:target) .stepper-2 a,
+  .wizard:has(#reg-step-3:target) .stepper-3 a,
+  .wizard:has(#reg-step-4:target) .stepper-4 a { color: var(--heading); }
+  .wizard:not(:has(.step-panel:target)) .stepper-1 .stepper-dot,
+  .wizard:has(#reg-step-1:target) .stepper-1 .stepper-dot,
+  .wizard:has(#reg-step-2:target) .stepper-2 .stepper-dot,
+  .wizard:has(#reg-step-3:target) .stepper-3 .stepper-dot,
+  .wizard:has(#reg-step-4:target) .stepper-4 .stepper-dot {
+    border-color: var(--gold);
+    color: var(--heading);
+    transform: scale(1.12);
+    box-shadow: 0 0 0 4px rgba(242, 183, 5, 0.2);
+  }
+  /* A tick when the step's required fields are filled in correctly */
+  .wizard:not(:has(.step-1 :invalid)) .stepper-1 .stepper-dot,
+  .wizard:not(:has(.step-2 :invalid)) .stepper-2 .stepper-dot,
+  .wizard:has(#reg-step-4:target) .stepper-3 .stepper-dot,
+  .wizard:has(#consent:checked) .stepper-4 .stepper-dot {
+    background: var(--ok-text);
+    border-color: var(--ok-text);
+    color: transparent;
+    position: relative;
+  }
+  .wizard:not(:has(.step-1 :invalid)) .stepper-1 .stepper-dot::after,
+  .wizard:not(:has(.step-2 :invalid)) .stepper-2 .stepper-dot::after,
+  .wizard:has(#reg-step-4:target) .stepper-3 .stepper-dot::after,
+  .wizard:has(#consent:checked) .stepper-4 .stepper-dot::after {
+    content: "\2713";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #FFFFFF;
+    font-weight: 700;
+    animation: c83-pop 0.35s ease-out backwards;
+  }
+}
+@keyframes c84-step-in {
+  from { opacity: 0; transform: translateX(18px); }
+}
+
+/* ---------- Fields sized to what they hold ----------
+   Dates, times, money, student numbers and sections are short: a short box tells the person what to type.
+   Not inside the search bars and one-line forms, which have their own layout. */
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[type="date"],
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[type="time"],
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[type="datetime-local"] { max-width: 17rem; }
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[inputmode="decimal"],
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[inputmode="numeric"],
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[type="number"] { max-width: 13rem; }
+.form-field > input.field-short,
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[maxlength="10"],
+:where(form:not(.org-search):not(.inbox-filters):not(.inline-form)) .form-field > input[maxlength="20"] { max-width: 17rem; }
+
+/* ---------- Empty states: one design everywhere, with an icon ---------- */
+.empty-state::before {
+  content: "";
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background-color: var(--tint-strong);
+  background-image: radial-gradient(circle, transparent 62%, rgba(242, 183, 5, 0.35) 63%, transparent 66%);
+}
+.empty-state::after {
+  content: "";
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-top: 0.95rem;
+  background-color: var(--gold-text);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+.empty-state { position: relative; border-style: dashed; }
+.empty-state p { max-width: 34rem; color: var(--muted); }
+
+/* ---------- Skeleton: uploaded photos shimmer until they arrive ----------
+   The page itself comes from the server already complete; only pictures load later. Logos are left out
+   (they can be see-through, so the shimmer would show behind them): only JPG and WebP photos. */
+@keyframes c84-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+main img[src$=".jpg"],
+main img[src$=".jpeg"],
+main img[src$=".webp"],
+main img[src$=".JPG"] {
+  background-color: var(--tint-strong);
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: c84-shimmer 1.3s linear infinite;
+}
+
+/* An open pop-up must cover the whole screen. A transform animation on any ancestor (the page rise, the
+   scroll reveal, the row slide) would trap the fixed pop-up inside that ancestor, so those animations are
+   switched off on every element that holds an open confirm box. */
+main#main > *:has(details.confirm[open]),
+main#main .card:has(details.confirm[open]),
+main#main .table-wrap:has(details.confirm[open]),
+main#main .section-heading:has(details.confirm[open]),
+tbody tr:has(details.confirm[open]) { animation: none; transform: none; }
+
+/* =====================================================================
+   C85: with the small script (public/js/app.js). Without it nothing here shows.
+   ===================================================================== */
+
+/* Skeleton screen while the next page loads: a gold bar at the top, grey placeholders over the page.
+   It appears only if loading takes longer than 0.18 s, so quick pages never flicker. */
+.page-skeleton { display: none; }
+body.is-loading .page-skeleton {
+  display: block;
+  position: fixed;
+  inset: 4rem 0 0 0;
+  z-index: 940;
+  padding: 2rem max(1rem, calc((100vw - 1100px) / 2));
+  background: var(--page);
+  animation: c85-skeleton-in 0.2s ease 0.18s backwards;
+}
+body.is-loading::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  height: 3px;
+  width: 85%;
+  background: linear-gradient(90deg, var(--gold), #FFE58A);
+  box-shadow: 0 0 10px rgba(242, 183, 5, 0.7);
+  animation: c85-bar 2.5s cubic-bezier(0.1, 0.7, 0.3, 1) backwards;
+}
+@keyframes c85-skeleton-in { from { opacity: 0; } }
+@keyframes c85-bar { from { width: 0; } }
+.sk {
+  display: block;
+  border-radius: 8px;
+  background-color: var(--tint-strong);
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.5) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: c84-shimmer 1.3s linear infinite;
+}
+.sk-title { width: min(26rem, 70%); height: 2.2rem; margin-bottom: 1rem; }
+.sk-line { width: min(40rem, 90%); height: 0.95rem; margin-bottom: 0.7rem; }
+.sk-line.short { width: min(24rem, 60%); }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+.sk-card { height: 9rem; border-radius: var(--radius); }
+
+/* Live "Find" box above a table */
+.live-find { max-width: 22rem; }
+
+/* Toasts stay while the pointer is on them (time to read a long message) */
+.toast:hover,
+.toast:hover .toast-timer { animation-play-state: paused; }
+
+/* ---------- C88b: the sidebar's groups fold (details/summary, no JavaScript) ----------
+   The group holding the current page opens; the others show only their name and how many links. */
+.side-nav-section { margin-top: 0.35rem; }
+.side-nav-section > summary.side-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  margin: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+.side-nav-section > summary::-webkit-details-marker { display: none; }
+.side-nav-section > summary:hover { background: var(--tint-hover); color: var(--ink); }
+.side-nav-section > summary .side-nav-label { flex: 1; }
+/* A chevron drawn with borders: right when folded, down when open */
+.side-nav-section > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--speed);
+}
+.side-nav-section[open] > summary::after { transform: rotate(45deg); }
+.side-nav-count {
+  min-width: 1.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0;
+  text-align: center;
+}
+.side-nav-section[open] > summary .side-nav-count { display: none; }
+.side-nav-section > ul { padding-bottom: 0.25rem; }
+.side-nav-section[open] > ul { animation: side-nav-open var(--speed) ease-out; }
+@keyframes side-nav-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.side-nav a, .side-nav-list a { min-height: 36px; }
+@media (prefers-reduced-motion: reduce) {
+  .side-nav-section > summary::after { transition: none; }
+  .side-nav-section[open] > ul { animation: none; }
+}
+
+/* C87b: a student's upload form for one document, folded once the document is on file */
+.doc-upload-box { margin-top: 0.5rem; }
+.doc-upload-box > summary { display: inline-block; color: var(--blue); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.doc-upload-box > summary:hover { text-decoration: underline; }
+.doc-upload-box[open] > summary { margin-bottom: 0.5rem; }
+.doc-upload-box .choice-group { margin-bottom: 0.6rem; }

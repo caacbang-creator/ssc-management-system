@@ -304,6 +304,7 @@ router.post('/profile/password', async (req, res, next) => {
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.userId = userId;
+      req.session.introShown = true;   // C82
       req.session.flash = { type: 'success', message: 'Password changed. Other devices were logged out.' };
       res.redirect(303, '/profile');
     });

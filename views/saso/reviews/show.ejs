@@ -32,9 +32,53 @@
       <% if (kind === 'events') { %>
         <article class="card">
           <h2>Description</h2>
+          <p class="meta"><span class="tag"><%= (activityTypes[r.activity_type] || activityTypes.on_campus).label %></span></p>
           <p class="keep-lines prose"><%= r.description %></p>
           <% if (r.capacity) { %><p class="meta">Capacity: <%= r.capacity %></p><% } %>
         </article>
+        <%# C86: the attachments of the request (Student Handbook Appendix IV / V) %>
+        <section class="card section-gap" aria-labelledby="docs-title">
+          <h2 id="docs-title">Required documents (<%= docChecklist.items.length - docChecklist.missing %> of <%= docChecklist.items.length %>)</h2>
+          <% if (lateWarning) { %><p class="alert alert-warning" role="note">Late filing: <%= lateWarning %></p><% } %>
+          <ul class="doc-list">
+            <% docChecklist.items.forEach((d) => { %>
+              <li class="doc-row">
+                <div class="doc-head">
+                  <span class="doc-name"><%= d.label %></span>
+                  <span class="doc-tag doc-tag-<%= d.file ? 'uploaded' : 'missing' %>"><%= d.file ? 'Uploaded' : 'Missing' %></span>
+                </div>
+                <% if (d.file) { %><p class="meta"><a class="text-link" href="/saso/reviews/events/<%= r.id %>/documents/<%= d.key %>" target="_blank" rel="noopener">View <%= d.file.file_type.toUpperCase() %></a> &middot; uploaded <%= formatDate(d.file.uploaded_at) %></p><% } %>
+              </li>
+            <% }) %>
+          </ul>
+          <% if (docChecklist.missing > 0) { %><p class="hint">The SASO head can approve once every document is in.</p><% } %>
+        </section>
+        <%# C87 / C87b: each registrant's parent's permit and medical certificate (Student Handbook ch. 6, 3f) %>
+        <% if (locals.studentDocList) { %>
+          <% const complete = studentDocList.filter((p) => p.parent_permit && p.medical_certificate).length; %>
+          <section class="card section-gap" aria-labelledby="student-docs-title">
+            <h2 id="student-docs-title">Participants' documents (<%= complete %> of <%= studentDocList.length %> complete)</h2>
+            <% if (studentDocList.length === 0) { %>
+              <p class="muted">No one has registered yet.</p>
+            <% } else { %>
+              <ul class="doc-list">
+                <% studentDocList.forEach((p) => { %>
+                  <li class="doc-row">
+                    <div class="doc-head">
+                      <span class="doc-name"><%= p.last_name %>, <%= p.first_name %> <span class="meta">(<%= p.student_no %>)</span></span>
+                      <span class="doc-tag doc-tag-<%= p.parent_permit && p.medical_certificate ? 'uploaded' : 'missing' %>"><%= p.parent_permit && p.medical_certificate ? 'Complete' : 'Incomplete' %></span>
+                    </div>
+                    <p class="meta">
+                      <% [['parent_permit', "Parent's permit"], ['medical_certificate', 'Medical certificate']].forEach(([kind, label], i) => { %>
+                        <%= i > 0 ? ' · ' : '' %><% if (p[kind]) { %><a class="text-link" href="/saso/reviews/events/<%= r.id %>/participant-documents/<%= p[kind] %>" target="_blank" rel="noopener"><%= label %><span class="visually-hidden"> of <%= p.first_name %> <%= p.last_name %></span></a><% } else { %><%= label %>: missing<% } %>
+                      <% }) %>
+                    </p>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
+          </section>
+        <% } %>
       <% } else { %>
         <div class="card-grid">
           <div class="card stat-card"><span class="stat-number"><%= formatMoney(r.total_expenses) %></span><span class="stat-label">Expenses</span></div>

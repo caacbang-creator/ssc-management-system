@@ -1,26 +1,55 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<%# C80: the year-end hand-over on one page: close the year that ended, give every organization its
-    President / Governor for this or the next school year, and follow each organization's progress. %>
+<%# C80/C81: the year-end hand-over on one page.
+    1. SASO staff or head enter each organization's newly elected officers (this or next school year).
+    2. The SASO head starts the next school year: the new officers get their pages, last year's lose theirs.
+    3. The SASO head closes the year that ended: read-only in the archive. Nothing is ever deleted. %>
 <main id="main" class="container">
   <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
   <div class="page-heading">
     <div>
-      <p class="eyebrow">SASO head &middot; year-end hand-over</p>
+      <p class="eyebrow">SASO &middot; year-end hand-over</p>
       <h1>New school year</h1>
-      <p class="page-lead">A school year starts on June 1. Officers keep their pages until then; the new ones get them that day.</p>
+      <p class="page-lead">
+        Current school year: <strong><%= years.current %></strong>
+        <% if (setting) { %>&middot; started by <%= setting.started_by_name || 'SASO' %> on <%= formatDate(setting.started_at) %><% } else { %>&middot; changes by itself on June 1 until the SASO head starts one<% } %>
+      </p>
     </div>
   </div>
 
   <ol class="transition-steps">
     <li class="card">
       <span class="step-no" aria-hidden="true">1</span>
+      <h2>Enter the elected officers</h2>
+      <p><strong><%= withHead %> of <%= organizations.length %></strong> organizations have a President / Governor for <%= year %>.</p>
+      <p class="muted">SASO staff and the SASO head enter them below, after each organization's election.</p>
+    </li>
+    <li class="card">
+      <span class="step-no" aria-hidden="true">2</span>
+      <h2>Start <%= years.next %></h2>
+      <% if (isAdmin) { %>
+        <p class="muted">The new officers get their pages; the officers of <%= years.current %> lose theirs. Their records stay.</p>
+        <details class="confirm">
+          <summary class="btn btn-primary">Start <%= years.next %></summary>
+          <form method="post" action="/saso/new-year/start" class="confirm-box">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="school_year" value="<%= years.next %>">
+            <p>Every page will use <%= years.next %> from now on.</p>
+            <button type="submit" class="btn btn-primary btn-sm">Yes, start <%= years.next %></button>
+          </form>
+        </details>
+      <% } else { %>
+        <p class="muted">The SASO head starts it when the officers are ready.</p>
+      <% } %>
+    </li>
+    <li class="card">
+      <span class="step-no" aria-hidden="true">3</span>
       <h2>Close <%= years.previous %></h2>
       <% if (previousClosed) { %>
-        <p><span class="doc-tag doc-tag-accepted">Closed</span> Its reports and accreditations are read-only. <a class="text-link" href="/saso/archive/<%= years.previous %>">Open the archive</a></p>
+        <p><span class="doc-tag doc-tag-accepted">Closed</span> Read-only. <a class="text-link" href="/saso/archive/<%= years.previous %>">Open it in the archive</a></p>
       <% } else if (isAdmin) { %>
-        <p class="muted">Makes that year's financial reports and accreditations read-only. Its records stay in the archive.</p>
+        <p class="muted">Its financial reports and accreditations become read-only. Everything stays in the <a class="text-link" href="/saso/archive/<%= years.previous %>">archive</a>.</p>
         <details class="confirm">
           <summary class="btn btn-secondary">Close <%= years.previous %></summary>
           <form method="post" action="/saso/archive/close" class="confirm-box">
@@ -32,19 +61,8 @@
           </form>
         </details>
       <% } else { %>
-        <p class="muted">Not closed yet. The SASO head closes it.</p>
+        <p class="muted">Not closed yet; the SASO head closes it. Its records are in the <a class="text-link" href="/saso/archive/<%= years.previous %>">archive</a>.</p>
       <% } %>
-    </li>
-    <li class="card">
-      <span class="step-no" aria-hidden="true">2</span>
-      <h2>Officers for <%= year %></h2>
-      <p><strong><%= withHead %> of <%= organizations.length %></strong> organizations have a President / Governor.</p>
-      <p class="muted">Enter each one's student number below. For next year you can do it now, after the elections.</p>
-    </li>
-    <li class="card">
-      <span class="step-no" aria-hidden="true">3</span>
-      <h2>Each organization</h2>
-      <p class="muted">When the year starts, its President / Governor carries over last year's members, gives positions, and sends the accreditation.</p>
     </li>
   </ol>
 
@@ -55,20 +73,23 @@
     </ul>
   </nav>
 
-  <%- include('../partials/form-errors') %>
-
+  <%# C85: type to narrow the table down at once (the whole list is still there without JavaScript) %>
+  <div class="form-field live-find" hidden data-js-only>
+    <label for="find-org">Find an organization</label>
+    <input type="search" id="find-org" maxlength="40" placeholder="Acronym or name" autocomplete="off" data-live-filter="#year-rows > tr">
+  </div>
   <div class="card table-wrap">
     <table class="transition-table">
       <thead>
         <tr>
           <th scope="col">Organization</th>
           <th scope="col">President / Governor <%= year %></th>
-          <% if (isAdmin) { %><th scope="col">Assign or replace</th><% } %>
+          <th scope="col">Officers</th>
           <th scope="col">Members</th>
           <th scope="col">Accreditation</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="year-rows">
         <% organizations.forEach((o) => { %>
           <% const title = positionTitle('president', o); %>
           <tr>
@@ -83,18 +104,9 @@
                 <span class="doc-tag doc-tag-missing">No <%= title %> yet</span>
               <% } %>
             </td>
-            <% if (isAdmin) { %>
-              <td>
-                <form method="post" action="/saso/new-year/<%= o.id %>/head" class="inline-form" novalidate>
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <input type="hidden" name="year" value="<%= year %>">
-                  <label for="sn-<%= o.id %>" class="visually-hidden"><%= title %> of <%= o.acronym %> for <%= year %>: student number</label>
-                  <input type="text" id="sn-<%= o.id %>" name="studentNo" maxlength="20" placeholder="Student number"
-                    value="<%= String(old.orgId) === String(o.id) ? old.studentNo : '' %>">
-                  <button type="submit" class="btn btn-secondary btn-sm">Assign<span class="visually-hidden"> the <%= title %> of <%= o.acronym %></span></button>
-                </form>
-              </td>
-            <% } %>
+            <td>
+              <a class="btn btn-secondary btn-sm" href="/saso/new-year/<%= o.id %>/officers?year=<%= year %>">Enter officers<span class="visually-hidden"> of <%= o.acronym %> for <%= year %></span></a>
+            </td>
             <td class="num"><%= o.member_count %></td>
             <td>
               <% if (o.accreditation_status) { %>
@@ -108,7 +120,6 @@
       </tbody>
     </table>
   </div>
-  <p class="hint">The current President / Governor of that year (if any) becomes a member. A college organization's head must be a student of that college.</p>
 </main>
 
 <%- include('../partials/foot') %>
