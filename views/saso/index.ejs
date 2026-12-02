@@ -79,7 +79,10 @@
         </div>
         <div class="form-field">
           <label for="inbox-q">Search</label>
-          <input type="search" id="inbox-q" name="q" maxlength="80" value="<%= filters.q %>" placeholder="Title or acronym" aria-describedby="inbox-q-hint">
+          <input type="search" id="inbox-q" name="q" maxlength="80" value="<%= filters.q %>" placeholder="Title or acronym" aria-describedby="inbox-q-hint" list="inbox-suggestions" autocomplete="off">
+          <datalist id="inbox-suggestions">
+            <% inboxOrgs.forEach((o) => { %><option value="<%= o.acronym %>"></option><% }) %>
+          </datalist>
           <p class="visually-hidden" id="inbox-q-hint">A word from the title, or an acronym</p>
         </div>
       </div>

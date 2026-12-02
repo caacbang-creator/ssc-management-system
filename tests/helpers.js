@@ -71,4 +71,16 @@ function resetDatabase() {
   });
 }
 
-module.exports = { app, pool, request, ACCOUNTS, visitor, login, post, one, tokenIn, resetDatabase };
+// C86: marks every required document of an activity as uploaded (fake file names), so a test can let
+// SASO approve it without uploading ten files
+async function completeEventDocuments(eventId) {
+  for (const key of ['permission_to_conduct', 'proposal', 'budget', 'participants', 'program', 'house_rules',
+    'responsibility_slip', 'cmo63', 'syllabus']) {
+    await pool.query(
+      "INSERT IGNORE INTO event_documents (event_id, doc_key, file_name, file_type) VALUES (?, ?, 'test.pdf', 'pdf')",
+      [eventId, key]
+    );
+  }
+}
+
+module.exports = { app, pool, request, ACCOUNTS, visitor, login, post, one, tokenIn, resetDatabase, completeEventDocuments };

@@ -15,6 +15,11 @@ const eventPartnerModel = require('../models/eventPartnerModel');
 const { notify } = require('../notify');
 const { requireRole } = require('../middleware/auth');
 
+const eventDocumentModel = require('../models/eventDocumentModel');   // C86
+const participantDocumentModel = require('../models/participantDocumentModel');   // C87, C87b
+const accreditationModel = require('../models/accreditationModel'); // C88a
+const { sendParticipantDocument } = require('./events');
+const { sendEventDocument } = require('./manageEvents');
 const router = express.Router();
 const moderatorOnly = requireRole('saso_moderator');
 const adminOnly = requireRole('saso_admin');
@@ -69,9 +74,44 @@ async function renderShow(req, res, httpStatus, kind, loaded, oldRemarks, errors
     partnerErrors: extra.partnerErrors || [], partnerId: extra.partnerId || null,
     partnerRemarks: extra.partnerRemarks || '', oldConditions: extra.oldConditions || '',
     approveErrors: extra.approveErrors || [],
+    // C86: required documents and the handbook's filing rule
+    docChecklist: kind === 'events' ? await eventDocumentModel.checklist(loaded.record.id, loaded.record.activity_type) : null,
+    lateWarning: kind === 'events' && loaded.record.sent_to_saso_at
+      ? eventDocumentModel.lateFilingWarning(loaded.record.activity_type,
+        new Date(loaded.record.event_date).toISOString().slice(0, 10), new Date(loaded.record.sent_to_saso_at).toISOString().slice(0, 10))
+      : null,
+    // C87 / C87b: once the activity is open, SASO sees each registrant's permit and medical certificate
+    studentDocList: kind === 'events' && ['published', 'completed'].includes(loaded.record.status)
+      && eventDocumentModel.needsParticipantDocs(loaded.record.activity_type)
+      ? await participantDocumentModel.listForRegistrants(loaded.record.id, loaded.record.event_date) : null,
     reviewTrail: await reviewHistoryModel.listFor(AUDIT_NAMES[kind], loaded.record.id, loaded.owner.org_id)
   });
 }
+
+// C86: a required document of an activity, for SASO staff
+router.get('/events/:id/documents/:key', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const file = id ? await eventDocumentModel.findFile(id, req.params.key) : null;
+    if (!file) return notFound(res);
+    sendEventDocument(res, file, notFound);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C87 / C87b: a registrant's permit or medical certificate, for SASO staff (only if that student registered)
+router.get('/events/:id/participant-documents/:docId', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const docId = parseId(req.params.docId);
+    const doc = id && docId ? await participantDocumentModel.findForRegistrant(id, docId) : null;
+    if (!doc) return notFound(res);
+    sendParticipantDocument(res, doc, notFound);
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/:kind/:id', async (req, res, next) => {
   try {
@@ -122,6 +162,20 @@ router.post('/:kind/:id/approve', adminOnly, async (req, res, next) => {
     const { kind } = req.params;
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
+    // C86 (Appendix VIII: SASO accepts an application "with complete attachments")
+    if (kind === 'events') {
+      const loadedDocs = await load(kind, id);
+      if (!loadedDocs || !loadedDocs.record) return notFound(res);
+      if (!(await accreditationModel.isAccredited(loadedDocs.owner.org_id, req.app.locals.schoolYearOf()))) {
+        req.session.flash = { type: 'error', message: 'This organization is not accredited for this school year. Return the proposal with remarks.' };
+        return res.redirect(303, `/saso/reviews/events/${id}`);
+      }
+      const missing = await eventDocumentModel.countMissing(id, loadedDocs.record.activity_type);
+      if (missing > 0) {
+        req.session.flash = { type: 'error', message: `${missing} required document${missing === 1 ? ' is' : 's are'} missing. Return it with remarks, or wait until the organization uploads ${missing === 1 ? 'it' : 'them'}.` };
+        return res.redirect(303, `/saso/reviews/events/${id}`);
+      }
+    }
     // Conditions printed on the permit (C61): optional, up to 500 characters
     const conditions = kind === 'events' ? String(req.body.conditions ?? '').trim() : '';
     if (conditions.length > 500) {

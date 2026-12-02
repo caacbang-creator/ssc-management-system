@@ -242,6 +242,18 @@ async function logReminder(kind, ref, userId) {
 }
 
 // ---------- Organization President (always inside one organization) ----------
+// C88a (Student Handbook: only accredited organizations hold activities): may this organization send
+// activity proposals to SASO this school year? The SSC (id 1) is the student government, not an
+// accredited club, so it always may (same rule as cancelApproval, C78).
+async function isAccredited(orgId, schoolYear) {
+  if (orgId === 1) return true;
+  const [rows] = await pool.query(
+    "SELECT id FROM accreditations WHERE org_id = ? AND school_year = ? AND status = 'approved'",
+    [orgId, schoolYear]
+  );
+  return rows.length > 0;
+}
+
 async function findForOrg(orgId, schoolYear) {
   const [rows] = await pool.query(`SELECT ${COLUMNS} ${FROM} WHERE a.org_id = ? AND a.school_year = ?`, [orgId, schoolYear]);
   return rows[0] || null;
@@ -432,6 +444,7 @@ async function reject(id, adminId, remarks) {
 }
 
 module.exports = {
+  isAccredited,
   ITEMS, ITEM_KEYS, EXPIRING_DAYS, listItems, ensureItems, findForOrg, listForOrg, create, submit,
   withdraw, cancelApproval, listNotSent,
   listForSaso, findForSaso, startReview, setReceived, returnToOrg, approve, reject,

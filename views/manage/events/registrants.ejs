@@ -27,6 +27,7 @@
             <th scope="col">E-mail</th>
             <th scope="col">Signed up</th>
             <th scope="col">Attended</th>
+            <% if (studentDocs) { %><th scope="col">Parent's permit</th><th scope="col">Medical certificate</th><% } %>
           </tr>
         </thead>
         <tbody>
@@ -38,6 +39,18 @@
               <td><%= r.email %></td>
               <td><%= formatDate(r.registered_at) %></td>
               <td><%= r.attended ? 'Yes' : 'No' %></td>
+              <% if (studentDocs) { %>
+                <% [['parent_permit', 'permit'], ['medical_certificate', 'medical certificate']].forEach(([kind, what]) => { %>
+                  <% const docId = studentDocs[r.user_id] && studentDocs[r.user_id][kind]; %>
+                  <td>
+                    <% if (docId) { %>
+                      <a href="/manage/events/<%= event.id %>/participant-documents/<%= docId %>" target="_blank" rel="noopener">View<span class="visually-hidden"> <%= what %> of <%= r.first_name %> <%= r.last_name %></span></a>
+                    <% } else { %>
+                      <span class="pill pill-rejected">Missing</span>
+                    <% } %>
+                  </td>
+                <% }) %>
+              <% } %>
             </tr>
           <% }) %>
         </tbody>

@@ -1,0 +1,72 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C86: major examinations. No activity may be held during them or in the week before (Student Handbook ch. 6, 3b). %>
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO &middot; Student Handbook ch. 6</p>
+      <h1>Exam periods</h1>
+      <p class="page-lead">Organizations cannot schedule an activity during these dates or in the <%= weekBefore %> days before them.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <% if (periods.length === 0) { %>
+        <div class="card empty-state"><p>No exam periods entered yet.</p></div>
+      <% } else { %>
+        <div class="card table-wrap">
+          <table>
+            <thead><tr><th scope="col">Exams</th><th scope="col">Dates</th><th scope="col">No activities from</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <% periods.forEach((p) => { %>
+                <% const blockFrom = new Date(new Date(p.start_date).getTime() - weekBefore * 86400000); %>
+                <tr>
+                  <td><strong><%= p.label %></strong></td>
+                  <td><%= formatDate(p.start_date) %> to <%= formatDate(p.end_date) %></td>
+                  <td><%= formatDate(blockFrom) %></td>
+                  <td>
+                    <details class="confirm">
+                      <summary class="btn btn-danger btn-sm">Remove<span class="visually-hidden"> <%= p.label %></span></summary>
+                      <form method="post" action="/saso/exams/<%= p.id %>/delete" class="confirm-box">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <p>Activities may be scheduled on these dates again.</p>
+                        <button type="submit" class="btn btn-danger btn-sm">Yes, remove</button>
+                      </form>
+                    </details>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+    <aside class="split-aside">
+      <div class="card">
+        <h2>Add exams</h2>
+        <%- include('../partials/form-errors') %>
+        <form method="post" action="/saso/exams" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field">
+            <label for="label">Name</label>
+            <input type="text" id="label" name="label" value="<%= old.label || '' %>" maxlength="60" placeholder="First semester midterms" required>
+          </div>
+          <div class="form-field">
+            <label for="start_date">First day</label>
+            <input type="date" id="start_date" name="start_date" value="<%= old.start_date || '' %>" required>
+          </div>
+          <div class="form-field">
+            <label for="end_date">Last day</label>
+            <input type="date" id="end_date" name="end_date" value="<%= old.end_date || '' %>" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>

@@ -31,6 +31,8 @@ const MUTATIONS = [
     'C78: SASO can cancel an accreditation that was never approved'],
   ['routes/sasoTransition.js', 'if (![years.current, years.next].includes(year)) {', 'if (false) {',
     'C80: SASO can name officers for any school year, not only this one or the next'],
+  ['routes/sasoTransition.js', "if (String(req.body.school_year ?? '') !== years.next) {", 'if (false) {',
+    'C81: the SASO head can jump to any school year, skipping one'],
   ['models/collegeModel.js', 'if (user.college !== org.college) return', 'if (false) return',
     'C75: a student of another college can join a college organization'],
   ['models/orgMemberModel.js', "WHERE id = ? AND org_id = ? AND status = 'pending' AND ? <> 'president'", "WHERE id = ? AND org_id = ? AND status = 'pending'",

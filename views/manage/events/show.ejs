@@ -39,8 +39,38 @@
 
       <article class="card section-gap">
         <h2>Description</h2>
+        <p class="meta"><span class="tag"><%= (activityTypes[e.activity_type] || activityTypes.on_campus).label %></span></p>
         <p class="keep-lines prose"><%= e.description %></p>
       </article>
+
+      <%# C86: the documents SASO needs (Student Handbook Appendix IV); every officer may upload %>
+      <% if (locals.docChecklist) { %>
+      <section class="card section-gap" id="documents" aria-labelledby="docs-title">
+        <h2 id="docs-title">Required documents (<%= docChecklist.items.length - docChecklist.missing %> of <%= docChecklist.items.length %>)</h2>
+        <% if (locals.lateWarning) { %><p class="alert alert-warning" role="note"><%= lateWarning %></p><% } %>
+        <%- include('../../partials/form-errors', { errors: locals.docErrors || [] }) %>
+        <ul class="doc-list">
+          <% docChecklist.items.forEach((d) => { %>
+            <li class="doc-row">
+              <div class="doc-head">
+                <span class="doc-name"><%= d.label %></span>
+                <span class="doc-tag doc-tag-<%= d.file ? 'uploaded' : 'missing' %>"><%= d.file ? 'Uploaded' : 'Missing' %></span>
+              </div>
+              <p class="meta"><%= d.hint %><% if (d.file) { %> &middot; <a class="text-link" href="/manage/events/<%= e.id %>/documents/<%= d.key %>" target="_blank" rel="noopener">View <%= d.file.file_type.toUpperCase() %></a><% } %></p>
+              <% if (['draft', 'pending', 'saso_review'].includes(e.status)) { %>
+                <form class="inline-form" method="post" action="/manage/events/<%= e.id %>/documents/<%= d.key %>" enctype="multipart/form-data" novalidate>
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <label for="doc-<%= d.key %>" class="visually-hidden"><%= d.label %>: PDF, JPG or PNG</label>
+                  <input type="file" id="doc-<%= d.key %>" name="file" accept=".pdf,.jpg,.jpeg,.png">
+                  <button type="submit" class="btn btn-secondary btn-sm"><%= d.file ? 'Replace' : 'Upload' %></button>
+                </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="hint">PDF, JPG or PNG, up to 10 MB each. SASO approves the activity only when every document is in.</p>
+      </section>
+      <% } %>
 
       <% if (e.status === 'completed') { %>
         <section class="card">
@@ -130,6 +160,10 @@
           <p class="muted">Still a draft.</p>
         <% } %>
 
+        <%# C88a: the server refuses too; this explains it before anyone clicks %>
+        <% if (locals.notAccredited) { %>
+          <p class="alert alert-warning" role="note"><%= notAccredited %></p>
+        <% } %>
         <% if (e.status === 'pending' && canReview) { %>
           <form method="post" action="/manage/events/<%= e.id %>/approve">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">

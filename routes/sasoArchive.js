@@ -5,6 +5,7 @@ const archiveModel = require('../models/archiveModel');
 const auditModel = require('../models/auditModel');
 const { requireRole } = require('../middleware/auth');
 
+const orgMemberModel = require('../models/orgMemberModel');   // C81: officers of a past year
 const router = express.Router();
 const YEAR = /^(\d{4})-(\d{4})$/;
 
@@ -48,11 +49,19 @@ router.post('/close', requireRole('saso_admin'), async (req, res, next) => {
 router.get('/:year', async (req, res, next) => {
   try {
     const schoolYear = req.params.year;
-    if (!YEAR.test(schoolYear) || !(await archiveModel.isClosed(schoolYear))) {
+    // C81: any school year that has ended can be read (closed or not); the current and future ones are 404
+    const closed = YEAR.test(schoolYear) && await archiveModel.isClosed(schoolYear);
+    if (!closed && !isPastYear(schoolYear, req.app.locals.schoolYearOf())) {
       return res.status(404).render('errors/404', { title: 'Page not found' });
     }
     const data = await archiveModel.findYear(schoolYear);
-    res.render('saso/archive/year', { title: `Archive ${schoolYear}`, schoolYear, data });
+    // C81: each organization's officers that year, grouped by organization
+    const officersByOrg = new Map();
+    for (const o of await orgMemberModel.listAllOfficersForYear(schoolYear)) {
+      if (!officersByOrg.has(o.org_id)) officersByOrg.set(o.org_id, { acronym: o.acronym, name: o.org_name, org: o, officers: [] });
+      officersByOrg.get(o.org_id).officers.push(o);
+    }
+    res.render('saso/archive/year', { title: `Archive ${schoolYear}`, schoolYear, data, closed, orgs: [...officersByOrg.values()] });
   } catch (err) {
     next(err);
   }

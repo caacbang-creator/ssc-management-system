@@ -1,6 +1,6 @@
 // Workflows with their exception paths: membership, SASO review, accreditation, validation.
 // These change records, so the test database is rebuilt first.
-const { pool, visitor, login, post, one, resetDatabase } = require('./helpers');
+const { pool, visitor, login, post, one, resetDatabase, completeEventDocuments } = require('./helpers');
 
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
@@ -46,6 +46,7 @@ describe('activity proposal: organization -> SASO moderator -> SASO head (C35)',
   });
   it('C74: the SASO head approves directly, without a moderator: published and public', async () => {
     expect((await one('SELECT saso_endorsed_by FROM events WHERE id = ?', [eventId])).saso_endorsed_by).toBeNull();
+    await completeEventDocuments(eventId);   // C86: SASO approves only with every document
     expect((await post(await login('sasoAdmin'), `/saso/reviews/events/${eventId}/approve`)).status).toBe(303);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('published');
     expect((await (await visitor()).get(`/events/${eventId}`)).status).toBe(200);

@@ -24,6 +24,15 @@
           <% }) %>
         </ul>
       <% } %>
+      <%# C81: a year that ended but is not closed is readable here too (its officers, reports, accreditations) %>
+      <% if (closable.length > 0) { %>
+        <h2 class="section-gap">Ended, not closed yet</h2>
+        <ul class="plain-list">
+          <% closable.forEach((y) => { %>
+            <li><a href="/saso/archive/<%= y %>"><%= y %></a> <span class="meta">&middot; still open for late reports</span></li>
+          <% }) %>
+        </ul>
+      <% } %>
     </section>
 
     <% if (currentUser.role === 'saso_admin') { %>

@@ -5,7 +5,7 @@
   <a class="back-link" href="/saso/archive"><span aria-hidden="true">&larr;</span> Archive</a>
   <div class="page-heading">
     <div>
-      <p class="eyebrow">Closed &middot; read-only</p>
+      <p class="eyebrow"><%= closed ? 'Closed · read-only' : 'Ended · not closed yet' %></p>
       <h1>School year <%= schoolYear %></h1>
       <p class="page-lead"><%= data.members %> active memberships &middot; <%= data.events.total %> public events, <%= data.events.completed %> completed</p>
     </div>
@@ -37,6 +37,28 @@
       <% } %>
     </section>
   </div>
+
+  <%# C81: who led each organization that year %>
+  <section class="section-gap" aria-labelledby="officers-title">
+    <div class="section-heading"><h2 id="officers-title">Officers in <%= schoolYear %></h2></div>
+    <% if (orgs.length === 0) { %>
+      <div class="card empty-state"><p>No officers were recorded for <%= schoolYear %>.</p></div>
+    <% } else { %>
+      <div class="card-grid-2">
+        <% orgs.forEach((g) => { %>
+          <section class="card" aria-label="<%= g.acronym %> officers">
+            <h3><%= g.acronym %> <span class="meta">&middot; <%= g.name %></span></h3>
+            <dl class="details">
+              <% g.officers.forEach((o) => { %>
+                <dt><%= positionTitle(o.position, g.org) %></dt>
+                <dd><%= o.first_name %> <%= o.last_name %></dd>
+              <% }) %>
+            </dl>
+          </section>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
 </main>
 
 <%- include('../../partials/foot') %>

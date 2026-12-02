@@ -58,6 +58,7 @@ const formRoutes = require('./routes/forms');
 const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
 const sasoTransitionRoutes = require('./routes/sasoTransition');   // C80
+const sasoExamRoutes = require('./routes/sasoExams');               // C86
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
 const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
@@ -137,6 +138,7 @@ const GOVERNOR_TITLES = { president: 'Governor', vp_internal: 'Vice-Governor for
 // C75: names of a college and a program for the views
 const collegeModel = require('./models/collegeModel');
 app.locals.collegeName = collegeModel.collegeName;
+app.locals.activityTypes = require('./models/eventDocumentModel').TYPES;   // C86
 app.locals.programName = collegeModel.programName;
 app.locals.positionTitle = (position, org) => {
   const id = org ? (org.org_id ?? org.id) : null;
@@ -245,6 +247,16 @@ app.use(session({
 // CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
 app.locals.csrfToken = '';   // fallback for a page rendered before the session exists
 app.use(csrfToken);
+// C82: the DAGITAB intro (CSS only) plays once per visit: on the first page a browser opens in a
+// session, never again until the session ends. File downloads do not use up the intro.
+app.use((req, res, next) => {
+  res.locals.showIntro = false;
+  if (req.method === 'GET' && !req.session.introShown && req.accepts('html') && !/\/file|\.pdf$|\/data$/.test(req.path)) {
+    res.locals.showIntro = true;
+    req.session.introShown = true;
+  }
+  next();
+});
 app.use(require('./middleware/recaptcha').recaptchaLocals);   // C73: shows the robot check when keys are set
 app.use(verifyCsrf);
 
@@ -260,6 +272,8 @@ app.use((req, res, next) => {
   next();
 });
 
+// C81: the school year the SASO head started (one small query per request, so every page agrees)
+app.use(require('./models/schoolYearModel').refreshMiddleware);
 app.use(loadUser);
 
 // Officers get a left sidebar with their tools on My dashboard and the officer pages
@@ -358,6 +372,7 @@ app.use('/saso/statistics', sasoStaff, sasoStatisticsRoutes);   // statistics, r
 app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
+app.use('/saso/exams', sasoStaff, sasoExamRoutes);   // C86: no activities during exams or the week before
 app.use('/saso/new-year', sasoStaff, sasoTransitionRoutes);   // C80: year-end hand-over; changes: SASO head only (inside)
 app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
 app.use('/saso/report', sasoStaff, sasoReportRoutes);   // SASO head and moderators (C62)

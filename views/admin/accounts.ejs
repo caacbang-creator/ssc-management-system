@@ -58,7 +58,12 @@
     <form method="get" action="/admin/accounts" class="card org-search" role="search">
       <div class="form-field">
         <label for="q">Name, e-mail or student number</label>
-        <input type="search" id="q" name="q" maxlength="80" value="<%= q %>">
+        <input type="search" id="q" name="q" maxlength="80" value="<%= q %>" list="account-suggestions" autocomplete="off"
+          data-live-filter="#account-rows > tr">
+        <%# C84: suggests the accounts listed below while typing %>
+        <datalist id="account-suggestions">
+          <% (results || []).forEach((u) => { %><option value="<%= u.student_no || u.email %>"><%= u.first_name %> <%= u.last_name %></option><% }) %>
+        </datalist>
       </div>
       <button type="submit" class="btn btn-secondary">Search</button>
     </form>
@@ -70,7 +75,7 @@
         <div class="card table-wrap section-gap">
           <table>
             <thead><tr><th scope="col">Name</th><th scope="col">E-mail</th><th scope="col">Student number</th><th scope="col">Account</th><th scope="col">Action</th></tr></thead>
-            <tbody>
+            <tbody id="account-rows">
               <% results.forEach((u) => { %>
                 <tr>
                   <td><%= u.first_name %> <%= u.last_name %></td>

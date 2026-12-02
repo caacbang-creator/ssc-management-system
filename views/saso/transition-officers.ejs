@@ -1,0 +1,38 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C81: SASO (head or staff) enters one organization's newly elected officers for one school year.
+    An empty box changes nothing; the server checks every student number again. %>
+<main id="main" class="container form-page">
+  <a class="back-link" href="/saso/new-year?year=<%= year %>"><span aria-hidden="true">&larr;</span> New school year</a>
+  <section class="card">
+    <p class="eyebrow"><%= org.acronym %> &middot; school year <%= year %></p>
+    <h1>Elected officers</h1>
+    <p class="muted">
+      Type each officer's student number. Leave a box empty to keep it as it is.
+      <% if (org.college) { %>Only <%= org.college %> students can be officers of <%= org.acronym %>.<% } %>
+      <% if (year === years.next) { %>They get their officer pages when <%= year %> starts.<% } %>
+    </p>
+    <%- include('../partials/form-errors') %>
+    <form method="post" action="/saso/new-year/<%= org.id %>/officers" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="year" value="<%= year %>">
+      <div class="officer-grid">
+        <% positions.forEach((p) => { %>
+          <div class="form-field">
+            <label for="pos-<%= p %>"><%= positionTitle(p, org) %></label>
+            <input type="text" id="pos-<%= p %>" name="<%= p %>" value="<%= old[p] || '' %>" maxlength="20"
+              placeholder="Student number" autocomplete="off">
+          </div>
+        <% }) %>
+      </div>
+      <div class="form-actions">
+        <a class="btn btn-secondary" href="/saso/new-year?year=<%= year %>">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save officers</button>
+      </div>
+    </form>
+    <p class="hint">Whoever held a position in <%= year %> before becomes a member of <%= org.acronym %>. Each student is notified.</p>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

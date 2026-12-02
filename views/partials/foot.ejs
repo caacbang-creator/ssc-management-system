@@ -56,5 +56,8 @@
   </footer>
   <%# Light / dark switch, fixed in the lower-right corner (C54) %>
   <%- include('theme-toggle') %>
+  <%# C85: small enhancements (pop-ups, live search, loading skeleton). Every page works without it. %>
+  <div class="page-skeleton" aria-hidden="true"><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span><span class="sk-grid"><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card"></span></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div>
+  <script src="/js/app.js" defer></script>
 </body>
 </html>

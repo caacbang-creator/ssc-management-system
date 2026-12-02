@@ -140,7 +140,11 @@ describe('archive (FR-ARC-01)', () => {
     const staff = await login('sasoModerator');
     expect((await staff.get('/saso/archive/2025-2026')).text).toContain('Last year draft');
     expect((await post(staff, '/saso/archive/close', { school_year: '2024-2025' })).status).toBe(403);
-    expect((await staff.get('/saso/archive/2024-2025')).status).toBe(404);
+    // C81: a year that ended but is not closed is readable too; a future year is not
+    const open = await staff.get('/saso/archive/2024-2025');
+    expect(open.status).toBe(200);
+    expect(open.text).toContain('not closed yet');
+    expect((await staff.get('/saso/archive/2099-2100')).status).toBe(404);
   });
 });
 

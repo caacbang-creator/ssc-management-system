@@ -70,6 +70,10 @@
           <dd><%= formatTime(event.start_time) %><% if (event.end_time) { %> &ndash; <%= formatTime(event.end_time) %><% } %></dd>
           <dt>Venue</dt>
           <dd><%= event.venue || 'Venue to be announced' %></dd>
+          <% if (activityTypes[event.activity_type]) { %>
+            <dt>Kind</dt>
+            <dd><%= activityTypes[event.activity_type].label %></dd>
+          <% } %>
           <% if (event.status === 'published') { %>
             <dt>Spots</dt>
             <dd><%= unlimited ? 'No limit' : (spotsLeft > 0 ? spotsLeft + ' of ' + event.capacity + ' left' : 'Full') %></dd>
@@ -124,6 +128,9 @@
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="btn btn-secondary btn-sm">Leave the waitlist</button>
           </form>
+        <% } else if (currentUser && participant && participant.missing.length > 0) { %>
+          <%# C87: the server refuses too; this only explains why %>
+          <p class="hint">Upload your <%= participant.missing.map((m) => m.label.toLowerCase()).join(' and ') %> below before you register.</p>
         <% } else if (spotsLeft <= 0) { %>
           <p class="muted">This event is full<%= waitCount > 0 ? `, and ${waitCount} ${waitCount === 1 ? 'student is' : 'students are'} waiting` : '' %>.</p>
           <% if (currentUser) { %>
@@ -143,6 +150,61 @@
           </form>
         <% } %>
       </div>
+
+      <%# C87 / C87b: what each student hands in for off-campus, overnight, outreach and field trips
+          (Student Handbook ch. 6, 3f): the parent's permit and a medical certificate %>
+      <% if (participant && event.status === 'published' && isOpen) { %>
+        <section class="card section-gap" id="before-you-register" aria-labelledby="docs-title">
+          <h2 id="docs-title">Before you register</h2>
+          <% if (!currentUser) { %>
+            <p class="muted">This activity needs a permit signed by your parent or guardian and a medical certificate. Log in to upload them.</p>
+          <% } else { %>
+            <p class="hint">The Student Handbook requires these for this kind of activity. Only you, the organizing officers and SASO can open them.</p>
+            <ul class="doc-list">
+              <% participant.items.forEach((item) => { %>
+                <% const failed = docErrors && docErrors.kind === item.kind; %>
+                <li class="doc-row">
+                  <div class="doc-head">
+                    <span class="doc-name"><%= item.label %></span>
+                    <span class="doc-tag doc-tag-<%= item.doc ? 'uploaded' : 'missing' %>"><%= item.doc ? 'On file' : 'Missing' %></span>
+                  </div>
+                  <% if (item.doc) { %>
+                    <p class="meta"><%= item.doc.event_id === null ? 'Semestral, ' + participant.termLabel : 'For this activity' %>
+                      &middot; <a class="text-link" href="/events/<%= event.id %>/documents/<%= item.slug %>" target="_blank" rel="noopener">View<span class="visually-hidden"> my <%= item.label.toLowerCase() %></span></a></p>
+                  <% } else { %>
+                    <p class="meta"><%= item.hint %></p>
+                  <% } %>
+                  <% if (!registered) { %>
+                    <details class="doc-upload-box"<% if (!item.doc || failed) { %> open<% } %>>
+                      <summary><%= item.doc ? 'Replace' : 'Upload' %><span class="visually-hidden"> <%= item.label.toLowerCase() %></span></summary>
+                      <% if (failed) { %><%- include('../partials/form-errors', { errors: docErrors.errors }) %><% } %>
+                      <form method="post" action="/events/<%= event.id %>/documents/<%= item.slug %>" enctype="multipart/form-data" novalidate>
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <fieldset class="form-field choice-group">
+                          <legend>It covers</legend>
+                          <div class="form-check">
+                            <input type="radio" id="<%= item.slug %>-activity" name="scope" value="activity" checked>
+                            <label for="<%= item.slug %>-activity">This activity only</label>
+                          </div>
+                          <div class="form-check">
+                            <input type="radio" id="<%= item.slug %>-semester" name="scope" value="semester">
+                            <label for="<%= item.slug %>-semester">Every activity of the <%= participant.termLabel %></label>
+                          </div>
+                        </fieldset>
+                        <div class="form-field">
+                          <label for="<%= item.slug %>-file"><%= item.label %> (PDF, JPG or PNG, up to 10 MB)</label>
+                          <input type="file" id="<%= item.slug %>-file" name="file" accept="application/pdf,image/jpeg,image/png" required>
+                        </div>
+                        <button type="submit" class="btn btn-secondary btn-sm">Upload</button>
+                      </form>
+                    </details>
+                  <% } %>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </section>
+      <% } %>
     </aside>
   </div>
 </main>

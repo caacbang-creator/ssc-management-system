@@ -100,7 +100,7 @@ async function listCompleted(orgId = null) {
 async function findPublicById(id) {
   const [rows] = await pool.query(
     `SELECT e.id, e.title, e.description, e.venue, e.event_date, e.start_time, e.end_time,
-            e.capacity, e.documentation, e.status, ${ORG_COLUMNS}, ${REGISTERED_COUNT}, ${PARTNER_LABEL_SQL},
+            e.capacity, e.documentation, e.status, e.activity_type, ${ORG_COLUMNS}, ${REGISTERED_COUNT}, ${PARTNER_LABEL_SQL},
             e.attendance_code IS NOT NULL AS attendance_open
      FROM events e
      JOIN organizations o ON o.id = e.org_id
@@ -201,7 +201,8 @@ async function listForManage(orgId, status) {
 
 async function findById(orgId, id) {
   const [rows] = await pool.query(
-    `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.venue, e.venue_id, e.event_date, e.start_time, e.end_time,
+    `SELECT e.id, e.org_id, e.created_by, e.title, e.description, e.activity_type, e.sent_to_saso_at,
+            e.venue, e.venue_id, e.event_date, e.start_time, e.end_time,
             e.capacity, e.documentation, e.actual_attendance, e.report_submitted_at,
             e.report_review, e.report_saso_remarks, e.report_reviewed_at,
             e.status, e.review_remarks, e.published_at,
@@ -231,10 +232,10 @@ async function listPastForOrg(orgId) {
 
 async function create(orgId, event, userId) {
   const [result] = await pool.query(
-    `INSERT INTO events (org_id, title, description, venue, venue_id, event_date, start_time, end_time, capacity,
+    `INSERT INTO events (org_id, title, description, activity_type, venue, venue_id, event_date, start_time, end_time, capacity,
        status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
-    [orgId, event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    [orgId, event.title, event.description, event.activityType || 'on_campus', event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, userId]
   );
   return result.insertId;
@@ -243,9 +244,9 @@ async function create(orgId, event, userId) {
 async function updateDraft(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
-     SET title = ?, description = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?
+     SET title = ?, description = ?, activity_type = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?
      WHERE id = ? AND org_id = ? AND status = 'draft'`,
-    [event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
+    [event.title, event.description, event.activityType || 'on_campus', event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
@@ -256,10 +257,10 @@ async function updateDraft(orgId, id, event) {
 async function updatePublished(orgId, id, event) {
   const [result] = await pool.query(
     `UPDATE events
-     SET title = ?, description = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?,
+     SET title = ?, description = ?, activity_type = ?, venue = ?, venue_id = ?, event_date = ?, start_time = ?, end_time = ?, capacity = ?,
          status = 'pending', review_remarks = NULL
      WHERE id = ? AND org_id = ? AND status = 'published'`,
-    [event.title, event.description, event.venue, event.venueId, event.eventDate, event.startTime,
+    [event.title, event.description, event.activityType || 'on_campus', event.venue, event.venueId, event.eventDate, event.startTime,
       event.endTime, event.capacity, id, orgId]
   );
   return result.affectedRows;
@@ -318,7 +319,7 @@ async function submit(orgId, id) {
 async function approve(orgId, id, reviewerId) {
   const [result] = await pool.query(
     `UPDATE events
-     SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL
+     SET status = 'saso_review', reviewed_by = ?, review_remarks = NULL, saso_endorsed_by = NULL, sent_to_saso_at = NOW()
      WHERE id = ? AND org_id = ? AND status = 'pending'
        AND NOT EXISTS (SELECT 1 FROM event_partners p WHERE p.event_id = events.id AND p.status = 'invited')`,
     [reviewerId, id, orgId]
@@ -430,7 +431,7 @@ async function verifyReport(id, userId) {
 // event id returns no rows, even if a route forgot to check the event first.
 async function listRegistrants(orgId, eventId) {
   const [rows] = await pool.query(
-    `SELECT u.student_no, u.first_name, u.last_name, u.email, r.registered_at,
+    `SELECT r.user_id, u.student_no, u.first_name, u.last_name, u.email, r.registered_at,
             EXISTS (SELECT 1 FROM event_attendance a WHERE a.event_id = r.event_id AND a.user_id = r.user_id) AS attended
      FROM event_registrations r
      JOIN users u ON u.id = r.user_id
