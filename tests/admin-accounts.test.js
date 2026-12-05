@@ -1,5 +1,6 @@
-// C100: the superadmin edits any account's details, and deletes an account only while it is unused.
-const { pool, login, post, one, resetDatabase, ACCOUNTS } = require('./helpers');
+// C100 / C102: the superadmin edits any account's details and deletes accounts (removed if unused, erased if it has records).
+const { pool, login, visitor, post, one, resetDatabase, ACCOUNTS, PASSWORD } = require('./helpers');
+const userModel = require('../models/userModel');
 
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
@@ -84,15 +85,36 @@ describe('C100: delete an account (only while unused)', () => {
     expect(log.details).toBe('student: Test Unused');
   });
 
-  it('an account with records is kept; the page lists why and offers Lock instead', async () => {
-    const student = await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.sscPresident]);
+  it('C102: an account WITH records is erased: no login, no personal data, records kept as "Deleted account"', async () => {
+    const user = await one('SELECT id, student_no FROM users WHERE email = ?', [ACCOUNTS.sscPresident]);
+    const [[before]] = await pool.query('SELECT COUNT(*) AS n FROM org_members WHERE user_id = ?', [user.id]);
+    const recordsBefore = (await userModel.deleteBlockers(user.id)).filter((b) => b.table !== 'org_members');
+    expect(recordsBefore.length).toBeGreaterThan(0);
     const admin = await login('superadmin');
-    const page = await admin.get(`/admin/accounts/${student.id}/edit`);
-    expect(page.text).toContain('Lock it instead');
-    expect(page.text).not.toContain('Yes, delete');
-    const res = await post(admin, `/admin/accounts/${student.id}/delete`);
+    const page = await admin.get(`/admin/accounts/${user.id}/edit`);
+    expect(page.text).toContain('erases the person');
+    expect(page.text).toContain('Yes, delete');
+    const res = await post(admin, `/admin/accounts/${user.id}/delete`);
     expect(res.status).toBe(303);
-    expect(await one('SELECT id FROM users WHERE id = ?', [student.id])).toBeTruthy();
+
+    const row = await one('SELECT first_name, last_name, email, student_no, is_active, college, deleted_at FROM users WHERE id = ?', [user.id]);
+    expect(row).toMatchObject({ first_name: 'Deleted', last_name: 'account', email: `deleted-${user.id}@deleted.invalid`, student_no: null, is_active: 0, college: null });
+    expect(row.deleted_at).not.toBeNull();
+    // the records stay, pointing to the erased row
+    const recordsAfter = (await userModel.deleteBlockers(user.id)).filter((b) => b.table !== 'org_members');
+    expect(recordsAfter).toEqual(recordsBefore);
+    // this year's memberships end; earlier years stay as history
+    const [[after]] = await pool.query('SELECT COUNT(*) AS n FROM org_members WHERE user_id = ?', [user.id]);
+    expect(after.n).toBeLessThan(before.n);
+    // the old login no longer works, and the account is gone from the superadmin's pages
+    const v = await visitor();
+    const attempt = await v.post('/login').type('form').send({ email: ACCOUNTS.sscPresident, password: PASSWORD, _csrf: v.csrf });
+    expect(attempt.headers.location || '').not.toBe('/dashboard');
+    expect((await admin.get(`/admin/accounts/${user.id}/edit`)).status).toBe(404);
+    expect((await post(admin, `/admin/accounts/${user.id}/unlock`)).status).toBe(404);
+    expect((await admin.get(`/admin/accounts?q=${user.student_no}`)).text).not.toContain(`/admin/accounts/${user.id}/edit`);
+    const log = await one("SELECT details FROM audit_log WHERE action = 'account.delete' AND target_id = ?", [user.id]);
+    expect(log.details).toContain('(records kept)');
   });
 
   it('the superadmin cannot delete their own account', async () => {

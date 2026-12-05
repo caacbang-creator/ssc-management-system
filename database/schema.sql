@@ -106,6 +106,9 @@ CREATE TABLE users (
   two_factor TINYINT(1) NOT NULL DEFAULT 1,
   -- C98: when this account first logged in and was shown the DAGITAB story page (/welcome); NULL = not yet
   welcome_seen_at DATETIME NULL,
+  -- C102: when the superadmin deleted this account while it had records. The login and every personal detail
+  -- are erased (the row shows "Deleted account"); the records it made stay, so history stays true.
+  deleted_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),

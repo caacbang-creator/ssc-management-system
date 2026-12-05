@@ -3,6 +3,8 @@
 // no route here that reads or changes an organization's records (separation of duties).
 const express = require('express');
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+const { schoolYearOf } = require('../models/orgMemberModel');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
 const { destroyUserSessions, countByUser } = require('../models/sessionModel');
@@ -24,6 +26,12 @@ function parseId(value) {
 
 const STUDENT_LIST_SIZE = 100;
 const BYPASS_MINUTES = 30;   // C92: how long a "sign in once without a code" allowance lasts
+
+// An account the superadmin can act on: it exists and was not deleted (C102). A deleted one is a 404.
+async function findTarget(id) {
+  const target = id ? await userModel.findAnyById(id) : null;
+  return target && !target.deleted_at ? target : null;
+}
 
 function notFound(res) {
   return res.status(404).render('errors/404', { title: 'Page not found' });
@@ -88,7 +96,7 @@ router.post('/accounts/:id/role', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     const role = String(req.body.role ?? '').trim();
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     if (!OFFICE_ROLES.includes(role)) {
       req.session.flash = { type: 'error', message: 'Choose a role from the list.' };
@@ -136,7 +144,7 @@ async function renderEdit(res, status, target, old, errors) {
 router.get('/accounts/:id/edit', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     const old = { firstName: target.first_name, lastName: target.last_name, email: target.email, studentNo: target.student_no || '' };
     await renderEdit(res, 200, target, old, []);
@@ -148,7 +156,7 @@ router.get('/accounts/:id/edit', async (req, res, next) => {
 router.post('/accounts/:id', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     const isStudent = target.role === 'student';
     const old = {
@@ -198,32 +206,39 @@ router.post('/accounts/:id', async (req, res, next) => {
   }
 });
 
-// Delete: only an UNUSED account (C100). An account with records is kept, so the history of who did what stays
-// true; the page offers Lock instead. Your own account and the last superadmin can never be deleted.
+// Delete any account (C100, C102). Unused: removed for good. With records: erased (login and personal details
+// wiped, shown as "Deleted account"), so the records other people rely on stay true (userModel.deleteAccount).
+// Your own account and the last superadmin can never be deleted.
 router.post('/accounts/:id/delete', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     if (target.id === req.user.id) {
       req.session.flash = { type: 'error', message: 'You cannot delete your own account.' };
       return res.redirect(303, `/admin/accounts/${id}/edit`);
     }
-    const outcome = await userModel.deleteUnusedAccount(id);
+    // A password nobody knows (random, never shown or kept), so the erased row can never be signed in to
+    const unusableHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+    const outcome = await userModel.deleteAccount(id, { unusableHash, schoolYear: schoolYearOf() });
     if (outcome === 'not_found') return notFound(res);
-    if (outcome !== 'deleted') {
-      req.session.flash = {
-        type: 'error',
-        message: outcome === 'in_use'
-          ? `${target.first_name} ${target.last_name}'s account has records, so it was not deleted. Lock it instead.`
-          : 'Not deleted: the last active superadmin must stay.'
-      };
+    if (outcome === 'last_superadmin') {
+      req.session.flash = { type: 'error', message: 'Not deleted: the last active superadmin must stay.' };
       return res.redirect(303, `/admin/accounts/${id}/edit`);
     }
-    // The log keeps who was deleted (name and role), because the account row is gone
-    await auditModel.record(req, 'account.delete', { targetType: 'user', targetId: id, details: `${target.role}: ${target.first_name} ${target.last_name}` });
+    // The log keeps who was deleted (role and name), because the account no longer shows it
+    await auditModel.record(req, 'account.delete', {
+      targetType: 'user',
+      targetId: id,
+      details: `${target.role}: ${target.first_name} ${target.last_name}${outcome === 'erased' ? ' (records kept)' : ''}`
+    });
     await destroyUserSessions(id);   // signed out everywhere at once
-    req.session.flash = { type: 'success', message: `${target.first_name} ${target.last_name}'s account was deleted.` };
+    req.session.flash = {
+      type: 'success',
+      message: outcome === 'erased'
+        ? `${target.first_name} ${target.last_name}'s account was deleted. Their records stay, shown as "Deleted account".`
+        : `${target.first_name} ${target.last_name}'s account was deleted.`
+    };
     res.redirect(303, '/admin/accounts');
   } catch (err) {
     next(err);
@@ -234,7 +249,7 @@ router.post('/accounts/:id/delete', async (req, res, next) => {
 async function setActive(req, res, next, active) {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     if (target.id === req.user.id) {
       req.session.flash = { type: 'error', message: 'You cannot lock your own account.' };
@@ -261,7 +276,7 @@ async function setActive(req, res, next, active) {
 router.post('/accounts/:id/allow-login', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     const back = String(req.body.q ?? '').trim().slice(0, 80);
     const backUrl = back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts';
@@ -285,7 +300,7 @@ router.post('/accounts/:id/allow-login', async (req, res, next) => {
 router.post('/accounts/:id/sign-out', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const target = id ? await userModel.findAnyById(id) : null;
+    const target = await findTarget(id);
     if (!target) return notFound(res);
     const back = String(req.body.q ?? '').trim().slice(0, 80);
     const backUrl = back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts';

@@ -6,14 +6,22 @@
   // SASO's menu (C46): only what belongs to every organization. One organization's News, Events,
   // Documents (and the SSC's Concerns and Services) are in that organization's own bar (org-nav.ejs).
   const org = locals.publicOrg || null;
-  // Logged in, the site opens on My dashboard (app.js), so "Home" is shown to visitors only
-  const links = [
-    ...(user ? [] : [{ href: '/', label: 'Home' }]),
-    { href: '/orgs', label: 'Organizations', inOrg: true },
-    { href: '/calendar', label: 'Calendar' },
-    { href: '/concerns', label: 'Concerns' },   // every council's (C52)
-    { href: '/forms', label: 'SASO forms' }
-  ];
+  // Logged in, the site opens on My dashboard (app.js), so "Home" is shown to visitors only.
+  // C102: a visitor gets only what matters before signing in: Home, Organizations, Calendar and About DAGITAB.
+  // Concerns and SASO forms (for people already in an organization) stay on the front page and in the footer.
+  const links = user
+    ? [
+      { href: '/orgs', label: 'Organizations', inOrg: true },
+      { href: '/calendar', label: 'Calendar' },
+      { href: '/concerns', label: 'Concerns' },   // every council's (C52)
+      { href: '/forms', label: 'SASO forms' }
+    ]
+    : [
+      { href: '/', label: 'Home' },
+      { href: '/orgs', label: 'Organizations', inOrg: true },
+      { href: '/calendar', label: 'Calendar' },
+      { href: '/welcome', label: 'About DAGITAB' }
+    ];
   // A section stays underlined on its inner pages too (e.g. /events/3 keeps "Events" active)
   const isActive = (href) => href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
   // Inside an organization's pages, "Organizations" stays underlined
