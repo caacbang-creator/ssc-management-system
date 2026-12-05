@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<%# C100: the superadmin corrects an account's details, and deletes it while it is still unused. %>
+<%# C100 / C102: the superadmin corrects an account's details, and deletes it (removed if unused, erased if it has records). %>
 <main id="main" class="container form-page">
   <a class="back-link" href="/admin/accounts"><span aria-hidden="true">&larr;</span> Accounts</a>
   <section class="card">
@@ -47,22 +47,27 @@
     <h2 id="delete-title">Delete this account</h2>
     <% if (isSelf) { %>
       <p class="muted">You cannot delete your own account.</p>
-    <% } else if (blockers.length > 0) { %>
-      <p>This account has records, so it cannot be deleted: the history of who did what must stay true.
-        <strong>Lock it instead</strong> on the Accounts page; a locked account cannot sign in.</p>
-      <ul class="plain-list">
-        <% blockers.forEach((b) => { %>
-          <li><%= b.label %>: <%= b.count %></li>
-        <% }) %>
-      </ul>
     <% } else { %>
-      <p>This account has no records yet (for example, one made by mistake), so it can be deleted. Its notifications
-        and sign-in devices go with it; the audit log keeps who deleted it.</p>
+      <% if (blockers.length > 0) { %>
+        <p>This account has records. Deleting it <strong>erases the person</strong>: they can never sign in again, and
+          their name, e-mail, student number and school details are wiped for good. The records stay, so other people's
+          history stays true, and show <strong>"Deleted account"</strong>. Their memberships of this school year end
+          (an officer's position becomes vacant). To only stop them signing in, <strong>Lock</strong> the account instead.</p>
+        <p class="muted">Records that stay:</p>
+        <ul class="plain-list">
+          <% blockers.forEach((b) => { %>
+            <li><%= b.label %>: <%= b.count %></li>
+          <% }) %>
+        </ul>
+      <% } else { %>
+        <p>This account has no records yet (for example, one made by mistake), so it is removed completely. The audit
+          log keeps who deleted it.</p>
+      <% } %>
       <details class="confirm">
         <summary class="btn btn-danger">Delete account</summary>
         <form method="post" action="/admin/accounts/<%= target.id %>/delete" class="confirm-box">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <p><%= target.first_name %> <%= target.last_name %>'s account will be removed for good. This cannot be undone.</p>
+          <p><%= target.first_name %> <%= target.last_name %>'s account will be <%= blockers.length > 0 ? 'erased' : 'removed' %> for good. This cannot be undone.</p>
           <button type="submit" class="btn btn-danger">Yes, delete</button>
         </form>
       </details>

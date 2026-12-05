@@ -185,7 +185,7 @@ async function listStaff() {
   const [rows] = await pool.query(
     `SELECT id, first_name, last_name, email, role, is_active, created_at, email_verified_at, two_factor,
             (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
-     FROM users WHERE role <> 'student'
+     FROM users WHERE role <> 'student' AND deleted_at IS NULL
      ORDER BY FIELD(role, 'superadmin', 'saso_admin', 'saso_moderator'), last_name, first_name`
   );
   return rows;
@@ -199,7 +199,7 @@ async function search(text) {
     `SELECT id, student_no, first_name, last_name, email, role, is_active, email_verified_at, two_factor,
             (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
      FROM users
-     WHERE CONCAT(first_name, ' ', last_name) LIKE ? OR email LIKE ? OR student_no LIKE ?
+     WHERE (CONCAT(first_name, ' ', last_name) LIKE ? OR email LIKE ? OR student_no LIKE ?) AND deleted_at IS NULL
      ORDER BY last_name, first_name LIMIT 50`,
     [like, like, like]
   );
@@ -209,7 +209,7 @@ async function search(text) {
 // Any account, locked ones too (findById above skips locked accounts)
 async function findAnyById(id) {
   const [rows] = await pool.query(
-    'SELECT id, student_no, first_name, last_name, email, role, is_active FROM users WHERE id = ?',
+    'SELECT id, student_no, first_name, last_name, email, role, is_active, deleted_at FROM users WHERE id = ?',
     [id]
   );
   return rows[0] || null;
@@ -249,7 +249,7 @@ async function listStudents(limit) {
   const [rows] = await pool.query(
     `SELECT id, student_no, first_name, last_name, email, role, is_active, college, email_verified_at, two_factor,
             (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
-     FROM users WHERE role = 'student' ORDER BY created_at DESC, id DESC LIMIT ?`,
+     FROM users WHERE role = 'student' AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?`,
     [limit]
   );
   return rows;
@@ -257,7 +257,7 @@ async function listStudents(limit) {
 
 async function setActive(id, active) {
   const [result] = await pool.query(
-    `UPDATE users SET is_active = ? WHERE id = ? AND (? = 1 OR ${NOT_LAST_SUPERADMIN})`,
+    `UPDATE users SET is_active = ? WHERE id = ? AND deleted_at IS NULL AND (? = 1 OR ${NOT_LAST_SUPERADMIN})`,
     [active ? 1 : 0, id, active ? 1 : 0]
   );
   return result.affectedRows;
@@ -317,29 +317,50 @@ async function deleteBlockers(id, conn = pool) {
   return blockers;
 }
 
-// Deletes the account only if it is still unused, in one transaction. Locking the user's row first
-// (FOR UPDATE) stops anyone adding a record that points to it between the check and the delete.
-// Returns 'deleted', 'not_found', 'in_use' or 'last_superadmin'.
-async function deleteUnusedAccount(id) {
+// C100 / C102: delete an account, in one transaction. Locking the user's row first (FOR UPDATE) stops
+// anyone adding a record that points to it between the check and the change.
+//  - UNUSED (no records): the row is removed for good ('deleted').
+//  - WITH RECORDS: the account is ERASED ('erased'). A real DELETE would have to remove other people's
+//    history too (concerns and transactions are never deleted; authors and approvers are RESTRICT), so the row
+//    stays only as an anchor for those records: the login and every personal detail are wiped, it is shown as
+//    "Deleted account", it can never sign in, be unlocked or be edited again. Its personal leftovers go
+//    (notifications, devices, password resets, reminders) and its memberships of THIS school year end, so no
+//    organization keeps a ghost officer; earlier years stay as history.
+// unusableHash: a bcrypt hash of random bytes nobody knows (made in the route). schoolYear: e.g. '2026-2027'.
+// Returns 'deleted', 'erased', 'not_found' or 'last_superadmin'.
+async function deleteAccount(id, { unusableHash, schoolYear }) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    const [[user]] = await conn.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [id]);
+    const [[user]] = await conn.query('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [id]);
     if (!user) {
       await conn.rollback();
       return 'not_found';
     }
-    if ((await deleteBlockers(id, conn)).length > 0) {
-      await conn.rollback();
-      return 'in_use';
-    }
-    const [result] = await conn.query(`DELETE FROM users WHERE id = ? AND ${NOT_LAST_SUPERADMIN}`, [id]);
+    const unused = (await deleteBlockers(id, conn)).length === 0;
+    const [result] = unused
+      ? await conn.query(`DELETE FROM users WHERE id = ? AND ${NOT_LAST_SUPERADMIN}`, [id])
+      : await conn.query(
+        `UPDATE users
+         SET first_name = 'Deleted', last_name = 'account', email = CONCAT('deleted-', id, '@deleted.invalid'),
+             student_no = NULL, password_hash = ?, is_active = 0, privacy_consent_at = NULL,
+             college = NULL, program = NULL, year_level = NULL, section = NULL,
+             email_verified_at = NULL, login_bypass_until = NULL, welcome_seen_at = NULL, deleted_at = NOW()
+         WHERE id = ? AND ${NOT_LAST_SUPERADMIN}`,
+        [unusableHash, id]
+      );
     if (result.affectedRows === 0) {
       await conn.rollback();
       return 'last_superadmin';
     }
+    if (!unused) {
+      for (const table of ['notifications', 'user_devices', 'password_resets', 'reminder_log']) {
+        await conn.query(`DELETE FROM ${table} WHERE user_id = ?`, [id]);
+      }
+      await conn.query("DELETE FROM org_members WHERE user_id = ? AND school_year = ? AND status IN ('pending', 'active')", [id, schoolYear]);
+    }
     await conn.commit();
-    return 'deleted';
+    return unused ? 'deleted' : 'erased';
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -352,7 +373,7 @@ module.exports = {
   updateAccount,
   findOtherWith,
   deleteBlockers,
-  deleteUnusedAccount,
+  deleteAccount,
   markWelcomed,
   listSasoStaffIds,
   updateSettings,

@@ -17,7 +17,7 @@ async function databaseInfo() {
 async function accountCounts() {
   const [rows] = await pool.query(
     `SELECT role, COUNT(*) AS total, SUM(is_active = 0) AS locked
-     FROM users GROUP BY role
+     FROM users WHERE deleted_at IS NULL GROUP BY role
      ORDER BY FIELD(role, 'student', 'saso_moderator', 'saso_admin', 'superadmin')`
   );
   return rows.map((r) => ({ role: r.role, total: Number(r.total), locked: Number(r.locked) }));

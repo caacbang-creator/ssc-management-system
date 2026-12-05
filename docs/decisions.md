@@ -2292,3 +2292,23 @@ offered. Each one stays on the system side (C32): counts, sizes and settings, ne
 - **Deployment:** run the `site_notice` CREATE TABLE from `database/schema.sql` on the live database.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C102 — Visitor menu, and deleting an account that has records
+
+**Date:** 2026-12-06. Asked by the team.
+
+- **Visitor menu:** Home, Organizations, Calendar, **About DAGITAB** (`/welcome`), Log in, Join now. Concerns and
+  SASO forms (for people already in an organization) are still on the front page cards and in the footer; the
+  logged-in menu is unchanged.
+- **Delete, even with records** (replaces C100's "only while unused"): an unused account is still removed
+  completely. An account with records is **erased**: a real DELETE would have to remove other people's history
+  (concerns and transactions are never deleted; authors and approvers are RESTRICT), so the row stays only as an
+  anchor. Its login (random unusable password, `is_active = 0`) and every personal detail (name, e-mail,
+  student number, school details, consent and sign-in dates) are wiped; it shows "Deleted account", gets
+  `users.deleted_at`, and can never be signed in to, unlocked or edited again (404), and it leaves the account
+  lists and counts. Its notifications, devices, password resets and reminders go; its memberships of **this**
+  school year end (an officer's position becomes vacant), earlier years stay as history. One transaction with the
+  row locked; never your own account or the last superadmin. Audit: `account.delete` with "(records kept)".
+- **Deployment:** `ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL AFTER welcome_seen_at;`
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
