@@ -21,6 +21,13 @@ async function findById(id) {
   return rows[0] || null;
 }
 
+// C98: marks the DAGITAB story page as shown. True only the first time (the UPDATE changes one row), so a
+// first login is detected and recorded in one step, even if two logins happen at once.
+async function markWelcomed(id) {
+  const [result] = await pool.query('UPDATE users SET welcome_seen_at = NOW() WHERE id = ? AND welcome_seen_at IS NULL', [id]);
+  return result.affectedRows === 1;
+}
+
 // Used by login: this is the only query that reads password_hash
 async function findByEmailForLogin(email) {
   const [rows] = await pool.query(
@@ -262,7 +269,91 @@ async function listSasoStaffIds() {
   return rows.map((r) => r.id);
 }
 
+// C100: the superadmin corrects an account's name, e-mail and (students only) student number.
+// MySQL runs the SET list left to right, so email_verified_at is checked BEFORE the e-mail changes:
+// a new address shows "e-mail not confirmed yet" until the person's next sign-in code confirms it.
+async function updateAccount(id, account) {
+  const [result] = await pool.query(
+    `UPDATE users
+     SET email_verified_at = IF(email = ?, email_verified_at, NULL),
+         first_name = ?, last_name = ?, email = ?, student_no = ?
+     WHERE id = ?`,
+    [account.email, account.firstName, account.lastName, account.email, account.studentNo, id]
+  );
+  return result.affectedRows;
+}
+
+// Is this e-mail or student number already used by ANOTHER account?
+async function findOtherWith(id, email, studentNo) {
+  const [rows] = await pool.query(
+    'SELECT id, email, student_no FROM users WHERE id <> ? AND (email = ? OR (student_no IS NOT NULL AND student_no = ?))',
+    [id, email, studentNo]
+  );
+  return rows;
+}
+
+// C100: an account may be deleted only while it is UNUSED. These rows are the person's own housekeeping
+// and go with the account (CASCADE, or SET NULL for the audit log's actor): nothing anyone else relies on.
+const DELETE_WITH_ACCOUNT = ['user_devices', 'notifications', 'password_resets', 'reminder_log', 'audit_log'];
+
+// Every other table that points to users.id is read from MySQL's own catalogue (information_schema), so a
+// table added later is checked too. DEFENSE NOTE: the table and column names come from the database
+// catalogue, never from the user; the user's id is still a ? placeholder.
+async function deleteBlockers(id, conn = pool) {
+  const [refs] = await conn.query(
+    `SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.KEY_COLUMN_USAGE
+     WHERE REFERENCED_TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'users' AND REFERENCED_COLUMN_NAME = 'id'
+     ORDER BY TABLE_NAME, COLUMN_NAME`
+  );
+  const blockers = [];
+  for (const { t, c } of refs) {
+    if (DELETE_WITH_ACCOUNT.includes(t)) continue;
+    let sql = `SELECT COUNT(*) AS n FROM \`${t}\` WHERE \`${c}\` = ?`;
+    // Every student is placed in their councils at registration (C93e): a plain membership is not "use"
+    if (t === 'org_members' && c === 'user_id') sql += " AND NOT (position = 'member' AND requested_position IS NULL)";
+    const [[row]] = await conn.query(sql, [id]);
+    if (row.n > 0) blockers.push({ table: t, count: Number(row.n) });
+  }
+  return blockers;
+}
+
+// Deletes the account only if it is still unused, in one transaction. Locking the user's row first
+// (FOR UPDATE) stops anyone adding a record that points to it between the check and the delete.
+// Returns 'deleted', 'not_found', 'in_use' or 'last_superadmin'.
+async function deleteUnusedAccount(id) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[user]] = await conn.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [id]);
+    if (!user) {
+      await conn.rollback();
+      return 'not_found';
+    }
+    if ((await deleteBlockers(id, conn)).length > 0) {
+      await conn.rollback();
+      return 'in_use';
+    }
+    const [result] = await conn.query(`DELETE FROM users WHERE id = ? AND ${NOT_LAST_SUPERADMIN}`, [id]);
+    if (result.affectedRows === 0) {
+      await conn.rollback();
+      return 'last_superadmin';
+    }
+    await conn.commit();
+    return 'deleted';
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 module.exports = {
+  updateAccount,
+  findOtherWith,
+  deleteBlockers,
+  deleteUnusedAccount,
+  markWelcomed,
   listSasoStaffIds,
   updateSettings,
   listStudents,

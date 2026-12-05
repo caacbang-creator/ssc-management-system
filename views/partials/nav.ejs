@@ -64,6 +64,7 @@
                 <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
                 <a href="/my-organizations"<% if (path === '/my-organizations') { %> aria-current="page"<% } %>>My organizations</a>
                 <a href="/settings"<% if (path === '/settings') { %> aria-current="page"<% } %>>Settings</a>
+                <a href="/welcome"<% if (path === '/welcome') { %> aria-current="page"<% } %>>About DAGITAB</a>
                 <a href="/profile/password"<% if (path === '/profile/password') { %> aria-current="page"<% } %>>Change password</a>
                 <form method="post" action="/logout" class="inline-form">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -118,6 +119,16 @@
     </details>
   </div>
 </header>
+<%# C101: the superadmin's site-wide notice (planned maintenance and the like), until its end time.
+    A word ("Notice" / "Important") says the kind, not the colour alone. %>
+<% if (locals.siteNotice) { %>
+  <div class="site-notice site-notice-<%= siteNotice.level === 'warning' ? 'warning' : 'info' %>" role="status">
+    <div class="container site-notice-inner">
+      <strong class="site-notice-label"><%= siteNotice.level === 'warning' ? 'Important:' : 'Notice:' %></strong>
+      <span><%= siteNotice.message %></span>
+    </div>
+  </div>
+<% } %>
 <% if (org) { %><%- include('org-nav', { org, path }) %><% } %>
 <%# Officer pages: sidebar on the left, the page on the right. foot.ejs closes these two divs. %>
 <% if (locals.showSidebar) { %>

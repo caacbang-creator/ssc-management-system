@@ -46,7 +46,7 @@ describe('one organization at a time', () => {
 
 describe('menus', () => {
   it('the SASO menu no longer has one organization\'s News, Events or Documents', async () => {
-    const res = await request(app).get('/');
+    const res = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');   // a returning visitor (C98b)
     expect(res.text).not.toMatch(/href="\/(announcements|events|documents|transactions)"/);
     expect(res.text).toContain('href="/calendar"');
     expect(res.text).toContain('href="/concerns"');   // every council's concerns (C52)

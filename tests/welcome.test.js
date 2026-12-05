@@ -1,0 +1,89 @@
+// C98: the DAGITAB story page. An account's first login opens /welcome (once); later logins go Home as before.
+// The thunder intro (C82) plays for visitors only.
+const { pool, request, app, login, visitor, one, resetDatabase, ACCOUNTS, PASSWORD } = require('./helpers');
+
+beforeAll(() => resetDatabase());
+afterAll(() => pool.end());
+
+describe('C98: the DAGITAB story page', () => {
+  it('the first login opens the story page, with "Go to Home"; it is recorded so it happens once', async () => {
+    await pool.query('UPDATE users SET welcome_seen_at = NULL WHERE email = ?', [ACCOUNTS.student]);
+    const first = await login('student');
+    const page = await first.get('/welcome');
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('id="story-title"');
+    expect(page.text).toContain('href="/dashboard">Go to Home');
+    expect(page.text).toContain('Skip to Home');
+    const row = await one('SELECT welcome_seen_at FROM users WHERE email = ?', [ACCOUNTS.student]);
+    expect(row.welcome_seen_at).not.toBeNull();
+  });
+
+  it('where login lands: /welcome the first time, Home after that', async () => {
+    await pool.query('UPDATE users SET welcome_seen_at = NULL WHERE email = ?', [ACCOUNTS.student]);
+    const v1 = await visitor();
+    const firstTime = await v1.post('/login').type('form').send({ email: ACCOUNTS.student, password: PASSWORD, _csrf: v1.csrf });
+    expect(firstTime.headers.location).toBe('/welcome');
+    const v2 = await visitor();
+    const again = await v2.post('/login').type('form').send({ email: ACCOUNTS.student, password: PASSWORD, _csrf: v2.csrf });
+    expect(again.headers.location).toBe('/dashboard');
+  });
+
+  it('anyone can read it again from "About DAGITAB"; a visitor: Go to Home leads to the public front page', async () => {
+    const res = await (await visitor()).get('/welcome');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('href="/">Go to Home');
+    expect(res.text).toContain('href="/welcome">About DAGITAB');
+    expect((await (await login('student')).get('/dashboard')).text).toContain('href="/welcome"');
+  });
+
+  it('C98b: a first visit to the front page opens the story, with the thunder intro; then Home stays Home', async () => {
+    const browser = request.agent(app);
+    const first = await browser.get('/');
+    expect(first.status).toBe(302);
+    expect(first.headers.location).toBe('/welcome');
+    const story = await browser.get('/welcome');
+    expect(story.text).toContain('class="intro" aria-hidden="true"');   // the thunder plays here
+    expect(story.headers['set-cookie'].join(';')).toMatch(/dagitab\.welcomed=1;.*HttpOnly/);
+    const home = await browser.get('/');
+    expect(home.status).toBe(200);
+    expect(home.text).not.toContain('class="intro"');
+  });
+
+  it('C98b: a shared link to another page is never redirected', async () => {
+    expect((await request(app).get('/orgs')).status).toBe(200);
+  });
+
+  it('C98c: the numbers scene shows the real totals (they count up with app.js); the pictures are hidden from screen readers', async () => {
+    const [[n]] = await pool.query(
+      "SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs, (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members"
+    );
+    const text = (await (await visitor()).get('/welcome')).text;
+    expect(text).toContain(`data-count-to="${n.orgs}">${n.orgs}</span>`);
+    expect(text).toContain(`data-count-to="${n.members}">${n.members}</span>`);
+    expect(text).toContain('class="scene-visual chaos" aria-hidden="true"');
+  });
+
+  it('the thunder intro plays for visitors, never for someone logged in', async () => {
+    expect((await request(app).get('/orgs')).text).toContain('class="intro"');
+    const student = await login('student');
+    expect((await student.get('/orgs')).text).not.toContain('class="intro"');
+  });
+});
+
+describe('C99: the public front page', () => {
+  it('shows the real totals, the six services, the three steps, the organizations by kind and help', async () => {
+    const [[n]] = await pool.query(
+      "SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs, (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members"
+    );
+    const res = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(`<span class="home-stat-number">${n.orgs}</span>`);
+    expect(res.text).toContain(`<span class="home-stat-number">${n.members}</span>`);
+    for (const href of ['/orgs', '/calendar', '/forms', '/venues', '/concerns', '/dagi', '/privacy']) {
+      expect(res.text).toContain(`href="${href}"`);
+    }
+    expect(res.text).toContain('Get started in three steps');
+    expect(res.text).toContain('Student government <span class="home-group-count">');
+    expect(res.text.match(/class="btn btn-primary"/g)).toHaveLength(1);   // one main action per page
+  });
+});

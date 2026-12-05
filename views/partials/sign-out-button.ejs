@@ -1,0 +1,15 @@
+<%#
+  C101: sign one account out of every device without locking it (a lost phone, a shared computer).
+  Usage: include('partials/sign-out-button', { u, q, devices }). Shown only when the account is signed in somewhere.
+%>
+<% if (devices > 0) { %>
+  <details class="confirm">
+    <summary class="btn btn-secondary btn-sm">Sign out everywhere<span class="visually-hidden"> (<%= u.first_name %> <%= u.last_name %>)</span></summary>
+    <form method="post" action="/admin/accounts/<%= u.id %>/sign-out" class="confirm-box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="q" value="<%= q %>">
+      <p><%= u.first_name %> will be signed out of <%= devices %> device<%= devices === 1 ? '' : 's' %>. The account stays open: they can sign in again with their password and code.</p>
+      <button type="submit" class="btn btn-primary btn-sm">Yes, sign out</button>
+    </form>
+  </details>
+<% } %>

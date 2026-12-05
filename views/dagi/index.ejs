@@ -33,12 +33,21 @@
                 <% } %>
                 <p><a href="#ask-saso">Ask SASO staff instead</a></p>
               <% } else { %>
-                <p class="dagi-answer-title"><%= t.title %></p>
+                <% if (t.ai === 'general') { %>
+                  <p class="dagi-ai-label dagi-ai-general">General advice, not from SASO's FAQ. Check rules and deadlines with SASO staff.</p>
+                <% } else if (t.ai === 'followup') { %>
+                  <p class="dagi-ai-label">DAGI needs one more detail:</p>
+                <% } else if (t.ai) { %>
+                  <p class="dagi-ai-label">Worded by AI from SASO's FAQ.</p>
+                <% } else { %>
+                  <p class="dagi-answer-title"><%= t.title %></p>
+                <% } %>
                 <% if (t.steps) { %>
                   <ol><% t.steps.forEach((s) => { %><li><%= s %></li><% }) %></ol>
                 <% } else { %>
                   <p class="keep-lines"><%= t.text %></p>
                 <% } %>
+                <% if (t.ai && t.id) { %><p><a href="/dagi/entries/<%= t.id %>">SASO's answer: <%= t.title %></a></p><% } %>
                 <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
                 <% if (t.related.length > 0) { %>
                   <p class="dagi-related">Related: <% t.related.forEach((r, j) => { %><%= j > 0 ? ' · ' : '' %><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a><% }) %></p>
@@ -52,9 +61,10 @@
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <input type="hidden" name="back" value="/dagi">
           <label for="dagi-page-question" class="visually-hidden">Your question for DAGI</label>
-          <input type="text" id="dagi-page-question" name="question" maxlength="300" value="<%= oldQuestion %>" placeholder="e.g. How do I join an organization?" required>
+          <input type="text" id="dagi-page-question" name="question" maxlength="300" value="<%= oldQuestion %>" placeholder="e.g. How do I join an organization?" aria-describedby="dagi-page-warning" required>
           <button type="submit" class="btn btn-primary">Ask</button>
         </form>
+        <p class="dagi-warning" id="dagi-page-warning"><strong>DAGI can make mistakes.</strong> Check important details, like deadlines and requirements, with SASO staff. Do not type personal details.</p>
         <% if (turns.length > 0) { %>
           <form method="post" action="/dagi/clear" class="section-gap-sm">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">

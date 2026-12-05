@@ -262,6 +262,8 @@ async function completeLogin(req, res, user, returnTo, message) {
   req.session.introShown = true;          // C82: the DAGITAB intro does not play again after logging in
   req.session.passwordConfirmedAt = Date.now();   // C92 item 3: signing in counts as entering the password
   req.session.flash = { type: 'success', message };
+  // C98: the first login of an account opens the DAGITAB story page; its "Go to Home" button leads on
+  if (await userModel.markWelcomed(user.id)) returnTo = '/welcome';
   await auditModel.record({ user, ip: req.ip }, 'auth.login', {
     targetType: 'user', targetId: user.id, details: user.two_factor ? null : 'password only (two-step off)'
   });

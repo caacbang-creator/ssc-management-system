@@ -1,0 +1,189 @@
+<%- include('partials/head') %>
+<%- include('partials/nav') %>
+
+<%# C98 / C98c: what DAGITAB is, told in full-screen scenes. Opens by itself on an account's first login and on a
+    browser's first visit (C98b). CSS only, except the count-up numbers (public/js/app.js, C85):
+    - the opening plays by itself (aurora, stars, the logo, DAGITAB letter by letter); after the thunder intro
+      when that plays first (.story-after-intro waits for it);
+    - every other scene snaps into place and animates as it scrolls into view (scroll-driven animations).
+    Each scene's picture is decoration (aria-hidden): the same facts are in its heading and text.
+    Browsers without these features, reduced motion and print show everything still. %>
+<main id="main" class="story<% if (locals.showIntro) { %> story-after-intro<% } %>">
+  <div class="story-progress" aria-hidden="true"></div>
+
+  <nav class="scene-dots" aria-label="Story scenes">
+    <a href="#scene-start"><span class="visually-hidden">Start</span></a>
+    <a href="#scene-what"><span class="visually-hidden">What is DAGITAB</span></a>
+    <a href="#scene-students"><span class="visually-hidden">For students</span></a>
+    <a href="#scene-officers"><span class="visually-hidden">For officers</span></a>
+    <a href="#scene-saso"><span class="visually-hidden">For SASO</span></a>
+    <a href="#scene-help"><span class="visually-hidden">Help</span></a>
+    <a href="#scene-numbers"><span class="visually-hidden">By the numbers</span></a>
+    <a href="#scene-ready"><span class="visually-hidden">Go to Home</span></a>
+  </nav>
+
+  <%# ---------- The opening ---------- %>
+  <section class="scene scene-hero" id="scene-start" aria-labelledby="story-title">
+    <div class="open-aurora" aria-hidden="true"></div>
+    <div class="open-stars" aria-hidden="true"></div>
+    <div class="scene-inner open-inner">
+      <div class="open-logo-wrap" aria-hidden="true">
+        <span class="open-ring"></span>
+        <img class="open-logo" src="/img/dagitab-logo.png" alt="" width="140" height="140">
+      </div>
+      <p class="scene-kicker open-kicker">Welcome<% if (locals.currentUser) { %>, <%= currentUser.first_name %><% } %> · This is</p>
+      <h1 id="story-title" class="open-title">
+        <span class="visually-hidden">DAGITAB</span>
+        <span class="open-letters" aria-hidden="true"><span>D</span><span>A</span><span>G</span><span>I</span><span>T</span><span>A</span><span>B</span></span>
+      </h1>
+      <p class="open-lead">One place for every student organization in CSPC.</p>
+      <div class="open-actions">
+        <a class="open-scroll" href="#scene-what"><span class="open-mouse" aria-hidden="true"></span> Scroll to begin</a>
+        <a class="story-skip" href="<%= locals.currentUser ? '/dashboard' : '/' %>">Skip to Home</a>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- 1. One place: chaos to order ---------- %>
+  <section class="scene scene-tone-a" id="scene-what" aria-labelledby="scene-what-title">
+    <p class="scene-word" aria-hidden="true">ONE PLACE</p>
+    <div class="scene-grid">
+      <div class="scene-copy">
+        <p class="scene-kicker">1 of 5</p>
+        <h2 id="scene-what-title" class="scene-title">No more paper.<br>No more lost chats.</h2>
+        <p class="scene-text">Forms, group chats, spreadsheets and folders, all scattered. DAGITAB puts every
+          organization's activities, records and reports in one place, where SASO reviews them too.</p>
+      </div>
+      <div class="scene-visual chaos" aria-hidden="true">
+        <span class="chaos-tile"><%- include('partials/icon', { name: 'clipboard' }) %> Paper forms</span>
+        <span class="chaos-tile"><%- include('partials/icon', { name: 'chat' }) %> Group chats</span>
+        <span class="chaos-tile"><%- include('partials/icon', { name: 'money' }) %> Spreadsheets</span>
+        <span class="chaos-tile"><%- include('partials/icon', { name: 'box' }) %> Lost files</span>
+        <span class="chaos-badge"><img src="/img/dagitab-logo.png" alt="" width="40" height="40"> DAGITAB</span>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- 2. Students: notifications pop in ---------- %>
+  <section class="scene scene-tone-b" id="scene-students" aria-labelledby="scene-students-title">
+    <p class="scene-word" aria-hidden="true">STUDENTS</p>
+    <div class="scene-grid scene-grid-flip">
+      <div class="scene-copy">
+        <p class="scene-kicker">2 of 5 · For students</p>
+        <h2 id="scene-students-title" class="scene-title">Join. Register. Vote.</h2>
+        <p class="scene-text">Join your college council and clubs, register for events, vote in your council's
+          election, and send concerns to the SSC, all from your phone.</p>
+      </div>
+      <div class="scene-visual" aria-hidden="true">
+        <div class="phone">
+          <div class="phone-bar"><span></span></div>
+          <p class="phone-head">Notifications</p>
+          <div class="note"><span class="note-icon"><%- include('partials/icon', { name: 'users' }) %></span><span><strong>You joined</strong> your college council</span></div>
+          <div class="note"><span class="note-icon"><%- include('partials/icon', { name: 'calendar' }) %></span><span><strong>Registered</strong> for the Tech Summit</span></div>
+          <div class="note"><span class="note-icon"><%- include('partials/icon', { name: 'ballot' }) %></span><span><strong>Your vote</strong> was counted</span></div>
+          <div class="note"><span class="note-icon"><%- include('partials/icon', { name: 'reply' }) %></span><span><strong>The SSC replied</strong> to your concern</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- 3. Officers: the approval path lights up ---------- %>
+  <section class="scene scene-tone-a" id="scene-officers" aria-labelledby="scene-officers-title">
+    <p class="scene-word" aria-hidden="true">OFFICERS</p>
+    <div class="scene-grid">
+      <div class="scene-copy">
+        <p class="scene-kicker">3 of 5 · For officers</p>
+        <h2 id="scene-officers-title" class="scene-title">Plan it. Send it. Done.</h2>
+        <p class="scene-text">Plan an activity, upload its documents and send it to SASO. Track every step, then
+          file the report with photos when it's over. Members, dues and accreditation live here too.</p>
+      </div>
+      <div class="scene-visual" aria-hidden="true">
+        <ol class="path">
+          <li><span class="path-dot"></span><span class="path-label">Draft</span><span class="path-note">Your plan and documents</span></li>
+          <li><span class="path-dot"></span><span class="path-label">Submitted</span><span class="path-note">Sent to SASO</span></li>
+          <li><span class="path-dot"></span><span class="path-label">SASO review</span><span class="path-note">Checked, with remarks</span></li>
+          <li class="path-done"><span class="path-dot"></span><span class="path-label">Approved</span><span class="path-note">Published for everyone</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- 4. SASO: the checklist ticks, the stamp slams ---------- %>
+  <section class="scene scene-tone-b" id="scene-saso" aria-labelledby="scene-saso-title">
+    <p class="scene-word" aria-hidden="true">SASO</p>
+    <div class="scene-grid scene-grid-flip">
+      <div class="scene-copy">
+        <p class="scene-kicker">4 of 5 · For SASO</p>
+        <h2 id="scene-saso-title" class="scene-title">Reviewed. Recorded. Fair.</h2>
+        <p class="scene-text">SASO staff check each requirement and return work with remarks; the SASO head gives
+          the final approval. Every decision is recorded, and each organization sees only its own records.</p>
+      </div>
+      <div class="scene-visual" aria-hidden="true">
+        <div class="paper">
+          <p class="paper-title">Accreditation · SY 2026–2027</p>
+          <p class="paper-line"><span class="tick"><%- include('partials/icon', { name: 'check' }) %></span> Constitution and by-laws</p>
+          <p class="paper-line"><span class="tick"><%- include('partials/icon', { name: 'check' }) %></span> List of officers</p>
+          <p class="paper-line"><span class="tick"><%- include('partials/icon', { name: 'check' }) %></span> Adviser's endorsement</p>
+          <p class="paper-line"><span class="tick"><%- include('partials/icon', { name: 'check' }) %></span> Financial report</p>
+          <span class="stamp">Approved</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- 5. Help: a DAGI chat plays out ---------- %>
+  <section class="scene scene-tone-a" id="scene-help" aria-labelledby="scene-help-title">
+    <p class="scene-word" aria-hidden="true">HELP</p>
+    <div class="scene-grid">
+      <div class="scene-copy">
+        <p class="scene-kicker">5 of 5 · Help</p>
+        <h2 id="scene-help-title" class="scene-title">Stuck? Ask DAGI.</h2>
+        <p class="scene-text">Tap the button at the corner of any page. DAGI answers from SASO's FAQ, in English or
+          Filipino, and can pass your question to SASO staff. DAGI can make mistakes, so check important details
+          with SASO.</p>
+      </div>
+      <div class="scene-visual" aria-hidden="true">
+        <div class="chat">
+          <p class="chat-head"><img src="/img/dagitab-logo.png" alt="" width="28" height="28"> DAGI</p>
+          <p class="bubble bubble-me">Paano sumali sa org?</p>
+          <p class="bubble bubble-dagi bubble-typing"><span></span><span></span><span></span></p>
+          <p class="bubble bubble-dagi bubble-answer">Open <strong>Organizations</strong>, choose one, and press <strong>Join</strong>. Your council's President approves it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <%# ---------- By the numbers (real totals; they count up with app.js) ---------- %>
+  <section class="scene scene-tone-b" id="scene-numbers" aria-labelledby="scene-numbers-title">
+    <p class="scene-word" aria-hidden="true">TOGETHER</p>
+    <div class="scene-inner">
+      <p class="scene-kicker">Right now on DAGITAB</p>
+      <h2 id="scene-numbers-title" class="scene-title">Already working together</h2>
+      <ul class="numbers">
+        <li><span class="number" data-count-to="<%= numbers.orgs %>"><%= numbers.orgs %></span><span class="number-label">organizations</span></li>
+        <li><span class="number" data-count-to="<%= numbers.members %>"><%= numbers.members %></span><span class="number-label">student members</span></li>
+        <li><span class="number" data-count-to="<%= numbers.events %>"><%= numbers.events %></span><span class="number-label">activities shared</span></li>
+      </ul>
+      <p class="scene-small">Your data is handled under the Data Privacy Act (RA 10173). <a href="/privacy">Read the privacy notice</a>.</p>
+    </div>
+  </section>
+
+  <%# ---------- The finale ---------- %>
+  <section class="scene scene-end" id="scene-ready" aria-labelledby="story-ready">
+    <div class="end-rays" aria-hidden="true"></div>
+    <p class="scene-word" aria-hidden="true">READY</p>
+    <div class="scene-inner">
+      <h2 id="story-ready" class="scene-title end-title">You're ready.</h2>
+      <% if (locals.currentUser) { %>
+        <p class="scene-text">Your Home page shows what needs your attention first.</p>
+        <a class="btn btn-primary story-go" href="/dashboard">Go to Home <span aria-hidden="true">&rarr;</span></a>
+      <% } else { %>
+        <p class="scene-text">Look around, or log in with your CSPC account (new? register with your @my.cspc.edu.ph e-mail).</p>
+        <a class="btn btn-primary story-go" href="/">Go to Home <span aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn-outline-light" href="/login">Log in</a>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/foot') %>

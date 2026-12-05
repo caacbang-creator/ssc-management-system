@@ -138,6 +138,27 @@ async function answerQuestion(id, reply, staffId) {
   return result.affectedRows;
 }
 
+// ---------- dagi_ai_usage (C97): the monthly cost of AI answers ----------
+async function aiSpentThisMonth() {
+  const [rows] = await pool.query("SELECT cost_pesos FROM dagi_ai_usage WHERE month = DATE_FORMAT(CURDATE(), '%Y-%m')");
+  return rows.length > 0 ? Number(rows[0].cost_pesos) : 0;
+}
+
+async function aiAnswersThisMonth() {
+  const [rows] = await pool.query("SELECT answers FROM dagi_ai_usage WHERE month = DATE_FORMAT(CURDATE(), '%Y-%m')");
+  return rows.length > 0 ? rows[0].answers : 0;
+}
+
+async function addAiUsage(inputTokens, outputTokens, costPesos) {
+  await pool.query(
+    `INSERT INTO dagi_ai_usage (month, answers, input_tokens, output_tokens, cost_pesos)
+     VALUES (DATE_FORMAT(CURDATE(), '%Y-%m'), 1, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE answers = answers + 1, input_tokens = input_tokens + VALUES(input_tokens),
+       output_tokens = output_tokens + VALUES(output_tokens), cost_pesos = cost_pesos + VALUES(cost_pesos)`,
+    [inputTokens, outputTokens, costPesos]
+  );
+}
+
 async function countOpen() {
   const [[row]] = await pool.query("SELECT COUNT(*) AS n FROM dagi_questions WHERE status = 'open'");
   return row.n;
@@ -146,5 +167,6 @@ async function countOpen() {
 module.exports = {
   KINDS, MIN_SCORE, words, match, steps,
   listEntries, findEntry, createEntry, updateEntry, removeEntry,
-  createQuestion, listForUser, listQuestions, findQuestion, answerQuestion, countOpen
+  createQuestion, listForUser, listQuestions, findQuestion, answerQuestion, countOpen,
+  aiSpentThisMonth, aiAnswersThisMonth, addAiUsage
 };

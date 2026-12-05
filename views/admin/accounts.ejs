@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">System administrator</p>
       <h1>Accounts</h1>
-      <p class="page-lead">Create SASO accounts, change office roles, lock or unlock any account, and let someone sign in once without the e-mailed code when e-mail fails. You do not review organization records.</p>
+      <p class="page-lead">Create SASO accounts, edit or delete any account (delete only while it is unused), change office roles, lock or unlock any account, and let someone sign in once without the e-mailed code when e-mail fails. You do not review organization records.</p>
     </div>
     <a class="btn btn-primary" href="/admin/accounts/new">New office account</a>
   </div>
@@ -62,11 +62,13 @@
                   </form>
                 <% } %>
               </td>
-              <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %></td>
+              <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %><% if (sessions[u.id]) { %><span class="meta"> &middot; signed in on <%= sessions[u.id] %> device<%= sessions[u.id] === 1 ? '' : 's' %></span><% } %></td>
               <td class="actions">
+                <a class="btn btn-secondary btn-sm" href="/admin/accounts/<%= u.id %>/edit">Edit<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></a>
                 <% if (u.id !== currentUser.id) { %>
                   <%- include('../partials/lock-button', { u, q: '' }) %>
                   <%- include('../partials/allow-login-button', { u, q: '' }) %>
+                  <%- include('../partials/sign-out-button', { u, q: '', devices: sessions[u.id] || 0 }) %>
                 <% } %>
               </td>
             </tr>
@@ -98,18 +100,20 @@
       <% } else { %>
         <div class="card table-wrap section-gap">
           <table>
-            <thead><tr><th scope="col">Name</th><th scope="col">E-mail</th><th scope="col">Student number</th><th scope="col">Account</th><th scope="col">Action</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">E-mail</th><th scope="col">Student number</th><th scope="col">Account</th><th scope="col">Actions</th></tr></thead>
             <tbody id="account-rows">
               <% results.forEach((u) => { %>
                 <tr>
                   <td><%= u.first_name %> <%= u.last_name %></td>
                   <td><%= u.email %></td>
                   <td><%= u.student_no || '—' %></td>
-                  <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %></td>
+                  <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %><% if (sessions[u.id]) { %><span class="meta"> &middot; signed in on <%= sessions[u.id] %> device<%= sessions[u.id] === 1 ? '' : 's' %></span><% } %></td>
                   <td class="actions">
+                    <a class="btn btn-secondary btn-sm" href="/admin/accounts/<%= u.id %>/edit">Edit<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></a>
                     <% if (u.id !== currentUser.id) { %>
                       <%- include('../partials/lock-button', { u, q }) %>
                       <%- include('../partials/allow-login-button', { u, q }) %>
+                      <%- include('../partials/sign-out-button', { u, q, devices: sessions[u.id] || 0 }) %>
                     <% } %>
                   </td>
                 </tr>
