@@ -1,5 +1,5 @@
 // C85: small progressive enhancements in plain JavaScript (no framework, no library), approved by the team.
-// Every page already works WITHOUT this file; it only makes five things nicer:
+// Every page already works WITHOUT this file; it only makes six things nicer:
 //   1. Pop-ups (details.confirm): Esc closes them, focus moves into the box and stays there, and
 //      returns to the button that opened it.
 //   2. Live search: an <input data-live-filter="..."> hides the items that do not match while typing.
@@ -11,6 +11,7 @@
 //      or menu is open. A footer button turns it off (WCAG 2.2.1).
 //   5. File fields (C95b): under each one, a line says "No file chosen yet" or "Ready to upload: name (size)",
 //      in place of the browser's own small grey text.
+//   6. Count-up numbers (C98c): on the DAGITAB story page, the real totals count up when they come into view.
 // It reads and changes only the page itself: no data is sent anywhere. Only two things are kept in this
 // browser: whether auto-refresh is off (localStorage) and where the page was scrolled before a refresh
 // (sessionStorage, for that one reload).
@@ -155,6 +156,34 @@
     show();
   });
   document.documentElement.classList.add('js-files');
+
+  // ---------- 6. Count-up numbers (C98c, the DAGITAB story page) ----------
+  // <span data-count-to="16">16</span>: the real number is already in the page (no JavaScript: it is simply
+  // shown). When it scrolls into view it counts up from 0 to that number in about 1.2 seconds. Skipped when the
+  // person asked for less motion.
+  const counters = document.querySelectorAll('[data-count-to]');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (counters.length > 0 && !calm && 'IntersectionObserver' in window) {
+    const countUp = (el) => {
+      const target = Number(el.dataset.countTo) || 0;
+      const start = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / 1200);
+        el.textContent = String(Math.round(target * (1 - Math.pow(1 - t, 3))));   // fast, then slowing down
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    const watcher = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          watcher.unobserve(entry.target);
+          countUp(entry.target);
+        }
+      });
+    }, { threshold: 0.6 });
+    counters.forEach((el) => watcher.observe(el));
+  }
 
   // ---------- 4. Auto-refresh (C95) ----------
   const seconds = Number(document.body.dataset.autoRefresh);

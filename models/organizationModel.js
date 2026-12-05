@@ -170,7 +170,19 @@ async function setCover(id, coverPath) {
   return rows[0] ? rows[0].cover_path : null;
 }
 
+// C98c: three numbers for the DAGITAB story page: recognized organizations, students who are active members of
+// at least one, and activities that went public (published or done). Totals only, no names.
+async function storyNumbers() {
+  const [[row]] = await pool.query(
+    `SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs,
+            (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members,
+            (SELECT COUNT(*) FROM events WHERE status IN ('published', 'completed')) AS events`
+  );
+  return row;
+}
+
 module.exports = {
+  storyNumbers,
   setCollege,
   countOtherCollegeMemberships,
   listAll,

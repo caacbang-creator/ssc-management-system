@@ -1,0 +1,73 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C100: the superadmin corrects an account's details, and deletes it while it is still unused. %>
+<main id="main" class="container form-page">
+  <a class="back-link" href="/admin/accounts"><span aria-hidden="true">&larr;</span> Accounts</a>
+  <section class="card">
+    <p class="eyebrow">System administrator &middot; <%= roleLabels[target.role] %></p>
+    <h1>Edit <%= target.first_name %> <%= target.last_name %></h1>
+    <p class="muted">Correct the name, e-mail<%= target.role === 'student' ? ' or student number' : '' %>. The role has its own
+      form on the Accounts page; a password is changed by its owner with "Forgot password".</p>
+    <%- include('../partials/form-errors') %>
+
+    <form method="post" action="/admin/accounts/<%= target.id %>" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row">
+        <div class="form-field">
+          <label for="firstName">First name</label>
+          <input type="text" id="firstName" name="firstName" value="<%= old.firstName %>" maxlength="60" required>
+        </div>
+        <div class="form-field">
+          <label for="lastName">Last name</label>
+          <input type="text" id="lastName" name="lastName" value="<%= old.lastName %>" maxlength="60" required>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="email">CSPC e-mail</label>
+        <input type="email" id="email" name="email" value="<%= old.email %>" maxlength="120" aria-describedby="email-hint" required>
+        <p class="hint" id="email-hint"><%= target.role === 'student' ? 'Must end in @my.cspc.edu.ph.' : 'Must end in @cspc.edu.ph or @my.cspc.edu.ph.' %>
+          A new e-mail shows "not confirmed yet" until the person's next sign-in code reaches it.</p>
+      </div>
+      <% if (target.role === 'student') { %>
+        <div class="form-field">
+          <label for="studentNo">Student number</label>
+          <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo %>" maxlength="20" aria-describedby="studentNo-hint" required>
+          <p class="hint" id="studentNo-hint">4 to 20 letters, digits or dashes.</p>
+        </div>
+      <% } %>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a class="btn btn-secondary" href="/admin/accounts">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="card section-gap" aria-labelledby="delete-title">
+    <h2 id="delete-title">Delete this account</h2>
+    <% if (isSelf) { %>
+      <p class="muted">You cannot delete your own account.</p>
+    <% } else if (blockers.length > 0) { %>
+      <p>This account has records, so it cannot be deleted: the history of who did what must stay true.
+        <strong>Lock it instead</strong> on the Accounts page; a locked account cannot sign in.</p>
+      <ul class="plain-list">
+        <% blockers.forEach((b) => { %>
+          <li><%= b.label %>: <%= b.count %></li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>This account has no records yet (for example, one made by mistake), so it can be deleted. Its notifications
+        and sign-in devices go with it; the audit log keeps who deleted it.</p>
+      <details class="confirm">
+        <summary class="btn btn-danger">Delete account</summary>
+        <form method="post" action="/admin/accounts/<%= target.id %>/delete" class="confirm-box">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p><%= target.first_name %> <%= target.last_name %>'s account will be removed for good. This cannot be undone.</p>
+          <button type="submit" class="btn btn-danger">Yes, delete</button>
+        </form>
+      </details>
+    <% } %>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

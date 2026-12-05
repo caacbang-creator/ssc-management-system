@@ -145,7 +145,7 @@ describe('item 1: confirming the e-mail at registration', () => {
     expect(res.headers.location).toBe('/login/code');
     expect((await one('SELECT email_verified_at FROM users WHERE email = ?', [student.email])).email_verified_at).toBeNull();
     const done = await enterCode(agent, student.email);
-    expect(done.headers.location).toBe('/dashboard');
+    expect(done.headers.location).toBe('/welcome');   // C98: a new account's first login opens the DAGITAB story page
     expect((await one('SELECT email_verified_at FROM users WHERE email = ?', [student.email])).email_verified_at).not.toBeNull();
     const user = await one('SELECT id FROM users WHERE email = ?', [student.email]);
     expect(Number((await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'New sign-in%'", [user.id])).n)).toBe(0);

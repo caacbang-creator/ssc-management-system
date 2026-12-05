@@ -22,6 +22,8 @@ const sasoStatisticsRoutes = require('./routes/sasoStatistics');
 const manageViolationRoutes = require('./routes/manageViolations');
 const sasoReviewRoutes = require('./routes/sasoReviews');
 const adminRoutes = require('./routes/adminAccounts');
+const adminSystemRoutes = require('./routes/adminSystem');
+const systemModel = require('./models/systemModel');
 const aboutRoutes = require('./routes/about');
 const officerRoutes = require('./routes/officers');
 const manageAboutRoutes = require('./routes/manageAbout');
@@ -253,11 +255,29 @@ app.use(session({
 // CSRF: every session gets a token for its forms; a POST without the right token is refused (403)
 app.locals.csrfToken = '';   // fallback for a page rendered before the session exists
 app.use(csrfToken);
+// C98b: a browser's FIRST visit to the front page (/) opens the DAGITAB story (/welcome); its "Go to Home" leads
+// back to /. Seeing /welcome leaves a small cookie (no personal data, one year), so later visits go straight
+// to Home. Only the front page is redirected: a shared link to an event or organization opens as usual.
+// It runs before the intro below, so the thunder intro plays on /welcome.
+const WELCOMED_COOKIE = 'dagitab.welcomed';
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  if (req.path === '/welcome') {
+    res.cookie(WELCOMED_COOKIE, '1', {
+      httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 365 * 24 * 60 * 60 * 1000
+    });
+  } else if (req.path === '/' && !req.session.userId && !/(?:^|;\s*)dagitab\.welcomed=1(?:;|$)/.test(req.headers.cookie || '')) {
+    return res.redirect(302, '/welcome');
+  }
+  next();
+});
+
 // C82: the DAGITAB intro (CSS only) plays once per visit: on the first page a browser opens in a
 // session, never again until the session ends. File downloads do not use up the intro.
 app.use((req, res, next) => {
   res.locals.showIntro = false;
-  if (req.method === 'GET' && !req.session.introShown && req.accepts('html') && !/\/file|\.pdf$|\/data$/.test(req.path)) {
+  // C98: visitors only; a logged-in person gets the DAGITAB story page (/welcome) on their first login instead
+  if (req.method === 'GET' && !req.session.introShown && !req.session.userId && req.accepts('html') && !/\/file|\.pdf$|\/data$/.test(req.path)) {
     res.locals.showIntro = true;
     req.session.introShown = true;
   }
@@ -279,6 +299,18 @@ app.use((req, res, next) => {
   res.locals.dagiTurns = req.session.dagi || [];
   res.locals.dagiOpen = Boolean(req.session.dagiOpen);
   delete req.session.dagiOpen;
+  next();
+});
+
+// C101: the superadmin's site-wide notice (e.g. planned maintenance), shown on top of every page until it ends.
+// Kept in memory for 30 seconds (systemModel), so it is not one more query on every page. If reading it fails,
+// the page still opens without it.
+app.use(async (req, res, next) => {
+  try {
+    res.locals.siteNotice = await systemModel.currentNotice();
+  } catch (err) {
+    res.locals.siteNotice = null;
+  }
   next();
 });
 
@@ -315,8 +347,9 @@ app.get('/', async (req, res, next) => {
     // sent on from there to their office home). The public front page is for visitors.
     if (req.user) return res.redirect('/dashboard');
     // SASO's front page: the organizations only. Their news and events are inside each one (C46).
+    // C99: the organizations grouped by kind, and three real totals for the banner
     const organizations = await organizationModel.listPublic();
-    res.render('home', { title: 'Home', organizations });
+    res.render('home', { title: 'Home', organizations, numbers: await organizationModel.storyNumbers() });
   } catch (err) {
     next(err);
   }
@@ -326,6 +359,14 @@ app.use('/', authRoutes);
 
 // Privacy notice (RA 10173 right to be informed, FR-PRV-01)
 app.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy notice' }));
+// C98: what DAGITAB is, as a scrolling story. Opens by itself on an account's first login; anyone can read it.
+app.get('/welcome', async (req, res, next) => {
+  try {
+    res.render('welcome', { title: 'Welcome to DAGITAB', numbers: await organizationModel.storyNumbers() });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // The header's light / dark button (C54). Works with or without login.
 app.use('/theme', themeRoutes.router);
@@ -409,6 +450,7 @@ app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records
 app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminRoutes);   // C92: password again after 15 minutes
+app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminSystemRoutes);   // C101: System health, site notice
 
 // 404 handler: runs only when no route above matched
 app.use((req, res) => {

@@ -1,0 +1,152 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C101: is everything working? Only counts, sizes and settings (never organization records, C32). %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">System administrator</p>
+      <h1>System health</h1>
+      <p class="page-lead">Check that the database, e-mail, DAGI's AI and file storage work, see who is signed in,
+        and post a notice on top of every page (for example, planned maintenance).</p>
+    </div>
+  </div>
+
+  <div class="system-grid">
+    <section class="card system-card" aria-labelledby="db-title">
+      <h2 id="db-title">Database</h2>
+      <% if (database.ok) { %>
+        <p><span class="pill pill-approved">Working</span></p>
+        <dl class="details">
+          <dt>Version</dt><dd><%= database.version %></dd>
+          <dt>Tables</dt><dd><%= database.tables %></dd>
+          <dt>Size</dt><dd><%= database.size %></dd>
+        </dl>
+      <% } else { %>
+        <p><span class="pill pill-rejected">Not answering</span></p>
+        <p>The database did not answer. Check the database service on the host; the server log has the reason.</p>
+      <% } %>
+    </section>
+
+    <section class="card system-card" aria-labelledby="mail-title">
+      <h2 id="mail-title">E-mail</h2>
+      <% if (mail.configured) { %>
+        <p><span class="pill pill-approved">Set up</span></p>
+        <dl class="details"><dt>Sent from</dt><dd><%= mail.from || '—' %></dd></dl>
+        <p class="muted">Sign-in codes, password resets and notifications use it.</p>
+        <form method="post" action="/admin/system/test-email">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-secondary btn-sm">Send me a test e-mail</button>
+        </form>
+      <% } else { %>
+        <p><span class="pill pill-rejected">Not set up</span></p>
+        <p>No mail server (SMTP_HOST) is set on this server, so no e-mail leaves it: no sign-in codes, no
+          password resets. Add the SMTP settings in the host's environment.</p>
+      <% } %>
+    </section>
+
+    <section class="card system-card" aria-labelledby="ai-title">
+      <h2 id="ai-title">DAGI's AI</h2>
+      <% if (ai.on) { %>
+        <p><span class="pill <%= ai.spent >= ai.cap ? 'pill-pending' : 'pill-approved' %>"><%= ai.spent >= ai.cap ? 'Limit reached' : 'On' %></span></p>
+      <% } else { %>
+        <p><span class="pill pill-draft">Off</span></p>
+      <% } %>
+      <dl class="details">
+        <dt>This month</dt><dd><%= ai.answers %> answer<%= ai.answers === 1 ? '' : 's' %></dd>
+        <dt>Spent</dt><dd>₱<%= Number(ai.spent).toFixed(2) %> of ₱<%= Number(ai.cap).toFixed(2) %></dd>
+      </dl>
+      <p class="muted"><%= ai.on ? 'Past the limit, DAGI answers by word matching until next month.' : 'DAGI answers by word matching. Set ANTHROPIC_API_KEY on the host to turn the AI on.' %></p>
+    </section>
+
+    <section class="card system-card" aria-labelledby="who-title">
+      <h2 id="who-title">Signed in now</h2>
+      <p class="system-big"><%= sessions.signedIn %></p>
+      <p class="muted">signed-in session<%= sessions.signedIn === 1 ? '' : 's' %> (browsers or devices), out of
+        <%= sessions.open %> open. To sign one person out everywhere, use <a href="/admin/accounts">Accounts</a>.</p>
+    </section>
+  </div>
+
+  <section class="card section-gap" aria-labelledby="storage-title">
+    <h2 id="storage-title">File storage</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Folder</th><th scope="col">Files</th><th scope="col">Size</th></tr></thead>
+        <tbody>
+          <% uploads.forEach((u) => { %>
+            <tr><td><%= u.label %></td><td><%= u.files %></td><td><%= u.size %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section-gap" aria-labelledby="accounts-title">
+    <h2 id="accounts-title">Accounts</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Role</th><th scope="col">Accounts</th><th scope="col">Locked</th></tr></thead>
+        <tbody>
+          <% accounts.forEach((a) => { %>
+            <tr><td><%= roleLabels[a.role] %></td><td><%= a.total %></td><td><%= a.locked %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section-gap" aria-labelledby="server-title">
+    <h2 id="server-title">Server</h2>
+    <dl class="details">
+      <dt>App version</dt><dd><%= server.version %></dd>
+      <dt>Node.js</dt><dd><%= server.node %></dd>
+      <dt>Mode</dt><dd><%= server.environment %></dd>
+      <dt>Running for</dt><dd><%= server.uptime %> (since the last restart or deployment)</dd>
+    </dl>
+  </section>
+
+  <section class="card section-gap" aria-labelledby="notice-title">
+    <h2 id="notice-title">Notice on every page</h2>
+    <% if (notice && notice.active) { %>
+      <p><span class="pill pill-published">Showing</span> until <%= formatDate(notice.ends_at) %> <%= formatTime(notice.ends_at.slice(11, 16)) %></p>
+    <% } else if (notice) { %>
+      <p><span class="pill pill-draft">Ended</span> The last notice ended on <%= formatDate(notice.ends_at) %>. Save it again with a new end to show it again.</p>
+    <% } else { %>
+      <p class="muted">No notice. Write one below; everyone sees it on top of every page until the end you choose.</p>
+    <% } %>
+    <%- include('../partials/form-errors', { errors: noticeErrors }) %>
+    <form method="post" action="/admin/system/notice" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-field">
+        <label for="message">Notice</label>
+        <textarea id="message" name="message" maxlength="200" rows="2" aria-describedby="message-hint" required><%= noticeOld.message %></textarea>
+        <p class="hint" id="message-hint">Up to 200 characters. Example: The system will be down for maintenance on Saturday, 8 to 10 PM.</p>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="level">Kind</label>
+          <select id="level" name="level">
+            <option value="info"<% if (noticeOld.level === 'info') { %> selected<% } %>>Information</option>
+            <option value="warning"<% if (noticeOld.level === 'warning') { %> selected<% } %>>Warning (important)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="endsAt">Show until</label>
+          <input type="datetime-local" id="endsAt" name="endsAt" value="<%= noticeOld.endsAt %>" aria-describedby="endsAt-hint" required>
+          <p class="hint" id="endsAt-hint">Up to <%= noticeMaxDays %> days from now. It disappears by itself then.</p>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save notice</button>
+      </div>
+    </form>
+    <% if (notice) { %>
+      <form method="post" action="/admin/system/notice/clear" class="section-gap">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-danger btn-sm">Remove notice</button>
+      </form>
+    <% } %>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

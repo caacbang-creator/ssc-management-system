@@ -1099,6 +1099,11 @@ async function main() {
       );
     }
 
+    // C98: the demo accounts see the DAGITAB story page on their first login. The automated tests log in
+    // hundreds of times and check where login normally lands, so there every account counts as welcomed
+    // (tests/welcome.test.js sets one back to NULL to test the first login).
+    if (process.env.NODE_ENV === 'test') await conn.query('UPDATE users SET welcome_seen_at = NOW()');
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
     console.log('SASO demo logins: caacbang@my.cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');

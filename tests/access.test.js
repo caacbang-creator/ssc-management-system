@@ -17,7 +17,8 @@ describe('not logged in', () => {
   it.each(['/', '/orgs', '/orgs/1', '/about?org=1', '/about?org=2', '/events?org=1', '/announcements?org=1', '/documents?org=1', '/officers?org=1', '/calendar', '/forms', '/privacy'])(
     'public page %s is open (200)',
     async (url) => {
-      expect((await (await visitor()).get(url)).status).toBe(200);
+      // a returning visitor: a browser's very first visit to / opens the DAGITAB story instead (C98b)
+      expect((await (await visitor()).get(url).set('Cookie', 'dagitab.welcomed=1')).status).toBe(200);
     }
   );
   it('published financial reports need a login; resolutions stay public (C62)', async () => {

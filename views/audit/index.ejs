@@ -12,7 +12,8 @@
   </div>
 
   <%# C92 item 7: the superadmin can show only sign-in and security events %>
-  <% const typeQuery = locals.type && type !== 'all' ? '&type=' + type : ''; %>
+  <%# C101: the superadmin's filters are kept in every page link (qs); the SASO head's page has none %>
+  <% const typeQuery = locals.qs ? '&' + qs : (locals.type && type !== 'all' ? '&type=' + type : ''); %>
   <% if (locals.filters) { %>
     <nav aria-label="Show">
       <ul class="filter-links">
@@ -20,6 +21,36 @@
         <li><a href="<%= base %>?type=security"<% if (type === 'security') { %> aria-current="page"<% } %>>Sign-in and security</a></li>
       </ul>
     </nav>
+
+    <% if (locals.search) { %>
+      <%- include('../partials/form-errors', { errors }) %>
+      <form method="get" action="<%= base %>" class="card audit-filter" role="search" aria-label="Filter the audit log">
+        <% if (type !== 'all') { %><input type="hidden" name="type" value="<%= type %>"><% } %>
+        <div class="form-field">
+          <label for="action">Action starts with</label>
+          <input type="text" id="action" name="action" maxlength="60" value="<%= search.action %>" aria-describedby="action-hint">
+          <p class="hint" id="action-hint">e.g. account. or auth.login</p>
+        </div>
+        <div class="form-field">
+          <label for="who">Who (name or e-mail)</label>
+          <input type="text" id="who" name="who" maxlength="80" value="<%= search.who %>">
+        </div>
+        <div class="form-field">
+          <label for="from">From</label>
+          <input type="date" id="from" name="from" value="<%= search.from %>">
+        </div>
+        <div class="form-field">
+          <label for="to">To</label>
+          <input type="date" id="to" name="to" value="<%= search.to %>">
+        </div>
+        <div class="action-row audit-filter-actions">
+          <button type="submit" class="btn btn-primary">Filter</button>
+          <a class="btn btn-secondary" href="<%= base %>">Clear</a>
+          <a class="btn btn-secondary" href="<%= base %>.csv<%= qs ? '?' + qs : '' %>" download>Download CSV</a>
+        </div>
+        <p class="hint audit-filter-note">The CSV has the rows that match these filters, up to the newest <%= csvLimit %>. The download itself is recorded in the log.</p>
+      </form>
+    <% } %>
   <% } %>
 
   <% if (rows.length === 0) { %>

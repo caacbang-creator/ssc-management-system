@@ -15,6 +15,8 @@ DROP TABLE IF EXISTS election_voters;
 DROP TABLE IF EXISTS election_candidates;
 DROP TABLE IF EXISTS elections;
 DROP TABLE IF EXISTS user_devices;
+DROP TABLE IF EXISTS site_notice;
+DROP TABLE IF EXISTS dagi_ai_usage;
 DROP TABLE IF EXISTS dagi_questions;
 DROP TABLE IF EXISTS dagi_faqs;
 DROP TABLE IF EXISTS event_safety_reports;
@@ -102,6 +104,8 @@ CREATE TABLE users (
   login_bypass_until DATETIME NULL,
   -- C92a: 1 = signing in needs the e-mailed code (every new account); 0 = password only (demo accounts)
   two_factor TINYINT(1) NOT NULL DEFAULT 1,
+  -- C98: when this account first logged in and was shown the DAGITAB story page (/welcome); NULL = not yet
+  welcome_seen_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),
@@ -1300,6 +1304,19 @@ CREATE TABLE dagi_questions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
+-- dagi_ai_usage (C97): what DAGI's AI answers cost, one row per month ('2026-12'). DAGI stops asking the AI
+-- when cost_pesos reaches DAGI_AI_MONTHLY_PESOS (.env, default 30). No question text and no user is stored.
+-- ---------------------------------------------------------------
+CREATE TABLE dagi_ai_usage (
+  month CHAR(7) PRIMARY KEY,
+  answers INT UNSIGNED NOT NULL DEFAULT 0,
+  input_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  output_tokens INT UNSIGNED NOT NULL DEFAULT 0,
+  cost_pesos DECIMAL(10, 4) NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
 -- elections (C93): an organization elects NEXT school year's officers near the end of this one.
 -- C93d: the SASO head creates it (draft, seen by nobody else), hands it to the council
 -- (handed_over_at) so the President or Secretary enters the candidates, publishes it (open), members
@@ -1370,4 +1387,19 @@ CREATE TABLE election_comelec (
   CONSTRAINT fk_election_comelec_election FOREIGN KEY (election_id) REFERENCES elections (id) ON DELETE CASCADE,
   CONSTRAINT fk_election_comelec_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_election_comelec_saso FOREIGN KEY (appointed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- site_notice (C101): one short notice the superadmin shows on top of every page until it ends
+-- (e.g. "Maintenance on Saturday, 8 to 10 PM"). One row (id = 1) or none.
+-- ---------------------------------------------------------------
+CREATE TABLE site_notice (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  message VARCHAR(200) NOT NULL,
+  level ENUM('info', 'warning') NOT NULL DEFAULT 'info',
+  ends_at DATETIME NOT NULL,
+  set_by INT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT chk_site_notice_one CHECK (id = 1),
+  CONSTRAINT fk_site_notice_user FOREIGN KEY (set_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

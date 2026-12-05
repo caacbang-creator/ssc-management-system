@@ -62,7 +62,7 @@
   const systemGroups = {
     saso_moderator: sasoGroups(false),
     saso_admin: sasoGroups(true),
-    superadmin: [['System', [['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
+    superadmin: [['System', [['System health', '/admin/system', 'shield'], ['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
   };
   // C93f: every student's own pages (officers are students too). Office accounts have none.
   const meGroup = user.role === 'student'

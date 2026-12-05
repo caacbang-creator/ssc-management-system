@@ -6,6 +6,7 @@
 //   GET  /faqs/:id/edit, POST /faqs/:id, POST /faqs/:id/delete
 const express = require('express');
 const dagiModel = require('../models/dagiModel');
+const dagiAi = require('../dagiAi');
 const auditModel = require('../models/auditModel');
 const { notify } = require('../notify');
 
@@ -46,6 +47,7 @@ async function renderIndex(req, res, status, tab, extra = {}) {
     questions: tab === 'faq' ? [] : await dagiModel.listQuestions(tab),
     entries: tab === 'faq' ? await dagiModel.listEntries() : [],
     openCount: await dagiModel.countOpen(),
+    ai: await dagiAi.status(),   // C97: is the AI on, and this month's cost against the limit
     replyErrors: extra.replyErrors || {},
     oldReply: extra.oldReply || {}
   });

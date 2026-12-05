@@ -1,4 +1,5 @@
-// DAGI, the help assistant (C90). Free and local: answers come from the FAQ and tutorials SASO staff wrote.
+// DAGI, the help assistant (C90). Answers come from the FAQ and tutorials SASO staff wrote: worded by
+// Claude Haiku 5.5 when the AI is on (C97, dagiAi.js), otherwise by DAGI's free word matching.
 //   GET  /dagi               the full page: the conversation, tutorials, every FAQ, "My questions"
 //   GET  /dagi/entries/:id   one FAQ answer or tutorial
 //   POST /dagi/ask           ask DAGI (anyone); answered from dagi_faqs, kept in the session only
@@ -6,6 +7,7 @@
 // Mounted in app.js at /dagi. Plain forms + Post/Redirect/Get: works without JavaScript.
 const express = require('express');
 const dagiModel = require('../models/dagiModel');
+const dagiAi = require('../dagiAi');
 const userModel = require('../models/userModel');
 const { requireLogin } = require('../middleware/auth');
 const { notify } = require('../notify');
@@ -57,6 +59,22 @@ function replyTo(question, entries) {
   };
 }
 
+// C97: an AI answer, worded from the FAQ. It names the entry it used, so the student can open the full,
+// staff-written answer; "related" still comes from the word matching.
+function aiTurn(question, ai, entries, related) {
+  const source = entries.find((e) => e.id === ai.entryId) || null;
+  return {
+    q: question,
+    ai: ai.kind || 'faq',   // 'faq', 'general' (marked, not from the FAQ) or 'followup' (DAGI asks back)
+    id: source ? source.id : null,
+    title: source ? source.question : null,
+    text: ai.text,
+    steps: null,
+    link: source ? source.link : null,
+    related: ai.kind === 'followup' ? [] : related.filter((r) => !source || r.id !== source.id)
+  };
+}
+
 async function renderPage(req, res, status, extra = {}) {
   const entries = await dagiModel.listEntries();
   res.status(status).render('dagi/index', {
@@ -97,7 +115,14 @@ router.post('/ask', askLimit, async (req, res, next) => {
     if (question === '' || question.length > 300) {
       return renderPage(req, res, 422, { askErrors: ['Type a question for DAGI (up to 300 characters).'], oldQuestion: question.slice(0, 300) });
     }
-    const turn = replyTo(question, await dagiModel.listEntries());
+    const entries = await dagiModel.listEntries();
+    let turn = replyTo(question, entries);
+    if (!turn.greeting) {
+      // C97: the AI answer when there is one; otherwise (AI off, limit reached, not in the FAQ, an error)
+      // the word-matching answer above stays
+      const ai = await dagiAi.ask(question, entries, req.session.dagi || []);
+      if (ai && ai.text) turn = aiTurn(question, ai, entries, turn.related);
+    }
     req.session.dagi = [...(req.session.dagi || []), turn].slice(-MAX_TURNS);
     req.session.dagiOpen = true;   // the floating panel opens on the next page, showing the answer
     const back = localPath(req.body.back);

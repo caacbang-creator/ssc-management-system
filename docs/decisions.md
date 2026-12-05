@@ -2091,3 +2091,204 @@ should ask for photos but it is optional".
   by `tests/activity-reports.test.js` and `tests/compliance.test.js`.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C97 — DAGI words its answers with an AI (Claude Haiku 5.5), from SASO's FAQ only, at most ₱30 a month
+
+**Date:** 2026-12-05. Changes part of C90 ("no AI service"): the team chose a real AI for DAGI, a small and cheap
+model, with a spending limit. Package `@anthropic-ai/sdk` installed after the team approved it (`npm audit`: 0).
+
+- **What it reads:** only the FAQ and tutorials SASO staff wrote (`dagi_faqs`) and the question that was typed.
+  Never a name, account or record (RA 10173). The question goes in its own message, apart from the instructions,
+  so a question cannot change DAGI's rules. If the FAQ does not answer it, the AI says so and DAGI offers
+  "Ask SASO staff", as before.
+- **How it shows:** the answer is labelled "Worded by AI from SASO's FAQ. It can make mistakes." with a link to the
+  staff-written entry it used. Answers are plain text shown with `<%= %>`.
+- **Never breaks DAGI (W13 rule, like e-mail in C37):** `dagiAi.js` never throws. With no `ANTHROPIC_API_KEY`, in
+  the tests, at the monthly limit, after 10 seconds, or on any error, DAGI uses its free word matching (C90).
+- **₱30 a month:** every answer's token counts are turned into pesos (US$0.10 / US$0.50 per million tokens in / out,
+  `DAGI_AI_PESOS_PER_DOLLAR`, default 58) and added to `dagi_ai_usage` (one row per month, no question text).
+  At `DAGI_AI_MONTHLY_PESOS` (default 30) DAGI stops asking the AI until next month. About ₱0.03 per answer, so
+  roughly 1,000 answers a month. The last answer before the limit can pass it by a few centavos. Second guard:
+  load only a small prepaid credit on the Anthropic account.
+- **Where:** SASO staff see "AI answers: n this month, ₱x of ₱30 used" on `/saso/dagi`. The privacy notice says
+  questions may go to Anthropic and asks people not to type personal details.
+- **Settings (.env, never committed):** `ANTHROPIC_API_KEY`, `DAGI_AI_MONTHLY_PESOS`, `DAGI_AI_PESOS_PER_DOLLAR`.
+- **Tests:** `tests/dagi-ai.test.js` uses a fake AI (no real calls, no cost): the AI answer with its label and link,
+  the cost counted, "not in the FAQ", a failing service, the monthly limit, the privacy line.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C97a — "DAGI can make mistakes"; general advice; DAGI can ask back and remembers the conversation
+
+**Date:** 2026-12-05. The team chose to let DAGI go beyond the FAQ for general questions, clearly marked.
+
+- **Warning:** under both ask boxes (the floating panel and `/dagi`), linked to the field with `aria-describedby`:
+  "DAGI can make mistakes. Check important details with SASO staff." Shown whether the AI is on or off.
+- **How DAGI answers now, in this order:**
+  1. **From the FAQ**: "Worded by AI from SASO's FAQ" and a link to the staff-written entry.
+  2. **Closest FAQ answer**: it says "I don't have that exactly, but…" and gives the nearest entry, with its link.
+  3. **A follow-up question**: when one detail is missing (member or officer?), "DAGI needs one more detail:".
+  4. **General advice** (proposal writing, running a meeting, promoting an event): marked "General advice, not from
+     SASO's FAQ. Check rules and deadlines with SASO staff." It must never state a CSPC or SASO rule, date, fee,
+     office, person or deadline.
+  5. **Otherwise** (CSPC rules not in the FAQ, records, off-topic): "I'm not sure" and "Ask SASO staff", as before.
+- **Memory:** the last 3 questions and DAGI's answers in the session (C90, never stored in the database) are sent
+  with the new question, so "as an officer" makes sense after DAGI asks back. A few hundred more tokens per
+  question; still inside the ₱30 limit (C97).
+- **Tests:** added to `tests/dagi-ai.test.js` (fake AI only).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C98 — The DAGITAB story page on the first login; the thunder intro for visitors only
+
+**Date:** 2026-12-05. Asked for by the team: after logging in, a landing page that tells what DAGITAB is while
+scrolling (scrollytelling), ending with a "Go to Home" button.
+
+- **When:** once per account, on its first login (`users.welcome_seen_at`, set in the same step as the login by
+  `userModel.markWelcomed`: an UPDATE that changes a row only while the column is NULL). Login, two-step sign-in and
+  the first sign-in after registering all finish in `completeLogin`, so all three are covered. Later logins go
+  Home as before. Anyone can open it again at `/welcome` ("About DAGITAB" in the account menu and the footer).
+- **The story:** what DAGITAB is, for students, for officers, for SASO, help (DAGI, privacy), then "You're ready"
+  with **Go to Home** (`/dashboard`). "Skip to Home" at the top. A visitor gets "Log in" instead.
+- **Full-screen scenes, CSS only** (no JavaScript, CLAUDE.md 8a; the team picked style 2 of five): each scene fills
+  the screen below the header and snaps into place (`scroll-snap-type: y proximity`, so the footer is still
+  reachable). Scenes alternate deep navy with gold and the light theme. As a scene enters, a giant background word
+  (decoration, `aria-hidden`) zooms in and the heading and text rise (scroll-driven animations,
+  `animation-timeline: view()`). A gold progress bar follows the scroll; dots on the right jump to each scene.
+  Browsers without these features, reduced motion and print show everything still; nothing is hidden by a static style.
+- **Thunder intro (C82):** now for visitors only (`!req.session.userId`). A logged-in person never sees it.
+- **Demo and tests:** `npm run db:reset` leaves `welcome_seen_at` empty, so each demo account sees the page once.
+  In the tests the seed marks every account as welcomed (they check where login normally lands);
+  `tests/welcome.test.js` sets one back to NULL to test the first login.
+- **Deployment:** `ALTER TABLE users ADD COLUMN welcome_seen_at DATETIME NULL AFTER two_factor;` (existing users then
+  see the page once on their next login).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C98b — Visitors see the DAGITAB story on their first visit
+
+**Date:** 2026-12-05. The team chose "first visit only" (of four options: story on the front page, first visit only,
+every visit, a button on Home).
+
+- **What:** a browser that opens the public front page (`/`) for the first time, not logged in, is sent to
+  `/welcome`. The thunder intro (C82) plays there first, then the story scenes; **Go to Home** leads to `/`.
+- **Once:** opening `/welcome` sets the cookie `dagitab.welcomed=1` (HttpOnly, SameSite=Lax, Secure online, one
+  year, no name or id), so later visits go straight to Home. The privacy notice says so.
+- **Only the front page:** a shared link to an event, organization or form opens as usual, never redirected.
+- Logged-in accounts keep C98: the story opens once, on the first login.
+- **Tests:** `tests/welcome.test.js` (first visit redirected, thunder plays on the story, the cookie, Home after,
+  other pages never redirected). Front-page tests send the cookie as a returning visitor.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C98c — A cinematic DAGITAB story page
+
+**Date:** 2026-12-06. The team found the first version plain and asked for a page that makes people say "wow".
+
+- **Opening (plays by itself):** a moving aurora and drifting gold stars; the logo turns in with a pulsing ring;
+  DAGITAB rises letter by letter with a gold shimmer; a scroll cue. When the thunder intro (C82) plays first, the
+  opening waits for it (`.story-after-intro`).
+- **A moving picture beside each scene** (CSS scroll-driven animations; `aria-hidden`, the same facts are in the
+  text): scattered "paper forms, group chats, spreadsheets, lost files" fly in and settle, then the DAGITAB badge
+  lands; a phone gets four notifications; the approval path lights up step by step to "Approved"; a checklist
+  ticks itself and an APPROVED stamp slams down; a DAGI chat plays (question, typing, answer).
+- **By the numbers:** real totals from the database (`organizationModel.storyNumbers`: recognized organizations,
+  active student members, published or completed activities; totals only, no names). They count up when they
+  come into view: the one JavaScript part, in `public/js/app.js` (C85, part 6), because the CSP allows no inline
+  styles for CSS to read the number from. Without JavaScript the number is simply shown.
+- **Finale:** gold rays turn slowly behind a glowing "Go to Home".
+- All scenes are navy with white and gold text in both themes; giant outline words slide sideways behind them.
+- **Accessibility:** reduced motion turns every animation off (and the snapping); browsers without scroll-driven
+  animations show each scene complete; nothing flashes; the title stays a real `<h1>` (the letters are
+  `aria-hidden`, a hidden "DAGITAB" is read instead).
+- Class names start with `open-`, `scene-` and so on, so they never mix with the Home page banner (`hero-*`).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C99 — A professional public front page
+
+**Date:** 2026-12-06. The team asked for a front page (`/`, for visitors) that looks professional and holds the
+information a first-time visitor needs. Logged-in users still go to their dashboard.
+
+- **Banner:** who the site is for (SASO, school year, every recognized organization of CSPC), "Browse
+  organizations" and "Create your account" (plus a "Log in" line), and three real totals beside it
+  (`organizationModel.storyNumbers`, the same totals as the story page, C98c: no names).
+- **What you can do here:** six cards: organizations, campus calendar, SASO forms, venue schedules, concerns,
+  and the SSC's published reports and resolutions.
+- **Get started in three steps:** register with an @my.cspc.edu.ph e-mail; you are placed in your college
+  council and the SSC (C93e); then join clubs, activities, elections and concerns. This is the page's one
+  primary button.
+- **Student organizations by kind:** grouped with `orgCategoryLabels` (student government, academic,
+  non-academic); empty groups are left out; probation and suspension still show as words.
+- **For organization officers / How SASO oversees:** two short panels that explain the review chain (C32, C74).
+- **Need help?** Ask DAGI (with the "DAGI can make mistakes" warning, C97a) and the privacy notice.
+- C46 is kept: no mixed news or events feed on the front page; each organization's news stays on its own page.
+- New classes start with `home-` (CSS block "C99"), so they never mix with the story page or the old hero.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C99a — Front page banner: "centered spotlight"
+
+**Date:** 2026-12-06. The team found the first C99 banner (title left, number boxes right) unappealing and chose
+"centered spotlight" from four options (centered spotlight, campus photo split, search-first portal, logo wall).
+
+- The DAGITAB logo in a gold glow, then the eyebrow, a large centered title ("Organizations" in gold with a short
+  gold line), the lead text, the two buttons and the "Log in" line.
+- The three real totals are one slim strip across the bottom of the banner, split by thin lines.
+- The banner stays navy in both themes (white and gold text, at least 7:1). A soft spotlight breathes slowly
+  behind the logo; reduced motion stops it. The logo and glow are decoration (`aria-hidden`).
+- **Fits the first view:** the title is one line on wide screens, and the logo, title, spacing and totals shrink
+  on short screens (sizes use `vh`), so the whole banner, totals included, shows without scrolling on a laptop
+  (checked at 1280×720 and 1534×680).
+- **C99b, the center logo moves:** it spins and grows in once, then floats gently while its gold glow pulses
+  like a charge, and a gold arc with a spark at its head circles it. CSS only; decoration (`aria-hidden`);
+  reduced motion turns all of it off.
+
+## C100 — The superadmin edits and deletes accounts
+
+**Date:** 2026-12-06. Asked by the team (the live SASO head still had the old demo e-mail and could only be fixed
+with SQL). Choices made: **all accounts**, **delete only while unused**, **office e-mails may use either CSPC
+domain**. This widens the "account-management UI" Won't item for the superadmin only (C32: the superadmin
+manages accounts, never organization records).
+
+- **Edit** (`/admin/accounts/:id/edit`, an "Edit" button on every row): first and last name, e-mail, and the
+  student number for student accounts. Students keep @my.cspc.edu.ph (C10); office accounts may use
+  @cspc.edu.ph or @my.cspc.edu.ph (also for new office accounts). Duplicates are refused (422). A changed e-mail
+  shows "not confirmed yet" until the person's next sign-in code reaches it. Roles keep their own form;
+  passwords are reset by their owner. The audit log says which fields changed, never the values.
+- **Delete** (a confirm pop-up on the edit page): only an account with **no records**. Every table that points
+  to `users` is checked, read from MySQL's catalogue (`information_schema`), so new tables are covered too. The
+  person's own housekeeping goes with the account (devices, notifications, password resets, reminders; the
+  audit log's actor becomes empty) and a plain council membership from registration (C93e) does not count.
+  An account with records is kept and the page lists why and says "Lock it instead", so the history of who
+  did what stays true. Never your own account, never the last superadmin. The check and the delete run in one
+  transaction with the account's row locked. The log keeps who was deleted (role and name).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C101 — System tools for the superadmin
+
+**Date:** 2026-12-06. The team asked for superadmin features beyond account management and chose all four
+offered. Each one stays on the system side (C32): counts, sizes and settings, never an organization's records.
+
+- **System health** (`/admin/system`, first in the superadmin's menu): database (answering, version, tables,
+  size), e-mail (set up or not, plus **Send me a test e-mail** to the superadmin's own address, which waits for
+  the mail server's answer), DAGI's AI (on/off, this month's answers and spend against the cap, C97), signed-in
+  sessions, file storage (files and size of the public and private upload folders), accounts per role and how
+  many are locked, and the server (app version, Node.js, mode, time since the last restart).
+- **Site-wide notice:** a short message (up to 200 characters), Information or Warning (shown as a word,
+  "Notice:" / "Important:", not colour alone), with an end date and time (up to 60 days). Everyone sees it under
+  the header of every page until it ends; it can be removed early. Stored in `site_notice` (one row); read with
+  a 30-second memory cache so it is not one more query per page; if it cannot be read, pages still open.
+- **Sign out everywhere:** the Accounts page shows on how many devices each account is signed in, and a
+  confirm button signs that account out of all of them **without locking it** (a lost phone, a shared
+  computer). Not for your own account (use Log out).
+- **Audit log filters and CSV:** filter by the start of the action name, by who (name or e-mail) and by a date
+  range; the filters stay in the page links. **Download CSV** gives the filtered rows (up to the newest 5,000).
+  Cells that start with = + - @ get a leading apostrophe so a spreadsheet never runs them as formulas (CSV
+  injection). The download itself is recorded (`system.audit_export`). The SASO head's decisions log is unchanged.
+- Audit entries: `system.test_email`, `system.notice_set`, `system.notice_clear`, `system.audit_export`,
+  `account.sign_out`.
+- **Deployment:** run the `site_notice` CREATE TABLE from `database/schema.sql` on the live database.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

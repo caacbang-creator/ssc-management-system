@@ -6,10 +6,10 @@ afterAll(() => pool.end());
 describe('DAGITAB intro (C82)', () => {
   it('the first page shows it once; the next pages of the same visit do not', async () => {
     const agent = request.agent(app);
-    const first = await agent.get('/');
+    const first = await agent.get('/').set('Cookie', 'dagitab.welcomed=1');   // a returning visitor (C98b)
     expect(first.text).toContain('class="intro" aria-hidden="true"');
     expect((await agent.get('/orgs')).text).not.toContain('class="intro"');
-    expect((await agent.get('/')).text).not.toContain('class="intro"');
+    expect((await agent.get('/').set('Cookie', 'dagitab.welcomed=1')).text).not.toContain('class="intro"');
   });
   it('a new visit (new session) sees it again', async () => {
     expect((await request(app).get('/orgs')).text).toContain('class="intro"');
@@ -32,7 +32,7 @@ describe('logged in, the site opens on My dashboard', () => {
     expect(res.headers.location).toBe('/dashboard');
     const dash = (await student.get('/dashboard')).text;
     expect(dash).not.toMatch(/<a href="\/"[^>]*>Home<\/a>/);
-    const visitorPage = await request(app).get('/');
+    const visitorPage = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');
     expect(visitorPage.status).toBe(200);
     expect(visitorPage.text).toMatch(/<a href="\/"[^>]*>Home<\/a>/);
   });
