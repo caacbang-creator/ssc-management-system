@@ -1,6 +1,6 @@
 // F1 features: calendar (FR-CAL-01), notifications (FR-NOT-01/02), My data (FR-PRV-02),
 // change password (FR-ACC-01). The test database is rebuilt first.
-const { pool, request, app, visitor, login, post, one, resetDatabase } = require('./helpers');
+const { pool, request, app, visitor, login, post, one, resetDatabase, enterCode } = require('./helpers');
 const { buildWeeks, readMonth } = require('../routes/calendar');
 
 beforeAll(() => resetDatabase());
@@ -53,10 +53,10 @@ describe('notifications (FR-NOT-01/02)', () => {
     expect((await author.get('/dashboard')).text).toMatch(/Notifications, \d+ unread/);
   });
   it('nobody is told about their own action', async () => {
-    const before = await one("SELECT COUNT(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'jesumpay@my.cspc.edu.ph'");
+    const before = await one("SELECT COUNT(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'jodelatorre@my.cspc.edu.ph'");
     const ann = await one("SELECT id FROM announcements WHERE org_id = 1 AND status = 'pending' LIMIT 1");
     if (ann) await post(await login('sscPresident'), `/manage/announcements/${ann.id}/approve`);
-    const after = await one("SELECT COUNT(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'jesumpay@my.cspc.edu.ph'");
+    const after = await one("SELECT COUNT(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'jodelatorre@my.cspc.edu.ph'");
     expect(Number(after.n)).toBe(Number(before.n));
   });
   it('"Mark all as read" is a POST and only marks the user\'s own', async () => {
@@ -118,7 +118,7 @@ describe('change password (FR-ACC-01)', () => {
     expect((await other.get('/dashboard')).headers.location).toBe('/login');
     const fresh = await visitor();
     const relog = await fresh.post('/login').type('form').send({ email: 'aisha.mamalinta@my.cspc.edu.ph', password: 'brand-new-pass', _csrf: fresh.csrf });
-    expect(relog.headers.location).toBe('/dashboard');
+    expect(relog.headers.location).toBe('/dashboard');   // C92a: a demo account, two-step off
   });
   it('the change is audited', async () => {
     expect(Number((await one("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'auth.password_change'")).n)).toBe(1);

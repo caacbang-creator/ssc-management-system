@@ -1,0 +1,15 @@
+<%#
+  C93: an election's phase as a status pill (a word plus a tint, never colour alone).
+  Usage: include('partials/election-phase', { phase: election.phase })
+%>
+<%
+  const phaseLabels = {
+    draft: ['Setting up', 'pill-draft'],
+    upcoming: ['Voting soon', 'pill-pending'],
+    voting: ['Voting now', 'pill-under-review'],     // C94: in progress = blue
+    closed: ['Waiting for SASO', 'pill-pending'],      // C94: waiting = amber
+    proclaimed: ['Proclaimed', 'pill-completed']
+  };
+  const [phaseText, phaseClass] = phaseLabels[phase] || [phase, 'pill-draft'];
+%>
+<span class="pill <%= phaseClass %>"><%= phaseText %></span>

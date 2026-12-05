@@ -44,6 +44,7 @@
         <a class="btn btn-secondary" href="/office/check-in">Office check-in</a>
       <% } %>
       <a class="btn btn-secondary" href="/my-organizations">My organizations</a>
+      <a class="btn btn-secondary" href="/settings">Settings</a>
       <a class="btn btn-primary" href="/transactions">Book a service</a>
     </div>
   </div>
@@ -52,11 +53,29 @@
     <p class="alert alert-info">Waiting for approval: <%= pendingMemberships.map((m) => m.org_acronym).join(', ') %>. The organization's President will review your request.</p>
   <% } %>
 
+  <%# C93: elections of the student's organizations. An open ballot not voted on yet says "Vote now". %>
+  <% elections.forEach((e) => { const canVote = e.phase === 'voting' && !e.my_voted_at; const toCertify = e.is_comelec && e.phase === 'closed' && !e.certified_at; %>
+    <section class="card election-banner<%= canVote || toCertify ? ' election-banner-open' : '' %>" aria-label="<%= e.org_acronym %> election">
+      <span class="icon-tile icon-tile-sm"><%- include('../partials/icon', { name: 'ballot' }) %></span>
+      <div class="election-banner-text">
+        <strong><%= e.org_acronym %> election: officers for <%= e.term_year %></strong>
+        <span class="meta">
+          <% if (toCertify) { %>COMELEC: voting has ended. Check and certify the count.
+          <% } else if (canVote) { %>Voting is open until <%= formatDate(e.voting_ends) %>.
+          <% } else if (e.phase === 'voting') { %>You voted. Thank you!
+          <% } else if (e.phase === 'upcoming' || e.phase === 'draft') { %>COMELEC: voting opens on <%= formatDate(e.voting_starts) %>.
+          <% } else { %>SASO proclaimed the winners.<% } %>
+        </span>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="/elections/<%= e.id %>"><%= canVote ? 'Vote now' : (toCertify ? 'Certify the count' : (e.phase === 'proclaimed' ? 'See the winners' : 'Open')) %><span class="visually-hidden">: <%= e.org_acronym %> election</span></a>
+    </section>
+  <% }) %>
+
   <%# ---------- One row of numbers ---------- %>
   <h2 class="visually-hidden">At a glance</h2>
   <div class="dash-numbers">
     <% if (isOfficer) { %>
-      <a class="card stat-card<%= waiting > 0 ? ' stat-card-active' : '' %>" href="#attention">
+      <a class="card stat-card<%= waiting > 0 ? ' stat-card-wait' : '' %>" href="#attention">
         <span class="stat-number"><%= waiting %></span>
         <span class="stat-label">To do</span>
       </a>

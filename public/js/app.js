@@ -1,12 +1,19 @@
 // C85: small progressive enhancements in plain JavaScript (no framework, no library), approved by the team.
-// Every page already works WITHOUT this file; it only makes three things nicer:
+// Every page already works WITHOUT this file; it only makes five things nicer:
 //   1. Pop-ups (details.confirm): Esc closes them, focus moves into the box and stays there, and
 //      returns to the button that opened it.
 //   2. Live search: an <input data-live-filter="..."> hides the items that do not match while typing.
 //      The form's Search button still asks the server, as before.
 //   3. Skeleton screen: while the next page is loading (a link or a form was used), a gold bar runs at
 //      the top and the page shows grey placeholders.
-// It reads and changes only the page itself: no data is sent anywhere, nothing is stored.
+//   4. Auto-refresh (C95): a page marked <body data-auto-refresh="60"> reloads itself every 60 seconds,
+//      but waits while the tab is hidden, while someone types or has changed a field, and while a pop-up
+//      or menu is open. A footer button turns it off (WCAG 2.2.1).
+//   5. File fields (C95b): under each one, a line says "No file chosen yet" or "Ready to upload: name (size)",
+//      in place of the browser's own small grey text.
+// It reads and changes only the page itself: no data is sent anywhere. Only two things are kept in this
+// browser: whether auto-refresh is off (localStorage) and where the page was scrolled before a refresh
+// (sessionStorage, for that one reload).
 (function () {
   'use strict';
 
@@ -117,4 +124,91 @@
   });
   // Coming back with the browser's Back button shows the page from memory: stop the skeleton
   window.addEventListener('pageshow', () => document.body.classList.remove('is-loading'));
+
+  // ---------- 5. File fields (C95b) ----------
+  // The browser's own "No file chosen" is hidden by CSS (.js-files) and replaced by a clear status line,
+  // read out by screen readers when it changes (aria-live) and linked to the field (aria-describedby).
+  function fileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  document.querySelectorAll('input[type="file"]').forEach((input, i) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'file-pick';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const status = document.createElement('span');
+    status.className = 'file-status';
+    status.id = `file-status-${i}`;
+    status.setAttribute('aria-live', 'polite');
+    wrap.appendChild(status);
+    input.setAttribute('aria-describedby', `${input.getAttribute('aria-describedby') || ''} ${status.id}`.trim());
+    const show = () => {
+      const files = Array.from(input.files || []);
+      status.classList.toggle('file-status-ready', files.length > 0);
+      if (files.length === 0) status.textContent = input.multiple ? 'No files chosen yet' : 'No file chosen yet';
+      else if (files.length === 1) status.textContent = `✓ Ready to upload: ${files[0].name} (${fileSize(files[0].size)})`;
+      else status.textContent = `✓ ${files.length} files ready to upload: ${files.map((f) => f.name).join(', ')}`;
+    };
+    input.addEventListener('change', show);
+    show();
+  });
+  document.documentElement.classList.add('js-files');
+
+  // ---------- 4. Auto-refresh (C95) ----------
+  const seconds = Number(document.body.dataset.autoRefresh);
+  const OFF_KEY = 'dagitab-auto-refresh-off';
+  const SCROLL_KEY = 'dagitab-auto-refresh-scroll';
+  const storage = (kind) => { try { return window[kind]; } catch (err) { return null; } };   // blocked storage: still works
+
+  // After an automatic reload: back to where the person was reading
+  const saved = storage('sessionStorage') && sessionStorage.getItem(SCROLL_KEY);
+  if (saved) {
+    sessionStorage.removeItem(SCROLL_KEY);
+    const [path, y] = saved.split('|');
+    if (path === location.pathname + location.search) window.scrollTo(0, Number(y) || 0);
+  }
+
+  if (seconds > 0) {
+    const toggle = document.querySelector('.auto-refresh-toggle');
+    const text = document.querySelector('.auto-refresh-text');
+    const isOff = () => storage('localStorage') !== null && localStorage.getItem(OFF_KEY) === '1';
+    const show = () => {
+      if (!toggle) return;
+      toggle.setAttribute('aria-pressed', String(!isOff()));
+      toggle.textContent = isOff() ? 'Turn on auto-refresh' : 'Turn off auto-refresh';
+      text.textContent = isOff() ? 'Auto-refresh is off on this computer.' : 'This page updates itself every minute.';
+    };
+    if (toggle) {
+      toggle.addEventListener('click', () => {
+        if (storage('localStorage') === null) return;
+        if (isOff()) localStorage.removeItem(OFF_KEY);
+        else localStorage.setItem(OFF_KEY, '1');
+        show();
+      });
+      show();
+    }
+
+    // A changed field (typed text, a ticked box, a chosen file) must never be lost to a reload
+    let changed = false;
+    document.addEventListener('input', () => { changed = true; });
+    document.addEventListener('change', () => { changed = true; });
+    const busy = () => {
+      const active = document.activeElement;
+      const typing = active && active.matches('input, textarea, select, [contenteditable="true"]');
+      const openPopup = document.querySelector('details.confirm[open], details.account-menu[open], details.nav-mobile[open], details.dagi-fab[open], details.side-nav-mobile[open], dialog[open]');
+      return changed || typing || openPopup || document.visibilityState !== 'visible' || document.body.classList.contains('is-loading');
+    };
+
+    let waited = 0;
+    setInterval(() => {
+      if (isOff()) { waited = 0; return; }
+      waited += 5;
+      if (waited < seconds || busy()) return;
+      if (storage('sessionStorage')) sessionStorage.setItem(SCROLL_KEY, `${location.pathname + location.search}|${Math.round(window.scrollY)}`);
+      // A plain GET of the same address (never re-sends a form)
+      location.replace(location.href);
+    }, 5000);
+  }
 })();

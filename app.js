@@ -5,7 +5,7 @@ const express = require('express');
 const session = require('express-session');
 const path = require('path');
 const crypto = require('crypto');
-const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended } = require('./middleware/auth');
+const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended, requireRecentPassword } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
@@ -59,6 +59,12 @@ const manageDuesRoutes = require('./routes/manageDues');
 const sasoArchiveRoutes = require('./routes/sasoArchive');
 const sasoTransitionRoutes = require('./routes/sasoTransition');   // C80
 const sasoExamRoutes = require('./routes/sasoExams');               // C86
+const sasoSafetyReportRoutes = require('./routes/sasoSafetyReports');   // C89a
+const electionRoutes = require('./routes/elections');               // C93: officer elections
+const manageElectionRoutes = require('./routes/manageElections');
+const sasoElectionRoutes = require('./routes/sasoElections');
+const dagiRoutes = require('./routes/dagi');                           // C90: DAGI, the help assistant
+const sasoDagiRoutes = require('./routes/sasoDagi');
 const manageOrgProfileRoutes = require('./routes/manageOrgProfile');
 const themeRoutes = require('./routes/theme');
 const eventModel = require('./models/eventModel');
@@ -269,6 +275,10 @@ app.use((req, res, next) => {
   // Light or dark theme (C54): only a saved, allowed value; null = nothing chosen, so the CSS
   // follows the computer's own setting (prefers-color-scheme)
   res.locals.theme = themeRoutes.THEMES.includes(req.session.theme) ? req.session.theme : null;
+  // DAGI (C90): the last answers (session only) and whether the floating panel opens this once
+  res.locals.dagiTurns = req.session.dagi || [];
+  res.locals.dagiOpen = Boolean(req.session.dagiOpen);
+  delete req.session.dagiOpen;
   next();
 });
 
@@ -276,13 +286,21 @@ app.use((req, res, next) => {
 app.use(require('./models/schoolYearModel').refreshMiddleware);
 app.use(loadUser);
 
-// Officers get a left sidebar with their tools on My dashboard and the officer pages
-// (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only: the routers check positions.
+// C93f: every logged-in user has the header's Menu button and the left sidebar (their own pages, plus
+// officer and office tools), on every page (nav.ejs opens the layout, foot.ejs closes it). Cosmetic only:
+// the routers check positions. On phones the pinned "My tools" box stays on the officer and office pages.
 app.use((req, res, next) => {
   const toolPage = req.path === '/dashboard' || /^\/(manage|office|saso|admin)(\/|$)/.test(req.path);
   const isOfficer = Boolean(req.org) || orgMemberModel.OFFICER_POSITIONS.includes(req.sscPosition);
   const isOffice = Boolean(req.user && req.user.role !== 'student');   // SASO staff and administrators
-  res.locals.showSidebar = Boolean(req.user && (isOfficer || isOffice) && toolPage);
+  res.locals.showSidebar = Boolean(req.user);
+  // C95: lists and dashboards that change while open reload themselves every 60 s (public/js/app.js):
+  // only a GET page of a logged-in user (a POST answer must never be sent again), and not a form to
+  // create or edit. The view turns it off when the page shows form errors (they would be lost).
+  res.locals.autoRefresh = Boolean(req.user && req.method === 'GET'
+    && /^\/(dashboard|notifications|elections|saso|manage)(\/|$)/.test(req.path)
+    && !/\/(new|edit)(\/|$)/.test(req.path));
+  res.locals.phoneTools = Boolean(req.user && (isOfficer || isOffice) && toolPage);
   // Shown or hidden with the header's Menu button (POST /preferences/sidebar); hidden by default
   res.locals.sidebarOpen = Boolean(req.session.sidebarOpen);
   next();
@@ -293,6 +311,9 @@ app.use((req, res, next) => {
 // from all of them, so the most useful information is on the first page
 app.get('/', async (req, res, next) => {
   try {
+    // Logged in: opening the site goes straight to your own dashboard (SASO and the administrator are
+    // sent on from there to their office home). The public front page is for visitors.
+    if (req.user) return res.redirect('/dashboard');
     // SASO's front page: the organizations only. Their news and events are inside each one (C46).
     const organizations = await organizationModel.listPublic();
     res.render('home', { title: 'Home', organizations });
@@ -326,6 +347,8 @@ app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
 app.use('/items', requireLogin, sscOrg, itemRoutes);
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
+app.use('/elections', requireLogin, electionRoutes);   // C93: members of that organization only (inside)
+app.use('/dagi', dagiRoutes);   // C90: anyone asks; passing a question to SASO needs login (inside)
 app.use(['/dashboard', '/profile', '/settings', '/preferences', '/my-organizations'], requireLogin);
 app.use('/', dashboardRoutes);
 
@@ -333,6 +356,7 @@ app.use('/', dashboardRoutes);
 // protected, and it is the position in the ACTIVE organization (req.org, see middleware/auth.js).
 // Every query inside uses req.org.id, so another organization's record is not found (404).
 app.use('/manage/members', requireOrgRole('president'), manageMemberRoutes);
+app.use('/manage/elections', requireOrgRole('president', 'secretary'), manageElectionRoutes);   // C93a: the Secretary helps enter
 // C76: every officer uploads the documents; only the President starts and submits (checked inside)
 app.use('/manage/accreditation', requireOrgRole(...orgMemberModel.OFFICER_POSITIONS), manageAccreditationRoutes);
 app.use('/manage/compliance', requireOrgRole('president'), complianceRoutes.organization);
@@ -373,6 +397,9 @@ app.use('/saso/reviews', sasoStaff, sasoReviewRoutes);
 app.use('/saso/compliance', sasoStaff, complianceRoutes.saso);
 app.use('/saso/memos', sasoStaff, sasoMemoRoutes);
 app.use('/saso/exams', sasoStaff, sasoExamRoutes);   // C86: no activities during exams or the week before
+app.use('/saso/safety-reports', sasoStaff, sasoSafetyReportRoutes);   // C89a: read-only
+app.use('/saso/dagi', sasoStaff, sasoDagiRoutes);   // C90: replies and the FAQ DAGI answers from
+app.use('/saso/elections', sasoStaff, sasoElectionRoutes);   // C93: proclaim = SASO head only (inside)
 app.use('/saso/new-year', sasoStaff, sasoTransitionRoutes);   // C80: year-end hand-over; changes: SASO head only (inside)
 app.use('/saso/archive', sasoStaff, sasoArchiveRoutes);   // closing a year: SASO head only (inside)
 app.use('/saso/report', sasoStaff, sasoReportRoutes);   // SASO head and moderators (C62)
@@ -381,7 +408,7 @@ app.use('/saso/forms', requireRole('saso_admin'), formRoutes.saso);   // role ch
 app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records
-app.use('/admin', requireRole('superadmin'), adminRoutes);
+app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminRoutes);   // C92: password again after 15 minutes
 
 // 404 handler: runs only when no route above matched
 app.use((req, res) => {

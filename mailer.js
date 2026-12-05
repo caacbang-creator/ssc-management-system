@@ -18,6 +18,15 @@ const transport = configured
 // The site's address in links, e.g. https://ssc.example.edu.ph (no trailing slash)
 const SITE_URL = (process.env.SITE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
 
+// C92: without a mail server (the demo on your own computer, the tests) the last messages are kept in
+// memory, so a test can read a sign-in code the way a person reads their mailbox. Never in production.
+const outbox = [];
+function keep(to, subject, lines) {
+  if (process.env.NODE_ENV === 'production') return;
+  outbox.push({ to, subject, lines });
+  if (outbox.length > 50) outbox.shift();
+}
+
 // to: an e-mail address; lines: the body as an array of short lines; link: a path such as '/profile'
 async function send(to, subject, lines, link) {
   if (!to) return false;
@@ -25,6 +34,7 @@ async function send(to, subject, lines, link) {
   if (!configured) {
     // Only the receiver and subject: the log is not a copy of people's mail
     console.log(`[mail] not configured, would send to ${to}: ${subject}`);
+    keep(to, subject, lines);
     return false;
   }
   try {
@@ -41,4 +51,4 @@ function notify(to, subject, lines, link) {
   send(to, subject, lines, link);
 }
 
-module.exports = { send, notify, configured };
+module.exports = { send, notify, configured, outbox };

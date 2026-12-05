@@ -64,6 +64,18 @@ async function listPublicNames() {
   return rows;
 }
 
+// C93: each college's student council (CCS -> CCS-CSC). Registering with a department sends the
+// membership request to that council. A suspended council takes no requests.
+async function listCollegeCouncils() {
+  const [rows] = await pool.query(
+    `SELECT id, name, acronym, category, college FROM organizations
+     WHERE category = 'student_government' AND college IS NOT NULL AND status IN (?) AND status <> 'suspended'
+     ORDER BY college, id`,
+    [PUBLIC_STATUSES]
+  );
+  return rows;
+}
+
 // ---------- SASO registry (C30a) ----------
 // Every organization with its President and member count this school year
 async function listAll(status, schoolYear) {
@@ -174,6 +186,7 @@ module.exports = {
   PUBLIC_STATUSES,
   listPublic,
   findPublicById,
+  listCollegeCouncils,
   findById,
   listPublicNames,
   listAllNames

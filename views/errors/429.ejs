@@ -1,0 +1,18 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C92: shown by rateLimit() in middleware/security.js when a form was sent too many times %>
+<main id="main" class="container error-wrap">
+  <section class="card error-card">
+    <img class="logo-img" src="/img/SSC.png" alt="" width="75" height="96">
+    <p class="eyebrow">Error 429</p>
+    <h1>Too many tries</h1>
+    <p role="alert">This form was sent too many times in a short while. Please wait <%= minutes %> minute<%= minutes === 1 ? '' : 's' %> and try again.</p>
+    <div class="action-row">
+      <a class="btn btn-primary" href="/dashboard">Go to my dashboard</a>
+      <a class="btn btn-secondary" href="/">Home</a>
+    </div>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

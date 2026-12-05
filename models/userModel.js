@@ -6,11 +6,15 @@ const pool = require('../db');
 const SYSTEM_ROLES = ['student', 'saso_moderator', 'saso_admin', 'superadmin'];
 const SASO_ROLES = ['saso_moderator', 'saso_admin'];
 
+// What the login steps need (C92). Never shown on a page; the hash is only compared with bcrypt.
+const LOGIN_COLUMNS = `id, email, first_name, student_no, password_hash, is_active, email_verified_at,
+  (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code, two_factor`;
+
 // Used on every request to load the logged-in user (never returns the password hash).
 // A locked or deactivated account (is_active = 0) is not loaded, so it is logged out at once.
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, college, program, year_level, section, created_at
+    `SELECT id, student_no, first_name, last_name, email, role, college, program, year_level, section, two_factor, created_at
      FROM users WHERE id = ? AND is_active = 1`,
     [id]
   );
@@ -20,10 +24,45 @@ async function findById(id) {
 // Used by login: this is the only query that reads password_hash
 async function findByEmailForLogin(email) {
   const [rows] = await pool.query(
-    'SELECT id, password_hash, is_active FROM users WHERE email = ?',
+    `SELECT ${LOGIN_COLUMNS} FROM users WHERE email = ?`,
     [email]
   );
   return rows[0] || null;
+}
+
+// C92: the same, by id (the code page and registration already know who it is)
+async function findForLogin(id) {
+  const [rows] = await pool.query(`SELECT ${LOGIN_COLUMNS} FROM users WHERE id = ?`, [id]);
+  return rows[0] || null;
+}
+
+// C92 item 1: the first code entered proves the mailbox is theirs (only set once)
+async function markEmailVerified(id) {
+  await pool.query('UPDATE users SET email_verified_at = NOW() WHERE id = ? AND email_verified_at IS NULL', [id]);
+}
+
+// C92: the superadmin lets one account sign in without the e-mailed code for a while (e-mail failing)
+async function allowLoginWithoutCode(id, minutes) {
+  const [result] = await pool.query(
+    'UPDATE users SET login_bypass_until = NOW() + INTERVAL ? MINUTE WHERE id = ? AND is_active = 1',
+    [minutes, id]
+  );
+  return result.affectedRows;
+}
+
+// C92a: turn ON the e-mailed code for one's own account (there is no way to turn it off)
+async function enableTwoFactor(id) {
+  const [result] = await pool.query('UPDATE users SET two_factor = 1 WHERE id = ? AND two_factor = 0', [id]);
+  return result.affectedRows;
+}
+
+// Used once: 1 when the allowance was still valid (and is now cleared), 0 otherwise
+async function useLoginBypass(id) {
+  const [result] = await pool.query(
+    'UPDATE users SET login_bypass_until = NULL WHERE id = ? AND login_bypass_until > NOW()',
+    [id]
+  );
+  return result.affectedRows;
 }
 
 // Used by registration to give a clear "already registered" message
@@ -79,7 +118,8 @@ async function findPasswordHash(id) {
 async function exportOwnData(userId) {
   const q = async (sql) => (await pool.query(sql, [userId]))[0];
   const [profile] = await q(
-    `SELECT student_no, first_name, last_name, email, role, college, program, year_level, section, privacy_consent_at, created_at
+    `SELECT student_no, first_name, last_name, email, role, college, program, year_level, section, privacy_consent_at,
+            email_verified_at, created_at
      FROM users WHERE id = ?`
   );
   return {
@@ -109,6 +149,10 @@ async function exportOwnData(userId) {
        FROM item_loans l JOIN items i ON i.id = l.item_id
        WHERE l.borrower_id = ? ORDER BY l.released_at DESC`
     ),
+    // C92: the browsers this account signed in with (only a label; the cookie id is stored as a hash)
+    sign_in_devices: await q(
+      'SELECT label, first_seen_at, last_seen_at FROM user_devices WHERE user_id = ? ORDER BY last_seen_at DESC'
+    ),
     office_duty_logs: await q(
       `SELECT log_type, log_date, time_in, time_out, is_late
        FROM office_logs WHERE user_id = ? ORDER BY log_date DESC`
@@ -132,7 +176,8 @@ async function findContact(id) {
 // Office accounts (SASO staff and system administrators), locked ones too
 async function listStaff() {
   const [rows] = await pool.query(
-    `SELECT id, first_name, last_name, email, role, is_active, created_at
+    `SELECT id, first_name, last_name, email, role, is_active, created_at, email_verified_at, two_factor,
+            (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
      FROM users WHERE role <> 'student'
      ORDER BY FIELD(role, 'superadmin', 'saso_admin', 'saso_moderator'), last_name, first_name`
   );
@@ -144,7 +189,8 @@ async function listStaff() {
 async function search(text) {
   const like = `%${text}%`;
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, is_active
+    `SELECT id, student_no, first_name, last_name, email, role, is_active, email_verified_at, two_factor,
+            (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
      FROM users
      WHERE CONCAT(first_name, ' ', last_name) LIKE ? OR email LIKE ? OR student_no LIKE ?
      ORDER BY last_name, first_name LIMIT 50`,
@@ -194,7 +240,8 @@ async function setStaffRole(id, role) {
 // C79: the superadmin's student list (newest first), so a student can be locked without searching
 async function listStudents(limit) {
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, is_active, college
+    `SELECT id, student_no, first_name, last_name, email, role, is_active, college, email_verified_at, two_factor,
+            (login_bypass_until IS NOT NULL AND login_bypass_until > NOW()) AS can_skip_code
      FROM users WHERE role = 'student' ORDER BY created_at DESC, id DESC LIMIT ?`,
     [limit]
   );
@@ -209,7 +256,14 @@ async function setActive(id, active) {
   return result.affectedRows;
 }
 
+// C89a: every active SASO staff account (moderators and the head), to tell them about an incident
+async function listSasoStaffIds() {
+  const [rows] = await pool.query('SELECT id FROM users WHERE role IN (?) AND is_active = 1', [SASO_ROLES]);
+  return rows.map((r) => r.id);
+}
+
 module.exports = {
+  listSasoStaffIds,
   updateSettings,
   listStudents,
   SYSTEM_ROLES,
@@ -228,6 +282,11 @@ module.exports = {
   findByStudentNo,
   findPasswordHash,
   findByEmailForLogin,
+  findForLogin,
+  markEmailVerified,
+  allowLoginWithoutCode,
+  useLoginBypass,
+  enableTwoFactor,
   findDuplicate,
   create
 };

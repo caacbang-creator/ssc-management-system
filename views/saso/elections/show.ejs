@@ -1,0 +1,211 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%#
+  C93, C93a, C93b, C93d: one organization's election for SASO. The SASO head sets the dates, hands the draft to
+  the council (its President and Secretary enter the candidates), names the COMELEC (3 members), publishes it, extends
+  voting when fewer than 50% + 1 voted, and proclaims once the COMELEC has certified the count. Each
+  position offers only the candidates with the most votes (and "Leave vacant"); a clear winner is
+  already chosen, so most of the time the head only presses "Proclaim".
+%>
+<% const org = { id: election.org_id, category: election.org_category }; const phase = election.phase; %>
+<main id="main" class="container">
+  <a class="back-link" href="/saso/elections"><span aria-hidden="true">&larr;</span> Officer elections</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= election.org_name %></p>
+      <h1><%= election.org_acronym %> officers for <%= election.term_year %></h1>
+    </div>
+    <%- include('../../partials/election-phase', { phase }) %>
+  </div>
+
+  <%- include('../../partials/form-errors') %>
+
+  <section class="card">
+    <dl class="details">
+      <div><dt>Voting</dt><dd><%= formatDate(election.voting_starts) %> to <%= formatDate(election.voting_ends) %></dd></div>
+      <div><dt>Turnout</dt><dd><%= election.voted %> of <%= election.eligible %> active members (<%= quorum %> needed, 50% + 1)</dd></div>
+      <% if (election.certified_at) { %><div><dt>Certified</dt><dd><%= formatDate(election.certified_at) %> by <%= election.certified_by_name %> (COMELEC)</dd></div><% } %>
+      <% if (phase === 'proclaimed') { %><div><dt>Proclaimed</dt><dd><%= formatDate(election.proclaimed_at) %> by <%= election.proclaimed_by_name || 'SASO' %></dd></div><% } %>
+    </dl>
+    <% if (phase === 'draft' && !election.handed_over_at) { %><p class="alert alert-info">Only you see this election. When SASO has approved the candidates' filings, hand it to the council so its President or Secretary enters them.</p><% } %>
+    <% if (phase === 'draft' && election.handed_over_at) { %><p class="alert alert-info">Not published: only you and the council's President and Secretary see it (handed over <%= formatDate(election.handed_over_at) %>). They enter the candidates SASO approved; you publish when the COMELEC has <%= comelecSize %> members.</p><% } %>
+    <% if (['upcoming', 'voting'].includes(phase)) { %><p class="alert alert-info">The counts appear when voting ends on <%= formatDate(election.voting_ends) %>.</p><% } %>
+    <% if (phase === 'proclaimed') { %>
+      <p class="alert alert-success">The winners are saved as <%= election.org_acronym %>'s officers for <%= election.term_year %>. They get their
+        officer pages when the SASO head starts <%= election.term_year %> on <a href="/saso/new-year">New school year</a>.</p>
+    <% } %>
+  </section>
+
+  <%# ---------- Draft (SASO head, C93d): hand over, dates, delete ---------- %>
+  <% if (isAdmin && phase === 'draft') { %>
+    <section class="card" aria-labelledby="draft-title">
+      <h2 class="section-heading" id="draft-title">Set-up</h2>
+      <% if (!election.handed_over_at) { %>
+        <p class="muted">Handing over lets the <%= election.org_acronym %> President and Secretary see this draft and enter the approved
+          candidates. Members still see nothing until you publish.</p>
+        <form method="post" action="/saso/elections/<%= election.id %>/handover">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-primary">Hand to the council</button>
+        </form>
+      <% } %>
+      <details class="confirm"<% if (errors.length > 0 && old.votingStarts) { %> open<% } %>>
+        <summary class="btn btn-secondary btn-sm">Change the dates</summary>
+        <form method="post" action="/saso/elections/<%= election.id %>/dates" class="confirm-box" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-row">
+            <div class="form-field">
+              <label for="draft-votingStarts">Voting starts</label>
+              <input type="date" id="draft-votingStarts" name="votingStarts" value="<%= old.votingStarts %>" required>
+            </div>
+            <div class="form-field">
+              <label for="draft-votingEnds">Voting ends</label>
+              <input type="date" id="draft-votingEnds" name="votingEnds" value="<%= old.votingEnds %>" required>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-secondary btn-sm">Save dates</button>
+        </form>
+      </details>
+      <details class="confirm">
+        <summary class="btn btn-danger btn-sm">Delete this election</summary>
+        <form method="post" action="/saso/elections/<%= election.id %>/delete" class="confirm-box">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p>Delete the dates and the candidates? Nothing has been voted on.</p>
+          <button type="submit" class="btn btn-danger btn-sm">Yes, delete</button>
+        </form>
+      </details>
+    </section>
+  <% } %>
+
+  <%# ---------- COMELEC ---------- %>
+  <section class="card" id="comelec" aria-labelledby="comelec-title">
+    <h2 class="section-heading" id="comelec-title">COMELEC (<%= comelec.length %> of <%= comelecSize %>)</h2>
+    <% if (comelec.length === 0) { %>
+      <p class="muted">No members named yet.</p>
+    <% } else { %>
+      <ul class="plain-list comelec-list">
+        <% comelec.forEach((k) => { %>
+          <li>
+            <span><%= k.first_name %> <%= k.last_name %> <span class="meta"><%= k.student_no %></span></span>
+            <% if (isAdmin && !election.certified_at && phase !== 'proclaimed') { %>
+              <form method="post" action="/saso/elections/<%= election.id %>/comelec/<%= k.user_id %>/remove" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger btn-sm">Remove<span class="visually-hidden"> <%= k.first_name %> <%= k.last_name %></span></button>
+              </form>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <% if (isAdmin && comelec.length < comelecSize && !election.certified_at && phase !== 'proclaimed') { %>
+      <form method="post" action="/saso/elections/<%= election.id %>/comelec" class="add-candidate" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-field">
+          <label for="comelec-studentNo">Student number</label>
+          <input type="text" id="comelec-studentNo" name="studentNo" value="<%= old.studentNo %>" class="field-short" maxlength="20"
+            autocomplete="off" spellcheck="false" aria-describedby="comelec-hint" required>
+          <p class="hint" id="comelec-hint">An active member of <%= election.org_acronym %> who is not a candidate</p>
+        </div>
+        <button type="submit" class="btn btn-secondary">Add to the COMELEC</button>
+      </form>
+    <% } else if (!isAdmin) { %>
+      <p class="hint">Only the SASO head names the COMELEC.</p>
+    <% } %>
+  </section>
+
+  <%# ---------- Publish / unpublish (SASO head, C93b) ---------- %>
+  <% if (isAdmin && phase === 'draft') { const ready = election.handed_over_at && candidates.length > 0 && comelec.length === comelecSize; %>
+    <section class="card" aria-labelledby="publish-title">
+      <h2 class="section-heading" id="publish-title">Publish the election</h2>
+      <p class="muted">Check the candidates below against the approved filings. Publishing tells all <%= election.eligible %> members the voting dates;
+        they see the ballot when voting starts on <%= formatDate(election.voting_starts) %>.</p>
+      <form method="post" action="/saso/elections/<%= election.id %>/open">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn <%= election.handed_over_at ? 'btn-primary' : 'btn-secondary' %>"<% if (!ready) { %> disabled aria-describedby="publish-hint"<% } %>>Publish the election</button>
+      </form>
+      <% if (!ready) { %><p class="hint" id="publish-hint"><%= !election.handed_over_at ? 'Hand it to the council first.' : (candidates.length === 0 ? 'The council has not entered any candidate yet.' : 'Name all ' + comelecSize + ' COMELEC members first.') %></p><% } %>
+    </section>
+  <% } %>
+  <% if (isAdmin && ['upcoming', 'voting'].includes(phase) && Number(election.voted) === 0) { %>
+    <section class="card">
+      <h2>Found a mistake?</h2>
+      <p class="muted">Nobody has voted yet, so you can unpublish the election; the council fixes it and you publish it again.</p>
+      <form method="post" action="/saso/elections/<%= election.id %>/draft">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary">Unpublish</button>
+      </form>
+    </section>
+  <% } %>
+
+  <% if (results.length > 0) { %>
+    <section class="card" aria-labelledby="results-title">
+      <h2 class="section-heading" id="results-title">Results</h2>
+      <%- include('../../partials/election-results', { results, election }) %>
+    </section>
+  <% } else { %>
+    <section class="card" aria-labelledby="candidates-title">
+      <h2 class="section-heading" id="candidates-title">Candidates</h2>
+      <% if (candidates.length === 0) { %><p class="muted">None entered yet.</p><% } %>
+      <ul class="plain-list">
+        <% candidates.forEach((c) => { %>
+          <li class="candidate-line"><%- include('../../partials/candidate-photo', { c, size: 'sm' }) %><span><%= positionTitle(c.position, org) %>: <strong><%= c.first_name %> <%= c.last_name %></strong></span></li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <% if (phase === 'closed') { %>
+    <section class="card" aria-labelledby="next-title">
+      <% if (!hasQuorum) { %>
+        <h2 class="section-heading" id="next-title">Not enough votes</h2>
+        <p class="muted">Only <%= election.voted %> of <%= election.eligible %> members voted; <%= quorum %> (50% + 1) are needed, so the count does not count.
+          The votes already cast stay. Give the members more days to vote.</p>
+        <% if (isAdmin) { %>
+          <form method="post" action="/saso/elections/<%= election.id %>/extend" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="votingEnds">New last day of voting</label>
+              <input type="date" id="votingEnds" name="votingEnds" value="<%= old.votingEnds %>" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Extend the voting</button>
+          </form>
+        <% } else { %><p class="hint">Only the SASO head extends the voting.</p><% } %>
+      <% } else if (!election.certified_at) { %>
+        <h2 class="section-heading" id="next-title">Waiting for the COMELEC</h2>
+        <p class="muted">A COMELEC member must certify the count before the winners can be proclaimed.</p>
+      <% } else { %>
+        <h2 class="section-heading" id="next-title">Proclaim the winners</h2>
+        <% if (!isAdmin) { %>
+          <p class="muted">Only the SASO head proclaims the winners.</p>
+        <% } else { %>
+          <p class="muted">The candidate with the most votes is already chosen. A tie goes to the SASO office: choose the winner
+            the office decided on, or leave the position vacant.</p>
+          <form method="post" action="/saso/elections/<%= election.id %>/proclaim" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% results.forEach((r) => { const name = 'win_' + r.position; %>
+              <fieldset class="choice-group ballot-group">
+                <legend><%= positionTitle(r.position, org) %><% if (!r.clearWinner) { %> <span class="meta">(<%= r.leaders.length > 1 ? 'tie' : 'no votes' %>)</span><% } %></legend>
+                <% r.leaders.forEach((c) => { %>
+                  <div class="form-check">
+                    <input type="radio" id="w-<%= c.id %>" name="<%= name %>" value="<%= c.id %>"<% if (choice[r.position] === String(c.id)) { %> checked<% } %>>
+                    <label for="w-<%= c.id %>"><%= c.first_name %> <%= c.last_name %> (<%= c.votes %> vote<%= c.votes === 1 ? '' : 's' %>)</label>
+                  </div>
+                <% }) %>
+                <div class="form-check">
+                  <input type="radio" id="vacant-<%= r.position %>" name="<%= name %>" value="vacant"<% if (choice[r.position] === 'vacant') { %> checked<% } %>>
+                  <label for="vacant-<%= r.position %>">Leave vacant</label>
+                </div>
+              </fieldset>
+            <% }) %>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">Proclaim the winners</button>
+            </div>
+            <p class="hint">Each winner and every member is notified. The winners take office when <%= election.term_year %> starts.</p>
+          </form>
+        <% } %>
+      <% } %>
+    </section>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

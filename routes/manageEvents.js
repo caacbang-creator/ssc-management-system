@@ -26,6 +26,9 @@ const { documentUpload, realDocumentType, privateDir } = require('../middleware/
 const path = require('path');
 const participantDocumentModel = require('../models/participantDocumentModel');   // C87, C87b
 const accreditationModel = require('../models/accreditationModel');  // C88a
+const safetyReportModel = require('../models/safetyReportModel');      // C89a
+const userModel = require('../models/userModel');
+const auditModel = require('../models/auditModel');
 const { sendParticipantDocument } = require('./events');                 // C87, C87b
 const router = express.Router();
 
@@ -254,7 +257,9 @@ async function renderEventPage(req, res, status, event, extra = {}) {
   // Organizations that can be invited: every public one except this organization itself
   const partnerOrgs = (await organizationModel.listPublic()).filter((o) => o.id !== req.org.id);
   res.status(status).render('manage/events/show', {
-    title: event.title, event, errors: [], oldRemarks: '', today: today(), attendanceCode,
+    // errors / oldRemarks / oldReport: a refused Return or Complete form, shown again with what was typed
+    title: event.title, event, errors: extra.errors || [], oldRemarks: extra.oldRemarks || '', oldReport: extra.oldReport,
+    today: today(), attendanceCode,
     reviewTrail: await reviewHistoryModel.listFor('event', event.id, req.org.id),
     partners: await eventPartnerModel.listForEvent(event.id),
     partnerOrgs,
@@ -265,6 +270,12 @@ async function renderEventPage(req, res, status, event, extra = {}) {
     // C86: the documents this kind of activity needs, and the handbook's filing rule
     docChecklist: await eventDocumentModel.checklist(event.id, event.activity_type),
     docErrors: extra.docErrors || [],
+    // C89a: the safety report of an off-campus activity, once its date is reached
+    safetyReport: await safetyReportModel.findForEvent(event.id),
+    safetyDue: safetyReportModel.isDue(event, today()),
+    safetyErrors: extra.safetyErrors || [],
+    oldSafety: extra.oldSafety || {},
+    safetyOutcomes: safetyReportModel.OUTCOMES,
     // C88a: shown beside "Approve and send to SASO"
     notAccredited: ['draft', 'pending'].includes(event.status)
       && !(await accreditationModel.isAccredited(req.org.id, req.app.locals.schoolYearOf())) ? NOT_ACCREDITED : null,
@@ -502,9 +513,8 @@ router.post('/:id/return', reviewersOnly, async (req, res, next) => {
     if (remarks === '' || remarks.length > 500) {
       const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
-      return res.status(422).render('manage/events/show', {
-        title: event.title, event, today: today(), oldRemarks: remarks,
-        errors: ['Remarks are required when returning a draft (up to 500 characters).']
+      return renderEventPage(req, res, 422, event, {
+        oldRemarks: remarks, errors: ['Remarks are required when returning a draft (up to 500 characters).']
       });
     }
     const changed = await eventModel.returnToDraft(req.org.id, id, req.user.id, remarks);
@@ -534,10 +544,19 @@ router.post('/:id/cancel', reviewersOnly, async (req, res, next) => {
 });
 
 // ---------- Complete: published -> completed, with the post-activity report ----------
-router.post('/:id/complete', writersOnly, async (req, res, next) => {
+// C96: the same form takes photos of the event (optional), with the rules of the Photos page (C13):
+// writersOnly runs BEFORE multer, JPG/PNG/WebP only, 5 MB each, at most 10, first bytes checked,
+// server-chosen names. A refused form keeps no file; the photos must be chosen again.
+const uploadCompletionPhotos = photoUpload('events');
+
+router.post('/:id/complete', writersOnly, uploadCompletionPhotos, async (req, res, next) => {
+  const files = req.files || [];
   try {
     const id = parseId(req.params.id);
-    if (!id) return notFound(res);
+    if (!id) {
+      removeFiles(files);
+      return notFound(res);
+    }
     // The post-activity report (FR-ACT-03): what happened and how many attended
     const oldReport = {
       documentation: String(req.body.documentation ?? '').trim(),
@@ -550,19 +569,74 @@ router.post('/:id/complete', writersOnly, async (req, res, next) => {
     if (!/^\d{1,5}$/.test(oldReport.attendance)) {
       errors.push('Enter how many people attended, as a whole number (0 to 99999).');
     }
+    // Photos are optional; any chosen must be real images
+    const real = files.filter((file) => isRealImage(file.path));
+    const skipped = (req.skippedFiles || 0) + (files.length - real.length);
+    if (req.uploadError) errors.push(req.uploadError);
+    if (skipped > 0) errors.push(`Photos must be JPG, PNG or WebP images (${skipped} file(s) refused). Choose them again.`);
     if (errors.length > 0) {
+      removeFiles(files);
       const event = await eventModel.findById(req.org.id, id);
       if (!event) return notFound(res);
-      return res.status(422).render('manage/events/show', {
-        title: event.title, event, errors, oldRemarks: '', oldReport, today: today()
-      });
+      return renderEventPage(req, res, 422, event, { errors, oldReport });
     }
     const changed = await eventModel.complete(req.org.id, id, oldReport.documentation, Number(oldReport.attendance));
     if (changed === 0) {
+      removeFiles(files);
       return refuseOrNotFound(req, res, id, 'Only published events can be completed, on or after the event date.');
     }
-    req.session.flash = { type: 'success', message: 'Post-activity report filed. The event is completed; you can add photos now.' };
+    if (real.length > 0) await eventPhotoModel.addMany(id, real.map((file) => `/uploads/events/${file.filename}`));
+    req.session.flash = {
+      type: 'success',
+      message: real.length > 0
+        ? `Post-activity report filed and ${real.length} photo(s) added. The event is completed.`
+        : 'Post-activity report filed. The event is completed; you can add photos any time from "Photos and videos".'
+    };
     res.redirect(303, `/manage/events/${id}`);
+  } catch (err) {
+    removeFiles(files);
+    next(err);
+  }
+});
+
+// ---------- Safety report (C89a): President only, once, after an off-campus activity ----------
+router.post('/:id/safety-report', presidentOnly, async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const event = id ? await eventModel.findById(req.org.id, id) : null;
+    if (!event) return notFound(res);
+    if (!safetyReportModel.isDue(event, today())) {
+      req.session.flash = { type: 'error', message: 'A safety report is filed after an off-campus activity, from its date on.' };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    const old = {
+      outcome: String(req.body.outcome ?? '').trim(),
+      details: String(req.body.details ?? '').trim(),
+      actions_taken: String(req.body.actions_taken ?? '').trim()
+    };
+    const errors = [];
+    if (!Object.keys(safetyReportModel.OUTCOMES).includes(old.outcome)) errors.push('Choose whether anything happened.');
+    if (old.outcome === 'incident') {
+      if (old.details === '' || old.details.length > 3000) errors.push('Describe what happened (up to 3,000 characters).');
+      if (old.actions_taken === '' || old.actions_taken.length > 3000) errors.push('Say what was done about it (up to 3,000 characters).');
+    }
+    if (errors.length > 0) return renderEventPage(req, res, 422, event, { safetyErrors: errors, oldSafety: old });
+    const incident = old.outcome === 'incident';
+    const filed = await safetyReportModel.create(event.id, old.outcome, incident ? old.details : null, incident ? old.actions_taken : null, req.user.id);
+    if (!filed) {
+      req.session.flash = { type: 'error', message: 'The safety report was already filed.' };
+      return res.redirect(303, `/manage/events/${id}`);
+    }
+    await auditModel.record(req, 'event.safety_report', { targetType: 'event', targetId: event.id, orgId: req.org.id, details: old.outcome });
+    // An incident goes to every SASO staff member at once (in-app + e-mail; never breaks the action)
+    if (incident) {
+      for (const staffId of await userModel.listSasoStaffIds()) {
+        await notify(staffId, `Incident reported: ${req.org.acronym}, "${event.title}".`, '/saso/safety-reports',
+          ['The organization filed a safety report with an incident. Open it to read what happened and what was done.']);
+      }
+    }
+    req.session.flash = { type: 'success', message: incident ? 'Safety report filed. SASO has been told about the incident.' : 'Safety report filed: no incident.' };
+    res.redirect(303, `/manage/events/${id}#safety`);
   } catch (err) {
     next(err);
   }

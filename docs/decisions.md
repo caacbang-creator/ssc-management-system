@@ -1721,3 +1721,373 @@ is a **warning only**.
   "Office home" link at the top. Links are unchanged, so every route keeps its server-side role check.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C89a — Safety reports after off-campus activities
+
+**Date:** 2026-12-02. Student Handbook ch. 6: the organization and its adviser answer for the students' safety.
+
+- After an off-campus, overnight, outreach or field-trip activity (published or completed, date reached), the
+  **organization President** files one report (`event_safety_reports`, UNIQUE `event_id`, **final once filed**):
+  "No incident", or an incident with **what happened** and **what was done** (both required, 422 otherwise).
+- An incident notifies **every SASO staff member** (in-app + e-mail, never breaks the action); the filing is audited.
+- SASO: `/saso/safety-reports` (Filed, incidents first / Still missing), read-only, sidebar "Reviews"; the report also
+  shows on the SASO review page. Another organization's officer → 404; PRO/VP → 403 (President only).
+
+## C89b — The adviser's signed endorsement
+
+- Advisers do not log in (Won't list), so their approval is recorded as a **required document** of every activity
+  proposal: "Adviser's signed endorsement" (C86 checklist, now 8 for on-campus). SASO cannot approve without it.
+- **Existing activities** waiting for SASO need this page uploaded before the SASO head can approve them.
+
+## C89c — Activity deadline reminders
+
+- `reminders.js` (hourly, never throws) now also sends, once each (`reminder_log`), in-app + e-mail:
+  1. **Proposal filing**: a draft/pending activity within 3 days of the handbook's filing deadline (5/10/15 days) →
+     its author and the President;
+  2. **Post-activity report**: still "published" the day after the activity, and again on day 5 → author and President;
+  3. **Safety report** (C89a) due → the President;
+  4. **Exam blackout** starting within 7 days → every active organization President.
+- Queries in `models/reminderModel.js`. (Accreditation deadline and expiring-document reminders already existed, C65.)
+- **Existing databases:** run the `CREATE TABLE event_safety_reports` block of `schema.sql`.
+- **Tests:** `tests/safety-adviser-reminders.test.js` (6).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C90 — DAGI, the FAQ and tutorial assistant (free, no AI service)
+
+**Date:** 2026-12-02. The team first chose a real AI model (Claude API), then **decided on a free version**: no
+outside service, no API key, no cost, and nothing leaves the CSPC server. The package installed for the AI version
+(`@anthropic-ai/sdk`) was uninstalled again.
+
+- **What:** DAGI answers frequently asked questions and shows step-by-step tutorials, to lessen SASO staff work.
+  It matches the words of the question against the FAQ and tutorials **SASO staff write** (`dagi_faqs`), so every
+  answer is one staff approved. When nothing matches well, it says so and offers **"Ask SASO staff"**.
+- **Handoff:** needs login (like concerns, C8); stored in `dagi_questions`; SASO staff are notified, reply at
+  `/saso/dagi`, and the student is notified. A reply can be saved as a new FAQ entry in the same step.
+- **Where:** a floating button (with the night/light mode button) on every page, and the full page `/dagi`.
+  A normal POST form + Post/Redirect/Get; works without JavaScript. The last few questions stay in the session only.
+- **Who:** anyone can ask DAGI; SASO staff (moderators and the head) manage the FAQ and answer questions.
+- **Hello (C90a):** on the first page of a visit (the same moment as the C82 intro) DAGI greets the person in a
+  speech bubble beside its button, shown after the intro ends; the x closes it (hidden checkbox, no JavaScript).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C91 — Logged in, the site opens on My dashboard; "My tools" easy to find on phones
+
+- **Dashboard first:** a logged-in user who opens `/` is sent to `/dashboard` (SASO and the administrator go on to
+  their office home from there). The public front page stays for visitors, so "Home" is shown in the menu to
+  visitors only. Login itself already returned to `/dashboard` (or the page that asked for login).
+- **My tools on phones and tablets (under 1024px):** the officer and SASO menu was a plain "My tools" line that
+  people missed. It is now a clear button (icon, page count, arrow), pinned under the header while scrolling;
+  the open menu scrolls inside the box. Still a `<details>`, no JavaScript. Hiding links stays cosmetic: every
+  router checks the role.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C92 — Two-step sign-in by e-mail code, and more account security (W11, W12, W13)
+
+Chosen by the team: option A (an e-mail code), **for every account**, plus items 1–7 below. No new package:
+codes come from Node's built-in `crypto`, e-mail from the existing `nodemailer` (C37).
+
+- **Two-step sign-in (everyone):** after the right password, a 6-digit code is e-mailed. It works for
+  10 minutes and only once; only an HMAC of it is kept, in the pre-login session (never the code itself).
+  5 wrong codes end the try; each wrong code also counts toward the login limit (5 per account / 15 minutes),
+  so guessing cannot go on forever. "Send a new code" at most 3 times, one minute apart. The session id is
+  renewed after the password and again after the code (session fixation).
+- **When e-mail fails (W13: a third-party failure must not lock people out for good):** the page says the code
+  could not be sent; the superadmin can **allow one sign-in without a code** for an account (30 minutes,
+  recorded in the audit log). For the superadmin's own account: `node database/allow-login.js <e-mail>` on the
+  server. On a computer without SMTP (demo, tests) the code is printed in the server log, never in production.
+- **1. Confirm the e-mail:** the first code a person enters proves they own the mailbox; `users.email_verified_at`
+  is set then. Registering goes straight to the code page. (C10's "format only" check is now a real check.)
+- **2. New sign-in alert:** a browser gets a random id in a cookie (`ssc.device`); only its SHA-256 hash and a
+  short label such as "Chrome on Windows" are stored (`user_devices`). A sign-in from a browser not seen before
+  sends an in-app notification and an e-mail, except on the very first sign-in.
+- **3. Enter your password again for sensitive actions:** the superadmin pages, starting a new school year and
+  closing a school year, and "Log out of all other devices" ask for the password again when it was last entered
+  more than 15 minutes ago (a sign-in counts).
+- **4. Log out of all other devices:** a button on My profile, with the list of browsers that signed in.
+- **5. Password rules:** 8 to 72 characters, not a common password (a built-in list; "Password123!" counts as
+  "password"), not the student number or the e-mail name, not one repeated character. Used on register, reset,
+  change password and new office accounts.
+- **6. More rate limits:** registering (30 per hour per address, generous because a campus shares one address),
+  concerns (5 per 10 minutes per person), DAGI questions (20 per 5 minutes) and questions to SASO (5 per hour).
+  Kept in memory like the login limit; a restart clears them.
+- **7. Failed sign-ins for the superadmin:** failed passwords, wrong codes and blocked tries were already in the
+  audit log; the superadmin's Accounts page now shows a 24-hour summary and the audit log has a
+  "Sign-in and security" filter.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C92a — Two-step sign-in per account (for the demo)
+
+The team cannot open the demo accounts' mailboxes, so the e-mailed code (C92) is a setting per account:
+`users.two_factor` (1 = password + code, 0 = password only).
+
+- **On by default:** every account created from now on (registration and new office accounts) needs the code.
+- **Seed:** only the two accounts with team members' real school e-mails have it on: the SASO head
+  (`caacbang@my.cspc.edu.ph`) and the SSC President (`jodelatorre@my.cspc.edu.ph`). The other demo accounts sign in
+  with the password only, so they can be demonstrated.
+- **Turn on, never off:** a person with it off can turn it on from My profile (password again, C92 item 3). There
+  is no "turn off" button, so a stolen session cannot remove it. The superadmin's Accounts page shows who has it.
+- Everything else in C92 (alerts, rate limits, password rules, password again) applies to every account.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93 — Officer elections; registering sends the request to the college council
+
+**Date:** 2026-12-03. Asked for by the team: "when students sign up and choose their department they request to be
+part of the organization of the same department (or the current officers add them directly). The election happens
+3 weeks before the end of the school year; the current term ends after graduation. SASO only proclaims the winners,
+who are added after the current term ends. Make it simple and easy to navigate."
+
+- **Registration:** the organization drop-down is gone. Step 3 shows which council each department goes to
+  (CCS → CCS-CSC …), and the request goes to the council of the department chosen in step 2 (the server finds it;
+  no organization id is read from the form). "Join as" (member, or asking for an officer position, C74) stays.
+  The request is **pending**: the council's Governor approves it, or the officers add the student directly
+  (existing bulk add, which also approves a waiting request). Other organizations are joined from Organizations.
+- **Who runs it:** the organization's President (Governor) on one page, `/manage/elections`, with six steps shown
+  at the top: voting dates → candidates → open the ballot → members vote → SASO proclaims → take office.
+  The election is always for the **next** school year (`term_year`), one per organization per term (UNIQUE).
+- **Dates:** the form suggests May 10–12 (three weeks before May 31). Checked: not in the past, end not before
+  start, and voting over by May 31 of the current school year. The three-week rule is a suggestion, not enforced,
+  so an organization can hold it earlier (and the demo works in December).
+- **Candidates:** active members of the organization this school year, entered by student number; one position
+  each (UNIQUE). Positions: President/Governor and the officer positions that organization has (C19, C74).
+  Candidates and dates are locked once the ballot is open; "Close the ballot to fix it" works only while nobody
+  has voted. Only a draft can be deleted.
+- **Voters:** active members of the organization in the year it is held (pending members do not vote). One ballot:
+  a choice or "Abstain" for every position, plus a confirm tick. `election_voters` (primary key election + user)
+  refuses a second ballot, also from two tabs at once (the insert and the counts are one transaction).
+- **Secret ballot:** a vote only adds 1 to `election_candidates.votes`. Who voted is kept (turnout, once only),
+  for whom is never stored: no ballot table, no audit detail. Counts are hidden from everyone until voting ends.
+- **SASO:** staff and the head see every election (`/saso/elections`) with the turnout; results after voting
+  ends. **Only the SASO head proclaims** (separation of duties, C32). For each position the head can choose only
+  a candidate with the most votes (a clear winner is pre-chosen; a tie or no votes must be decided) or
+  "Leave vacant". Proclaiming marks the winners and saves them as officers of `term_year` through the C81 code
+  (`writeOfficers`) in **one transaction**. They get their officer pages only when the SASO head starts that
+  school year (after graduation), so the current officers finish their term. Winners and members are notified.
+- **Navigation:** students see an election banner on the Dashboard ("Vote now", "Meet the candidates", "See the
+  winners") and `/elections`; Presidents and SASO have "Elections" in the sidebar. DAGI has an FAQ and a tutorial.
+- **Decided by the team the same day:** see C93a (turnout, ties, COMELEC, candidacy filing, visibility).
+- **Existing databases:** run the three `CREATE TABLE` statements for `elections`, `election_candidates` and
+  `election_voters` from `database/schema.sql`.
+- **Tests:** `tests/elections.test.js` (17); `college.test.js` and `officer-request.test.js` updated for the new
+  registration rule.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93a — Election rules: 50% + 1 turnout, ties to SASO, a COMELEC of 3, candidacy filed with SASO
+
+**Date:** 2026-12-03. The team answered the four questions left open in C93:
+"1. 50% + 1 of total members. 2. Ties will go to the SASO office. 3. There should be a COMELEC and the SASO head will
+put 3 members on it. 4. Students file to SASO; once approved, SASO gives them to the head of the current council or the
+secretary to input. The election is visible only at election time; if the head did not publish it, nobody sees it."
+Then: the COMELEC **watches and certifies**, and its members are **active members of the organization who are not
+candidates**.
+
+- **Turnout:** the count is valid only when at least `floor(members / 2) + 1` active members voted (3 → 2, 6 → 4),
+  counted when voting ends. Below that the COMELEC cannot certify and the SASO head cannot proclaim; the SASO head may
+  **extend the voting** (a new last day, not in the past, by May 31). The votes already cast stay; members are told.
+- **Ties:** the SASO office decides; the SASO head records it by choosing among the tied candidates (or "Leave vacant").
+- **COMELEC:** new table `election_comelec` (primary key election + user). Only the **SASO head** names the 3 members
+  (`/saso/elections/:id`), and can replace them until the count is certified. A COMELEC member cannot be a candidate
+  and a candidate cannot be on the COMELEC (checked both ways). The members are notified, see the election from the
+  day they are named (also before it is published), watch the turnout, see the count when voting ends, and one of
+  them **certifies** it (with a confirm tick): `elections.certified_by / certified_at`. The SASO head can proclaim
+  only after that. SASO staff see everything but change nothing.
+- **Candidacy:** students file with SASO (outside the system). The council **President or Secretary** enters the
+  approved candidates (`/manage/elections` is mounted with `requireOrgRole('president', 'secretary')`). Only the
+  **President publishes** (needs at least one candidate and the full COMELEC), unpublishes (before any vote) or deletes
+  a draft; the Secretary gets 403 on those.
+- **Visibility:** a draft is seen only by the council's President/Secretary, the COMELEC and SASO. A published election
+  appears to members only **from the first day of voting** (list, dashboard, page; before that: 404). The publish
+  notification gives the dates and links to `/elections`.
+- **Demo data:** three fake CCS students (Jasmine Obias, Carlo Mendoza, Trisha Velasco) are CCS-CSC members and the
+  demo election's COMELEC; CCS-CSC now has 6 active members, so 4 votes are needed.
+- **Existing databases:** `ALTER TABLE elections ADD COLUMN certified_by INT UNSIGNED NULL AFTER created_by, ADD COLUMN certified_at DATETIME NULL AFTER certified_by, ADD CONSTRAINT fk_elections_certifier FOREIGN KEY (certified_by) REFERENCES users (id) ON DELETE SET NULL;`
+  and the `CREATE TABLE election_comelec` statement from `database/schema.sql`.
+- **Tests:** `tests/elections.test.js` (20): Secretary 403s, COMELEC rules, hidden before voting, turnout below
+  50% + 1, extend, certify, proclaim only after certification.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93b — The SASO head publishes the election; until then only the SASO head (and the council preparing it) sees it
+
+**Date:** 2026-12-03. The team: "the election will be published by SASO, not the President. It is only visible to the
+SASO head, not to others, until published."
+
+- **Publish / unpublish** moved from the council to the **SASO head**: `POST /saso/elections/:id/open` and
+  `/saso/elections/:id/draft` (`requireRole('saso_admin')`). Publishing still needs at least one candidate and the
+  COMELEC of 3; unpublishing only while nobody has voted. The council's `/manage/elections/:id/open` and `/draft`
+  routes are gone (404). Audited as `saso.election.publish` / `saso.election.unpublish`; members are notified on publish.
+- **Who sees a draft:** the **SASO head**, and the council President and Secretary who enter its dates and candidates
+  (they must, to prepare it). **SASO staff** (not listed, 404), the **COMELEC** and **members** (404) do not. After
+  publishing: SASO staff and the COMELEC see it at once; members from the first day of voting (C93a).
+- The President still creates the election, enters the candidates (with the Secretary) and may delete a draft.
+- **Tests:** `tests/elections.test.js` updated (20).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93c — Candidate photos on the ballot
+
+**Date:** 2026-12-03. Asked for by the team: "add upload photos so they can easily recognize" the candidates.
+
+- **Who uploads:** the council President or Secretary, when entering an approved candidate (optional field) or later with
+  "Add photo / Change photo", only while the election is a draft (before the SASO head publishes it). Afterwards the
+  ballot is locked, photos included (404).
+- **Rules (same as C13 / logos):** `singlePhotoUpload('candidates')` runs AFTER `requireOrgRole` at the mount; JPG, PNG
+  or WebP; 5 MB; the first bytes are checked (`isRealImage`); the server picks the file name; the CSRF field is checked
+  right after multer reads the form (a forged form's file is deleted). A refused form keeps no file.
+  Saved in `public/uploads/candidates/` (git-ignored); `election_candidates.photo_path`.
+- **Cleanup:** changing a photo deletes the old file; removing a candidate or deleting a draft deletes its photos.
+- **Shown:** on the ballot (96 px, inside the radio label, so tapping the photo chooses the candidate), the candidate
+  lists, the results and SASO's page (36 px). No photo: the candidate's initials. `alt=""` because the name is
+  printed beside it.
+- **Privacy (RA 10173):** the privacy notice now lists the candidate photo and why it is kept.
+- **Existing databases:** `ALTER TABLE election_candidates ADD COLUMN photo_path VARCHAR(255) NULL AFTER platform;`
+- **Tests:** `tests/elections.test.js` (+3): fake image and wrong type refused with no file kept, server-chosen name,
+  change deletes the old file, remove deletes the photo, forged form 403, published or other organization 404.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93d — The SASO head creates the election and hands it to the council
+
+**Date:** 2026-12-03. Decided by the team: council officers must not see the election before SASO opens it to them
+("SASO opens it for council input"). Replaces the council's "create / dates / delete" of C93.
+
+- **Steps:** the SASO head creates the election on `/saso/elections` (organization + voting dates, suggested May 10–12)
+  → a draft **only the head** sees → **Hand to the council** (`elections.handed_over_at`) → the council's President or
+  Secretary now see it on `/manage/elections` and enter the candidates SASO approved (with photos, C93c) → the head
+  names the COMELEC and publishes (C93b) → members see it when voting starts.
+- **Before the hand-over** the council page says "No election yet" and every council URL for it is **404**;
+  publishing is refused (`open()` needs `handed_over_at`). The President and Secretary are notified at the hand-over.
+- **Only the SASO head** creates, changes the dates (draft only), hands over and deletes (draft only; candidate photos
+  go with it). SASO staff get 403. The council no longer has create, dates or delete routes (404).
+- **Choosing the organization:** the head picks it from SASO's own list (`listPublicNames`); the id is checked against
+  that list on the server. One election per organization per term (`UNIQUE (org_id, term_year)` → 422).
+- **Existing databases:** `ALTER TABLE elections ADD COLUMN handed_over_at DATETIME NULL AFTER created_by;`
+  then `UPDATE elections SET handed_over_at = created_at WHERE status <> 'draft';`
+- **Tests:** `tests/elections.test.js`: hidden before the hand-over, staff 403, council 404 on create / dates / delete /
+  publish, the hand-over notification, dates locked after publishing, delete only a draft.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93e — Sign-up makes the student a member of the college council and of the SSC
+
+**Date:** 2026-12-03. Decided by the team: signing up adds the student to their college council directly (no
+approval), and every member of every student council (the six college councils and the Buhi Campus council) is also
+a member of the SSC. Replaces "registering sends a pending request" of C93.
+
+- **Sign-up:** `joinAtSignUp` writes an **active** member row in the council of the department chosen, then
+  `alsoJoinSsc` writes an active SSC member row. An officer position asked for at sign-up stays on the active row as
+  `requested_position`; the council President gives it (choose it and Save) or declines it (Save as Member). Either
+  clears the request.
+- **Every other way into a council** also adds the SSC membership: a President approving a join request (e.g. a Buhi
+  student), adding by student number, carrying members over to a new year, and SASO assigning a President.
+  `alsoJoinSsc` checks the organization is a `student_government` and not the SSC itself.
+- **Asking for an SSC officer position:** an active plain member can still ask on the organization page
+  ("Ask for an officer position"); one open request at a time (`askPosition`).
+- **Not changed:** leaving or being removed from a council does not remove the SSC membership (SASO or the SSC
+  President can remove it). Clubs are still joined by request.
+- **Existing databases:** add the SSC rows once:
+  `INSERT IGNORE INTO org_members (org_id, user_id, school_year, position, status, decided_at)
+   SELECT 1, m.user_id, m.school_year, 'member', 'active', NOW() FROM org_members m
+   JOIN organizations o ON o.id = m.org_id
+   WHERE o.category = 'student_government' AND o.id <> 1 AND m.status = 'active';`
+- **Also fixed (reported by the team):** on a computer screen Settings could not be found: the header had no link to
+  My profile or Settings (only the phone menu had them). The header now has an **Account** menu (initials; opens
+  without JavaScript) with My profile, My organizations, Settings, Change password and Log out, and the dashboard has
+  a Settings button.
+- **Tests:** `tests/elections.test.js`, `tests/officer-request.test.js`, `tests/college.test.js` updated.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C93f — The Menu (sidebar) for every logged-in user; no "My dashboard" button
+
+**Date:** 2026-12-03. Asked for by the team: "the menu is visible to all after log in so the dashboard button is not
+needed".
+
+- **Wide screens (1024px and up):** the header's **Menu** button and the left sidebar now show for every logged-in
+  user on every page (before: officers and SASO only, on their tool pages). Hidden by default; the choice is kept in
+  the session (`POST /preferences/sidebar`, no JavaScript). Visitors have no Menu.
+- **Sidebar for students:** Dashboard, then a **Me** group: My organizations, Elections, My event registrations,
+  My concerns, SSC services, My profile, Settings. Officers keep their tool groups above it.
+- **The "My dashboard" pill in the header is removed.** Dashboard is the first link of the Menu, and the logo
+  still opens the dashboard when logged in.
+- **Phones and tablets:** unchanged. The header's hamburger Menu keeps My dashboard, My profile and Settings; the pinned
+  "My tools" box stays on the officer and office pages only (`app-shell-phone-tools`).
+- Cosmetic only: hiding or showing a link never replaces the server's role checks.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C94 — Meaning colours: five colours, defined once, for every status
+
+**Date:** 2026-12-03. Asked for by the team ("add color theory to everything so it is user friendly"); the team chose
+"meaning colours" over a colour per module or a calmer redesign. Navy and gold (§8a) do not change.
+
+- **Five meanings, always with a word (never colour alone):** grey = not started, amber = waiting (for someone, or for
+  you), blue = in progress, green = done, red = a problem / stopped / cannot undo. Gold stays the "look here" accent;
+  blue stays the action colour (buttons, links).
+- **Defined once** in `public/css/style.css`: `--{done,wait,progress,problem,neutral}-bg` and `-text` (the §8a tints,
+  the same in both themes), `-edge` (borders, bars, the stepper line: light edges on the dark palette, darker edges on
+  the light palette), and `--done-solid` / `--problem-solid` (the stepper dots with white text).
+- **Used by:** status pills (now with a thin edge in their colour, so a pale tint still shows on a white card),
+  alerts (error, info, success, warning), document and venue tags, the stepper, overdue loans, low bars, warning
+  boxes, and the dashboard's "To do" tile, which gets an amber edge when something waits for you.
+- **Meanings made consistent:** an election's "Voting now" is in progress (blue, was the solid "published" blue);
+  "Waiting for SASO" waits (amber, was blue); a concern's "Answered" is in progress (blue, was its own indigo);
+  "Returned" waits for the organization to fix it (amber, the word says so).
+- **Contrast (WCAG 2.2), measured:** text on its tint 6.4:1 to 8.5:1; white on the solid dots 7.1:1 and 8.3:1; edges
+  8.2:1 to 11.1:1 on the dark card and 4.8:1 to 6.7:1 on a white card (3:1 needed for borders).
+- **Not changed:** decorative colours (the hero art, the certificate print style, the gold gradients).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C95 — Auto-refresh on dashboards, lists and election pages
+
+**Date:** 2026-12-03. Asked for by the team ("add auto refresh"); the team chose the dashboard and notifications,
+the SASO and officer lists, and the election pages, every 60 seconds with an off switch.
+
+- **Which pages (server, `app.js`):** GET pages of a logged-in user under `/dashboard`, `/notifications`, `/elections`,
+  `/saso` and `/manage`, except create or edit forms (`/new`, `/edit`). A page showing form errors (422) is never
+  marked, so typed values are not lost. The view writes `<body data-auto-refresh="60">`.
+- **How (`public/js/app.js`, C85 file, no new package, no JSON API):** every 60 seconds the page reloads itself with a
+  plain GET of the same address (`location.replace`, so a form is never sent again). It waits while the tab is hidden,
+  while a field has focus or any field was changed (typed text, a ticked box, a chosen file), and while a pop-up,
+  the account menu, the phone menu, "My tools" or DAGI is open. The scroll position is kept for that one reload.
+- **Off switch (WCAG 2.2.1 Timing Adjustable):** "Turn off auto-refresh" in the footer, remembered in this browser
+  (`localStorage`). Without JavaScript nothing refreshes and the switch is not shown.
+- **Tests:** `tests/auto-refresh.test.js` (which pages are marked; forms, public pages, visitors and 422 pages are not).
+
+## C95b — File fields say whether a file is chosen
+
+**Date:** 2026-12-03. Asked for by the team: "No file chosen" should say something different once a file is chosen.
+
+- `public/js/app.js` adds a status line under every file field: "No file chosen yet" (grey), then
+  "✓ Ready to upload: report.pdf (244 KB)" (green, the C94 "done" colour), or "✓ 3 files ready to upload: …".
+  It is linked to the field (`aria-describedby`) and read out when it changes (`aria-live="polite"`).
+- The browser's own small "No file chosen" text is hidden only when the script runs (`.js-files`); without
+  JavaScript the browser's text stays. The "Choose file" button is styled like our outlined buttons.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C96 — Marking an event completed asks for photos (optional)
+
+**Date:** 2026-12-03. Asked for by the team: officers mark an event completed when it is done, and "upon marking it
+should ask for photos but it is optional".
+
+- **Who:** unchanged (CLAUDE.md §5): the PRO or the President marks a published event completed, on or after its
+  date, by filing the post-activity report (what happened + attendance, FR-ACT-03). The VP Internal cancels.
+- **The same form now has "Photos of the event (optional)":** up to 10 JPG, PNG or WebP photos, 5 MB each. They go
+  to the event's photo gallery (shown on its public page once it is completed). Skipping it is fine; photos can be
+  added later from "Photos and videos".
+- **Upload rules (C13), the same as the Photos page:** `writersOnly` runs BEFORE multer; wrong types are skipped and
+  counted; first bytes checked (`isRealImage`); server-chosen names; CSRF checked right after multer reads the form.
+  If anything in the form is refused (report or photos), nothing is saved and every uploaded file is deleted (422);
+  the photos must be chosen again (a browser cannot refill a file field).
+- **Tests:** `tests/complete-photos.test.js` (the form asks for photos; a fake image is refused and nothing is kept;
+  two real photos are saved; a forged form is 403 with its files deleted). Completing without photos is still covered
+  by `tests/activity-reports.test.js` and `tests/compliance.test.js`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

@@ -2,6 +2,7 @@
 const express = require('express');
 const concernModel = require('../models/concernModel');
 const { requireLogin } = require('../middleware/auth');
+const { rateLimit } = require('../middleware/security');   // C92 item 6
 const organizationModel = require('../models/organizationModel');
 
 const { checkRecaptcha } = require('../middleware/recaptcha');   // C73
@@ -56,7 +57,10 @@ router.get('/new', requireLogin, async (req, res, next) => {
   }
 });
 
-router.post('/', requireLogin, async (req, res, next) => {
+// C92 item 6: at most 5 concerns per 10 minutes per person (stops flooding a council's inbox)
+const concernLimit = rateLimit('concerns', 5, 10);
+
+router.post('/', requireLogin, concernLimit, async (req, res, next) => {
   try {
     const old = {
       category: String(req.body.category ?? '').trim(),

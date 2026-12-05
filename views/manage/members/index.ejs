@@ -129,6 +129,10 @@
                     </select>
                     <button type="submit" class="btn btn-secondary btn-sm">Save</button>
                   </form>
+                  <% if (m.requested_position && m.position === 'member') { %>
+                    <%# C93e: choose it and Save to approve; Save as Member declines it %>
+                    <p class="meta table-note">Asked to be <%= positionTitle(m.requested_position, activeOrg) %>: choose it and Save, or Save as Member to decline</p>
+                  <% } %>
                 <% } else if (m.status === 'pending') { %>
                   <%# C74: the position this request is approved as; the student's own request is preselected.
                        The select belongs to the Approve form in the Actions column (HTML form attribute). %>

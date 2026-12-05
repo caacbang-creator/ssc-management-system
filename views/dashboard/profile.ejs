@@ -51,6 +51,50 @@
     <p class="hint">Something wrong here? Let the SASO office know and they'll fix it.</p>
   </section>
 
+  <%# C92 items 2 and 4: the browsers this account signed in with. A sign-in from a new one sends an alert. %>
+  <section class="card" id="security" aria-labelledby="security-title">
+    <h2 id="security-title">Sign-in and security</h2>
+    <% if (u.two_factor) { %>
+      <p><strong>Two-step sign-in: on.</strong> Every sign-in needs your password and a code e-mailed to <%= u.email %>.</p>
+    <% } else { %>
+      <p><strong>Two-step sign-in: off.</strong> You sign in with your password only (a demo account).</p>
+      <form method="post" action="/profile/two-step" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary btn-sm">Turn on two-step sign-in</button>
+      </form>
+      <p class="hint">Only if you can open the mailbox of <%= u.email %>. It cannot be turned off again.</p>
+    <% } %>
+    <p class="muted">When a browser you have not used before signs in, we tell you by notification and e-mail.</p>
+    <% if (devices.length === 0) { %>
+      <p class="muted">No browsers recorded yet.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <caption class="visually-hidden">Browsers that signed in to this account</caption>
+          <thead><tr><th scope="col">Browser</th><th scope="col">First sign-in</th><th scope="col">Last sign-in</th></tr></thead>
+          <tbody>
+            <% devices.forEach((d) => { %>
+              <tr>
+                <td><%= d.label %><% if (d.isThis) { %> <span class="meta">(this browser)</span><% } %></td>
+                <td><%= formatDate(d.first_seen_at) %></td>
+                <td><%= formatDate(d.last_seen_at) %> <%= formatTime(String(d.last_seen_at).slice(11, 16)) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+    <details class="confirm section-gap">
+      <summary class="btn btn-secondary">Log out of all other devices</summary>
+      <form method="post" action="/profile/logout-others" class="confirm-box">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <p>Every other phone or computer signed in to your account is logged out now. You stay signed in here.
+          Do this if you see a browser above that is not yours, then change your password.</p>
+        <button type="submit" class="btn btn-danger btn-sm">Yes, log them out</button>
+      </form>
+    </details>
+  </section>
+
   <section class="card" aria-labelledby="account-title">
     <h2 id="account-title">Account and privacy</h2>
     <div class="action-row">

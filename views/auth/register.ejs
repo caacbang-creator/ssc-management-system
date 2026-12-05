@@ -64,7 +64,7 @@
             <label for="password">Password</label>
             <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" maxlength="72"
               aria-describedby="password-hint" required>
-            <p class="hint" id="password-hint">8 to 72 characters</p>
+            <p class="hint" id="password-hint">8 to 72 characters. Not a common password, and not your e-mail name or student number. Tip: three or four unrelated words, like "mango river lamp 7".</p>
           </div>
           <div class="form-field">
             <label for="confirmPassword">Confirm password</label>
@@ -93,31 +93,27 @@
 
       <%# ---------- Step 3: optional join request (C74) ---------- %>
       <section class="step-panel step-3" id="reg-step-3" aria-labelledby="reg-step-3-title">
-        <h2 class="step-title" id="reg-step-3-title"><span class="step-count">Step 3 of 4</span> Join an organization <span class="optional">(optional)</span></h2>
-        <%# An officer position is only a REQUEST: that organization's President (or Governor) approves it %>
-        <div class="form-row">
-          <div class="form-field">
-            <label for="orgId">Organization</label>
-            <select id="orgId" name="orgId">
-              <option value="">None for now</option>
-              <% (locals.orgChoices || []).forEach((o) => { %>
-                <option value="<%= o.id %>"<% if (String(o.id) === old.orgId) { %> selected<% } %>><%= o.name %> (<%= o.acronym %>)</option>
-              <% }) %>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="joinAs">Join as</label>
-            <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
-              <option value="member">Member</option>
-              <% (locals.officerChoices || []).forEach((p) => { %>
-                <option value="<%= p %>"<% if (p === old.joinAs) { %> selected<% } %>><%= positionTitle(p) %> (officer)</option>
-              <% }) %>
-            </select>
-          </div>
+        <h2 class="step-title" id="reg-step-3-title"><span class="step-count">Step 3 of 4</span> Your college council</h2>
+        <%# C93e: the student becomes a member of the council of the department chosen in step 2, and of the SSC. An officer position is
+            only a REQUEST: that council's President (Governor) approves it. %>
+        <p>You become a member of the student council of the department you chose, and of the Supreme Student Council (SSC):</p>
+        <ul class="council-list">
+          <% (locals.councils || []).forEach((c) => { %>
+            <li<% if (c.college === old.college) { %> class="council-mine"<% } %>><strong><%= c.college %></strong> &rarr; <%= c.acronym %></li>
+          <% }) %>
+        </ul>
+        <div class="form-field">
+          <label for="joinAs">Join as</label>
+          <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
+            <option value="member">Member</option>
+            <% (locals.officerChoices || []).forEach((p) => { %>
+              <option value="<%= p %>"<% if (p === old.joinAs) { %> selected<% } %>><%= positionTitle(p) %> (officer)</option>
+            <% }) %>
+          </select>
         </div>
-        <p class="hint" id="joinAs-hint">An officer position is a request: the organization's President (or Governor)
-          approves it. Until then you use the system as a student. A college council takes only its own college's students.
-          You can also join later from the Organizations page.</p>
+        <p class="hint" id="joinAs-hint">You are a member as soon as your account is made. An officer position is only a request: the council's Governor decides it.
+          Members vote in the council's officer elections.
+          Clubs and other organizations can be joined later from the Organizations page.</p>
         <% if (wizard) { %>
           <div class="step-nav">
             <a class="text-link" href="#reg-step-2"><span aria-hidden="true">&larr;</span> Back</a>

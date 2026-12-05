@@ -104,7 +104,13 @@ router.post('/:id/join', requireLogin, async (req, res, next) => {
     } catch (err) {
       // UNIQUE (org_id, user_id, school_year): a second request this school year is refused
       if (err.code !== 'ER_DUP_ENTRY') throw err;
-      req.session.flash = { type: 'error', message: `You already have a ${org.acronym} membership or request this school year.` };
+      // C93e: an active plain member (the SSC, through their council) may still ask for an officer position
+      if (requested && (await orgMemberModel.askPosition(org.id, req.user.id, req.app.locals.schoolYearOf(), requested))) {
+        const head = req.app.locals.positionTitle('president', org);
+        req.session.flash = { type: 'success', message: `Request sent. The ${org.acronym} ${head} will decide on the ${req.app.locals.positionTitle(requested, org)} position.` };
+      } else {
+        req.session.flash = { type: 'error', message: `You already have a ${org.acronym} membership or request this school year.` };
+      }
     }
     res.redirect(303, `/orgs/${org.id}`);
   } catch (err) {

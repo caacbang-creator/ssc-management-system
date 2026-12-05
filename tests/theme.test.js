@@ -1,5 +1,8 @@
 // Light / dark theme button (C54): POST /theme saves an allowed value in the session and comes back.
-const { pool, app, request, ACCOUNTS, visitor, login, post } = require('./helpers');
+const { pool, app, request, ACCOUNTS, visitor, login, post, resetDatabase } = require('./helpers');
+
+// Its own fresh database: other test files change the demo student's password (reset, change password)
+beforeAll(() => resetDatabase());
 
 afterAll(() => pool.end());
 

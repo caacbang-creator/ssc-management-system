@@ -11,6 +11,17 @@
     </div>
   </div>
 
+  <%# C92 item 7: the superadmin can show only sign-in and security events %>
+  <% const typeQuery = locals.type && type !== 'all' ? '&type=' + type : ''; %>
+  <% if (locals.filters) { %>
+    <nav aria-label="Show">
+      <ul class="filter-links">
+        <li><a href="<%= base %>"<% if (type === 'all') { %> aria-current="page"<% } %>>Everything</a></li>
+        <li><a href="<%= base %>?type=security"<% if (type === 'security') { %> aria-current="page"<% } %>>Sign-in and security</a></li>
+      </ul>
+    </nav>
+  <% } %>
+
   <% if (rows.length === 0) { %>
     <div class="card empty-state"><p>Nothing recorded yet.</p></div>
   <% } else { %>
@@ -43,8 +54,8 @@
   <% } %>
 
   <nav class="action-row section-gap" aria-label="Pages">
-    <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page - 1 %>">Newer</a><% } %>
-    <% if (hasNext) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page + 1 %>">Older</a><% } %>
+    <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page - 1 %><%= typeQuery %>">Newer</a><% } %>
+    <% if (hasNext) { %><a class="btn btn-secondary btn-sm" href="<%= base %>?page=<%= page + 1 %><%= typeQuery %>">Older</a><% } %>
   </nav>
 </main>
 

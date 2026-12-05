@@ -5,8 +5,11 @@
    Design rules used on every page:
    - Z layout: title top-left, main action top-right, content in the middle,
      closing "next step" bottom-left with its button bottom-right.
-   - Colour meaning: blue = trust (the base), gold = "look here" (accent only),
-     green = done, amber = waiting, red = stop / cannot undo.
+   - Colour meaning: blue = trust (the base), gold = "look here" (accent only).
+     C94: every STATUS uses one of five meaning colours, defined once below (--done-*, --wait-*,
+     --progress-*, --problem-*, --neutral-*) and always with a word, never colour alone:
+     green = done, amber = waiting (for someone, or for you), blue = in progress,
+     red = a problem / stopped / cannot undo, grey = not started.
    - Only five text sizes (see --text-* below). */
 
 /* ---------- Themes (C54) ----------
@@ -75,6 +78,14 @@
   /* SASO dashboard charts (C53): checked against the card #0C1868 */
   --chart-1: #6E8BF5;
 
+  /* C94 meaning colours: the EDGE of each meaning (borders, bars, the stepper line), seen on the page.
+     Dark palette: light edges, at least 3:1 on the navy card (WCAG 2.2, 1.4.11 non-text contrast). */
+  --done-edge: #86EFAC;
+  --wait-edge: #FCD34D;
+  --progress-edge: #93C5FD;
+  --problem-edge: #FCA5A5;
+  --neutral-edge: #CBD5E1;
+
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
   --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
   --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
@@ -125,6 +136,13 @@
   --gold-soft: rgba(184, 134, 11, 0.45);
   --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
   --chart-1: #3557F0;     /* 5.6:1 on white */
+
+  /* C94: darker edges for a white card (each at least 4.5:1 on white) */
+  --done-edge: #15803D;
+  --wait-edge: #B45309;
+  --progress-edge: #1D4ED8;
+  --problem-edge: #B91C1C;
+  --neutral-edge: #64748B;
   --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
   --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
   --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
@@ -160,6 +178,13 @@
     --gold-soft: rgba(184, 134, 11, 0.45);
     --gold-glow: 0 0 12px rgba(184, 134, 11, 0.25);
     --chart-1: #3557F0;
+
+    /* C94: darker edges for a white card (each at least 4.5:1 on white) */
+    --done-edge: #15803D;
+    --wait-edge: #B45309;
+    --progress-edge: #1D4ED8;
+    --problem-edge: #B91C1C;
+    --neutral-edge: #64748B;
     --shadow-sm: 0 1px 3px rgba(7, 18, 112, 0.10);
     --shadow-md: 0 6px 16px rgba(7, 18, 112, 0.12);
     --shadow-lg: 0 14px 30px rgba(7, 18, 112, 0.16);
@@ -167,6 +192,17 @@
 }
 
 :root {
+  /* C94 meaning colours: FILL + TEXT of pills, tags and alerts (palette §8a), the same in both themes
+     because they carry their own background. Text on its fill: 6.4:1 to 8.5:1 (WCAG 2.2 asks 4.5:1). */
+  --done-bg: #DCFCE7;      --done-text: #166534;
+  --wait-bg: #FEF3C7;      --wait-text: #92400E;
+  --progress-bg: #DBEAFE;  --progress-text: #1E3A8A;
+  --problem-bg: #FEE2E2;   --problem-text: #991B1B;
+  --neutral-bg: #E2E8F0;   --neutral-text: #334155;
+  /* Solid fills with white text (the stepper's dots): 7.1:1 and 8.3:1 */
+  --done-solid: #166534;
+  --problem-solid: #991B1B;
+
   /* Five text sizes - nothing else on the site uses font-size */
   --text-sm: 0.875rem;                                  /* labels, dates, pills */
   --text-base: 1rem;                                    /* body text, small titles */
@@ -1130,8 +1166,8 @@ a.stat-card:active {
 }
 
 .step-done .step-dot {
-  border-color: #86EFAC;
-  background: #166534;
+  border-color: var(--done-edge);
+  background: var(--done-solid);
   color: #FFFFFF;
 }
 
@@ -1140,7 +1176,7 @@ a.stat-card:active {
 }
 
 .step-done:not(:last-child)::after {
-  background: #86EFAC;
+  background: var(--done-edge);
 }
 
 .step-current {
@@ -1162,8 +1198,8 @@ a.stat-card:active {
 }
 
 .step-stopped .step-dot {
-  border-color: var(--danger-text);
-  background: #991B1B;
+  border-color: var(--problem-edge);
+  background: var(--problem-solid);
   box-shadow: none;
 }
 
@@ -1707,27 +1743,29 @@ a.stat-card:active {
 /* ---------- Status pills (word + soft tint, never colour alone) ---------- */
 .pill {
   display: inline-block;
-  padding: 0.1rem 0.65rem;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
 }
 
+/* C94: neutral = not started, wait = waiting, progress = in progress, done = finished, problem = stopped */
 .pill-draft,
-.pill-none { background: #E2E8F0; color: #334155; }
+.pill-none { background: var(--neutral-bg); color: var(--neutral-text); border-color: var(--neutral-edge); }
 .pill-pending,
-.pill-submitted { background: #FEF3C7; color: #92400E; }
+.pill-submitted { background: var(--wait-bg); color: var(--wait-text); border-color: var(--wait-edge); }
 .pill-under-review,
-.pill-saso-review { background: #DBEAFE; color: #1E3A8A; }
-.pill-returned { background: #FEF3C7; color: #92400E; }
-.pill-responded { background: #E0E7FF; color: #3730A3; }
+.pill-saso-review { background: var(--progress-bg); color: var(--progress-text); border-color: var(--progress-edge); }
+.pill-returned { background: var(--wait-bg); color: var(--wait-text); border-color: var(--wait-edge); }
+.pill-responded { background: var(--progress-bg); color: var(--progress-text); border-color: var(--progress-edge); }
 .pill-approved,
 .pill-active,
 .pill-resolved,
-.pill-completed { background: #DCFCE7; color: #166534; }
+.pill-completed { background: var(--done-bg); color: var(--done-text); border-color: var(--done-edge); }
 .pill-rejected,
-.pill-cancelled { background: #FEE2E2; color: #991B1B; }
+.pill-cancelled { background: var(--problem-bg); color: var(--problem-text); border-color: var(--problem-edge); }
 .pill-published { background: #1E5AA8; color: #FFFFFF; border: 1px solid var(--gold-soft); }
 
 /* ---------- Tables ---------- */
@@ -1945,22 +1983,22 @@ textarea:focus {
 
 .alert-error,
 .flash-error {
-  background: #FEE2E2;
-  color: #991B1B;
-  border-color: var(--danger-text);
+  background: var(--problem-bg);
+  color: var(--problem-text);
+  border-color: var(--problem-edge);
 }
 
 .alert-info {
-  background: #DBEAFE;
-  color: #1E3A8A;
-  border-color: #93C5FD;
+  background: var(--progress-bg);
+  color: var(--progress-text);
+  border-color: var(--progress-edge);
 }
 
 .flash-success,
 .alert-success {
-  background: #DCFCE7;
-  color: #166534;
-  border-color: #86EFAC;
+  background: var(--done-bg);
+  color: var(--done-text);
+  border-color: var(--done-edge);
 }
 
 .alert a,
@@ -2777,7 +2815,8 @@ a.poster-frame:hover {
 @media (min-width: 700px) {
   .steps-wide .steps {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: column;   /* one column per step: 4 for concerns, 6 for an election (C93) */
+    grid-auto-columns: 1fr;
     margin: 0;
   }
 
@@ -3557,7 +3596,7 @@ a.poster-frame:hover {
 }
 
 .loan-overdue {
-  border-left: 4px solid #FCA5A5;
+  border-left: 4px solid var(--problem-edge);
 }
 
 .loan-main p {
@@ -4420,7 +4459,7 @@ img.team-avatar {
 }
 
 .bar-fill-selected { background: var(--gold); }   /* the officer being viewed */
-.bar-fill-low { background: #F87171; }            /* below 60% (the number is always printed too) */
+.bar-fill-low { background: var(--problem-edge); }            /* below 60% (the number is always printed too) */
 
 .bar-row-value {
   text-align: right;
@@ -4532,7 +4571,12 @@ img.team-avatar {
 
 /* Something needs attention (late, missing): a red edge; the number says it too */
 .stat-card-warn {
-  border-left: 4px solid #F87171;
+  border-left: 4px solid var(--problem-edge);
+}
+
+/* C94: a number that waits for YOU (e.g. "To do" on the dashboard): an amber edge; the label says it too */
+.stat-card-wait {
+  border-left: 4px solid var(--wait-edge);
 }
 
 .presence-type {
@@ -4550,7 +4594,7 @@ img.team-avatar {
 .not-in-box {
   margin-top: 1.25rem;
   padding: 0.85rem 1rem;
-  border: 1px dashed #FCA5A5;
+  border: 1px dashed var(--problem-edge);
   border-radius: var(--radius);
 }
 
@@ -4663,7 +4707,7 @@ img.team-avatar {
 .bar-col-fill { background: linear-gradient(180deg, var(--blue-bright) 0%, var(--blue) 100%); }
 .bar-fill { background: linear-gradient(90deg, var(--blue) 0%, var(--blue-bright) 100%); }
 .bar-fill-selected { background: linear-gradient(90deg, #C99A2E 0%, var(--gold) 100%); }
-.bar-fill-low { background: linear-gradient(90deg, #991B1B 0%, #EF4444 100%); }
+.bar-fill-low { background: linear-gradient(90deg, var(--problem-solid) 0%, var(--problem-edge) 100%); }
 
 .bar-list .bar-row {
   grid-template-columns: auto 8rem minmax(0, 1fr) 3.5rem;
@@ -6378,15 +6422,15 @@ img.team-avatar {
 
 /* Status words with a soft tint (never colour alone): pending = amber, closed = grey (palette §8a) */
 .venue-tag { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; }
-.venue-tag-hold { background: #FEF3C7; color: #92400E; }
-.venue-tag-closed { background: #E2E8F0; color: #334155; }
+.venue-tag-hold { background: var(--wait-bg); color: var(--wait-text); }
+.venue-tag-closed { background: var(--neutral-bg); color: var(--neutral-text); }
 .calendar-grid td.venue-closed { background: repeating-linear-gradient(135deg, transparent 0 8px, rgba(148, 163, 184, 0.12) 8px 16px); }
-.calendar-event.venue-hold { border-left-color: #D97706; }
+.calendar-event.venue-hold { border-left-color: var(--wait-edge); }
 
 /* ==========================================================================
    Accreditation documents and tracker (C65)
    ========================================================================== */
-.alert-warning { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+.alert-warning { background: var(--wait-bg); color: var(--wait-text); border-color: var(--wait-edge); }
 
 .doc-list { margin: 0.5rem 0 0; padding: 0; list-style: none; }
 .doc-row { padding: 0.85rem 0; border-top: 1px solid var(--line); }
@@ -6403,10 +6447,10 @@ img.team-avatar {
 
 /* Document states: a word plus a soft tint (palette §8a), never colour alone */
 .doc-tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
-.doc-tag-missing, .doc-tag-expired { background: #FEE2E2; color: #991B1B; }
-.doc-tag-uploaded { background: #DBEAFE; color: #1E3A8A; }
-.doc-tag-accepted { background: #DCFCE7; color: #166534; }
-.doc-tag-expiring { background: #FEF3C7; color: #92400E; }
+.doc-tag-missing, .doc-tag-expired { background: var(--problem-bg); color: var(--problem-text); }
+.doc-tag-uploaded { background: var(--progress-bg); color: var(--progress-text); }
+.doc-tag-accepted { background: var(--done-bg); color: var(--done-text); }
+.doc-tag-expiring { background: var(--wait-bg); color: var(--wait-text); }
 
 .tracker-list { margin: 0; padding: 0; list-style: none; }
 .tracker-list li { margin: 0.15rem 0; }
@@ -6426,7 +6470,7 @@ img.team-avatar {
 .choice-group legend { padding: 0 0.35rem; font-weight: 600; color: var(--heading); }
 .choice-group .form-check { align-items: center; margin: 0.2rem 0; }
 .choice-group .form-check input { margin: 0; width: 1.05rem; height: 1.05rem; padding: 0; flex: none; }
-.doc-tag-draft { background: #E2E8F0; color: #334155; }   /* draft (palette §8a), C69 */
+.doc-tag-draft { background: var(--neutral-bg); color: var(--neutral-text); }   /* draft (palette §8a), C69 */
 
 /* ==========================================================================
    Statistics and ranking (C70)
@@ -7441,3 +7485,456 @@ body.is-loading::before {
 .doc-upload-box > summary:hover { text-decoration: underline; }
 .doc-upload-box[open] > summary { margin-bottom: 0.5rem; }
 .doc-upload-box .choice-group { margin-bottom: 0.6rem; }
+
+/* ==========================================================================
+   C90: DAGI, the help assistant. A round button above the light / dark switch, opening a chat panel
+   (<details>, no JavaScript). Uses the theme variables, so it follows night mode.
+   ========================================================================== */
+.fab-stack {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.fab-stack .theme-fab { position: static; }
+@media (max-width: 599px) { .fab-stack { right: 0.9rem; bottom: 0.9rem; } }
+@media print { .fab-stack { display: none; } }
+
+.dagi-fab > summary { list-style: none; }
+.dagi-fab > summary::-webkit-details-marker { display: none; }
+.dagi-fab-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: var(--navy);
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+  cursor: pointer;
+  transition: transform var(--speed), box-shadow var(--speed);
+}
+.dagi-fab-button img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.dagi-fab-button:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(2, 6, 23, 0.45); }
+.dagi-fab-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 2px var(--navy); }
+/* A soft gold ring that pulses while the panel is closed, so students notice DAGI */
+.dagi-fab:not([open]) .dagi-fab-button::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  opacity: 0;
+  animation: dagi-pulse 2.8s ease-out 1.5s 3;
+}
+@keyframes dagi-pulse { 0% { opacity: 0.7; transform: scale(0.9); } 100% { opacity: 0; transform: scale(1.25); } }
+
+.dagi-panel {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 9.25rem;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: min(70vh, 560px);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: dagi-open var(--speed) ease-out;
+}
+@keyframes dagi-open { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 599px) { .dagi-panel { right: 0.75rem; left: 0.75rem; width: auto; bottom: 8.5rem; max-height: 65vh; } }
+.dagi-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--navy);
+  color: #fff;
+}
+.dagi-panel-head img { border-radius: 50%; border: 2px solid var(--gold); }
+.dagi-panel-head h2 { margin: 0; color: #fff; font-size: 1rem; letter-spacing: 0.08em; }
+.dagi-panel-head p { margin: 0; color: #CBD5E1; font-size: 0.78rem; }
+.dagi-panel-head .dagi-open-page { margin-left: auto; color: var(--gold); font-size: 0.82rem; font-weight: 600; }
+.dagi-body { flex: 1; overflow-y: auto; padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.dagi-body-page { max-height: none; padding: 0.25rem 0 0.75rem; }
+.dagi-bubble { max-width: 88%; margin: 0; padding: 0.55rem 0.75rem; border-radius: 12px; font-size: 0.92rem; line-height: 1.45; }
+.dagi-bubble p { margin: 0 0 0.35rem; }
+.dagi-bubble p:last-child { margin-bottom: 0; }
+.dagi-bubble ol, .dagi-bubble ul { margin: 0.25rem 0 0.35rem; padding-left: 1.2rem; }
+.dagi-user { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+.dagi-bot { align-self: flex-start; background: var(--tint); color: var(--ink); border-bottom-left-radius: 4px; }
+.dagi-answer-title { font-weight: 700; }
+.dagi-related { font-size: 0.82rem; color: var(--muted); }
+.dagi-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+.dagi-chips form { margin: 0; }
+.dagi-chip {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.dagi-chip:hover { border-color: var(--gold); }
+.dagi-chip:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.dagi-ask { display: flex; gap: 0.5rem; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line); }
+.dagi-ask input { flex: 1; min-width: 0; }
+.card .dagi-ask { padding: 0.6rem 0 0; }
+.dagi-note { margin: 0; padding: 0 0.9rem 0.6rem; color: var(--muted); font-size: 0.75rem; }
+.dagi-tutorial { padding: 0.9rem 1.1rem; }
+.dagi-tutorial > summary { cursor: pointer; font-weight: 700; }
+.dagi-tutorial[open] > summary { margin-bottom: 0.5rem; }
+.dagi-inbox { margin: 0; padding: 0; list-style: none; }
+.dagi-save-faq { margin: 0.25rem 0 0.75rem; }
+.dagi-save-faq > summary { cursor: pointer; color: var(--blue); font-size: var(--text-sm); font-weight: 600; }
+.steps-list { margin: 0.5rem 0 1rem; padding-left: 1.4rem; }
+.steps-list li { margin-bottom: 0.4rem; }
+.container-narrow { max-width: 760px; }
+@media (prefers-reduced-motion: reduce) {
+  .dagi-fab-button { transition: none; }
+  .dagi-fab:not([open]) .dagi-fab-button::after, .dagi-panel { animation: none; }
+}
+
+/* ---------- "My tools" on phones and tablets (under 1024px) ----------
+   A clear button pinned under the header: an icon, a page count and an arrow, so officers and
+   SASO staff can always find their tools. Opening it shows the same menu as the wide-screen sidebar. */
+@media (max-width: 1023px) {
+  .app-sidebar {
+    position: sticky;
+    top: var(--header-h, 61px);
+    z-index: 40;
+    padding-bottom: 0.25rem;
+  }
+}
+.side-nav-mobile {
+  margin: 0.75rem 1rem 0;
+  border: 1px solid var(--gold-soft);
+  border-left: 4px solid var(--gold);
+  box-shadow: var(--shadow-md, 0 6px 16px rgba(0, 0, 0, 0.2));
+}
+.side-nav-mobile summary {
+  list-style: none;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 0.9rem;
+}
+.side-nav-mobile summary::-webkit-details-marker { display: none; }
+.side-nav-mobile summary::after {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--speed);
+}
+.side-nav-mobile[open] summary::after { transform: rotate(-135deg); }
+.side-nav-mobile summary:hover { background: var(--tint-hover, var(--tint)); }
+.side-nav-mobile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--night-deep);
+  flex-shrink: 0;
+}
+.side-nav-mobile-icon svg { width: 20px; height: 20px; }
+.side-nav-mobile-text { display: flex; flex-direction: column; line-height: 1.25; }
+.side-nav-mobile-text span { font-size: var(--text-sm); font-weight: 400; color: var(--muted); }
+/* Open: the list scrolls inside the box, so a long menu never runs off the screen */
+.side-nav-mobile[open] .side-nav-list {
+  max-height: calc(100vh - var(--header-h, 61px) - 7rem);
+  overflow-y: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-nav-mobile summary::after { transition: none; }
+}
+
+/* ---------- DAGI says hello on the first page of a visit (with the C82 intro) ----------
+   A speech bubble to the left of the DAGI button. It appears when the intro has finished (5.2s),
+   closes with its x (hidden checkbox), and hides while the DAGI panel is open. */
+.dagi-hello-toggle {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.dagi-hello {
+  position: absolute;
+  right: 72px;
+  bottom: 74px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: min(300px, calc(100vw - 6.5rem));
+  padding: 0.85rem 2.25rem 0.85rem 0.85rem;
+  border: 1px solid var(--gold-soft);
+  border-radius: 14px 14px 4px 14px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg, 0 12px 28px rgba(0, 0, 0, 0.35));
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  animation: dagi-hello-in 0.4s ease-out 5.2s both;
+}
+.dagi-hello img { flex-shrink: 0; border-radius: 50%; }
+.dagi-hello p { margin: 0; }
+.dagi-hello strong { display: block; margin-bottom: 0.15rem; }
+.dagi-hello-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.dagi-hello-close:hover { background: var(--tint-strong); color: var(--ink); }
+.dagi-hello-toggle:focus-visible + .dagi-hello .dagi-hello-close {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.dagi-hello-toggle:checked + .dagi-hello,
+.fab-stack:has(.dagi-fab[open]) .dagi-hello { display: none; }
+@keyframes dagi-hello-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); visibility: hidden; }
+  to { opacity: 1; transform: none; visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dagi-hello { animation: none; }
+}
+@media print { .dagi-hello { display: none; } }
+
+/* ---------- C92: the 6-digit sign-in code box ---------- */
+.code-input {
+  max-width: 12rem;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Officer elections (C93)
+   ========================================================================== */
+.election-banner { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1rem; padding: 0.85rem 1rem; }
+.election-banner-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.election-banner-open { border-left: 4px solid var(--gold); }
+.election-card { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.election-card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; width: 100%; }
+.election-card-head h2 { margin: 0; font-size: 1.2rem; }
+.ballot-group { margin: 0 0 1rem; }
+.ballot-group .form-check { align-items: flex-start; padding: 0.35rem 0; }
+.ballot-group .form-check input { margin-top: 0.2rem; }
+.ballot-platform { display: block; color: var(--muted); font-weight: 400; font-size: 0.95rem; }
+.add-candidate { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.add-candidate h3 { margin-top: 0; }
+.election-results { display: grid; gap: 1rem; }
+.election-result h3 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.result-list { list-style: none; margin: 0; padding: 0; }
+.result-list li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) 2fr auto; align-items: center; gap: 0.75rem; padding: 0.3rem 0; }
+.result-name { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.result-votes { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) {
+  .election-banner { flex-wrap: wrap; }
+  .result-list li { grid-template-columns: 1fr auto; }
+  .result-list li .bar-track { grid-column: 1 / -1; grid-row: 2; }
+}
+/* Registration step 3 (C93): where the membership request goes, by department */
+.council-list { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; margin: 0 0 1rem; padding: 0; }
+.council-list li { border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.95rem; }
+.council-list .council-mine { border-color: var(--navy); font-weight: 600; }
+.comelec-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.3rem 0; }
+.comelec-panel { border-left: 4px solid var(--gold); }
+/* C93c: candidate photos on the ballot, the officers' list and the results */
+.ballot-group .form-check label.ballot-choice { display: flex; align-items: center; gap: 0.85rem; cursor: pointer; }
+.ballot-choice-text { display: flex; flex-direction: column; }
+.candidate-cell { display: flex; align-items: center; gap: 0.6rem; }
+.candidate-line { display: flex; align-items: center; gap: 0.6rem; }
+.photo-change { margin-top: 0.4rem; }
+.photo-change .confirm-box input[type="file"] { max-width: 15rem; }
+@media (max-width: 600px) {
+  .ballot-group .avatar-lg { width: 64px; height: 64px; }
+}
+
+/* C93d: the SASO head's "New election" form opens from a button */
+.new-election { margin-bottom: 1rem; }
+.new-election > summary { list-style: none; display: inline-flex; }
+.new-election > summary::-webkit-details-marker { display: none; }
+.new-election[open] > summary { margin-bottom: 1rem; }
+
+/* C93e: the account menu in the header (desktop): initials + "Account"; opens a small panel */
+.account-menu {
+  position: relative;
+}
+
+.account-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--tap);
+  list-style: none;
+  cursor: pointer;
+}
+
+.account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu > summary::after {
+  content: "\25BE";
+  font-size: 0.8em;
+}
+
+.account-initials {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.account-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 60;
+  min-width: 15rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 1rem 0.75rem;
+  background: var(--night);
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+
+.account-panel .account-name {
+  margin: 0.25rem 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.account-panel .account-name span {
+  color: var(--muted);
+}
+
+.site-nav .account-panel a,
+.site-nav .account-panel .link-button {
+  align-self: flex-start;
+}
+
+/* C93f: every logged-in user has the sidebar on wide screens. On phones and tablets the pinned
+   "My tools" box stays on the officer and office pages only (the header's Menu has the rest). */
+@media (max-width: 1023px) {
+  .app-shell:not(.app-shell-phone-tools) > .app-sidebar {
+    display: none;
+  }
+}
+
+/* The candidate photo pop-up is not a "Please confirm" question */
+details.confirm.photo-change[open] > .confirm-box::before { content: "Candidate photo"; }
+
+/* C95: the auto-refresh switch in the footer */
+.auto-refresh {
+  margin-top: 0.35rem;
+  font-size: var(--text-sm);
+  color: var(--on-navy-muted, var(--muted));
+}
+
+.auto-refresh .link-button {
+  margin-left: 0.4rem;
+  color: var(--gold-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* C95b: file fields. The "Choose file" button looks like our outlined buttons. With JavaScript (.js-files)
+   the browser's own small "No file chosen" text is hidden and app.js shows a clear status line instead. */
+input[type="file"]::file-selector-button {
+  margin-right: 0.6rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--tint-strong);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--speed) ease, background-color var(--speed) ease;
+}
+
+input[type="file"]::file-selector-button:hover {
+  border-color: var(--gold);
+}
+
+.js-files input[type="file"] {
+  color: transparent;
+  font-size: 0;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* The wrapper adds no box of its own: the field and its status line sit where the field was */
+.file-pick {
+  display: contents;
+}
+
+.file-status {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.file-status-ready {
+  color: var(--ok-text);
+  font-weight: 600;
+}
+
+/* An inline upload form (event documents): the field with its status line, then the button */
+.inline-form:has(> .file-pick) {
+  display: flex;
+  align-items: center;
+  gap: 0 0.5rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* ...and the status line on its own row under both */
+.inline-form:has(> .file-pick) .file-status {
+  order: 3;
+  flex-basis: 100%;
+}

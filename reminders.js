@@ -8,6 +8,7 @@ const accreditationModel = require('./models/accreditationModel');
 const { schoolYearOf } = require('./models/orgMemberModel');
 const { PUBLIC_STATUSES } = require('./models/organizationModel');
 const { notify } = require('./notify');
+const reminderModel = require('./models/reminderModel');   // C89c
 
 const DEADLINE_DAYS = [7, 1];   // remind this many days before the deadline
 const EXPIRY_DAYS = 7;          // remind when a document expires within this many days
@@ -70,9 +71,74 @@ async function sendAccreditationReminders() {
   return sent;
 }
 
+// ---------- C89c: activity deadlines ----------
+// Tells each person once per reminder (reminder_log); the President and the activity's author are
+// told together, without telling the same person twice.
+async function tellOnce(kind, ref, userIds, message, link, lines) {
+  let sent = 0;
+  for (const userId of [...new Set(userIds.filter(Boolean))]) {
+    if (!(await accreditationModel.logReminder(kind, ref, userId))) continue;
+    await notify(userId, message, link, lines);
+    sent += 1;
+  }
+  return sent;
+}
+
+async function presidentsOf(orgId, schoolYear) {
+  const { listPresidents } = require('./models/orgMemberModel');
+  return (await listPresidents([orgId], schoolYear)).map((p) => p.user_id);
+}
+
+// Returns how many reminders were sent (the tests call it directly)
+async function sendActivityReminders() {
+  let sent = 0;
+  try {
+    await require('./models/schoolYearModel').refresh();
+    const schoolYear = schoolYearOf();
+
+    // 1. Proposal filing deadline (Student Handbook ch. 6, 3e: 5 / 10 / 15 days before the activity)
+    for (const e of await reminderModel.listFilingDue()) {
+      const daysToDeadline = Number(e.days_left) - Number(e.lead_days);
+      const when = daysToDeadline > 0 ? `in ${daysToDeadline} day${daysToDeadline === 1 ? '' : 's'}` : 'now';
+      sent += await tellOnce('proposal_filing', String(e.id), [e.created_by, ...(await presidentsOf(e.org_id, schoolYear))],
+        `${e.acronym}: send "${e.title}" to SASO ${when}.`, `/manage/events/${e.id}`,
+        [`The Student Handbook asks for the request at least ${e.lead_days} days before the activity (${e.event_date}).`,
+          'Upload the required documents, submit it, and have the VP or President send it to SASO.']);
+    }
+
+    // 2. Post-activity report: the day after the activity, and again on day 5 (handbook: within 5 days)
+    for (const e of await reminderModel.listReportsOverdue()) {
+      const tier = Number(e.days_since) >= 5 ? 5 : 1;
+      sent += await tellOnce('activity_report', `${e.id}:${tier}`, [e.created_by, ...(await presidentsOf(e.org_id, schoolYear))],
+        tier === 5 ? `${e.acronym}: the post-activity report for "${e.title}" is overdue.` : `${e.acronym}: file the post-activity report for "${e.title}".`,
+        `/manage/events/${e.id}`,
+        ['Mark the activity completed and write what happened and how many attended. SASO expects it within 5 days.']);
+    }
+
+    // 3. Safety report after an off-campus activity (C89a): the President only
+    for (const e of await reminderModel.listSafetyDue()) {
+      sent += await tellOnce('safety_report', String(e.id), await presidentsOf(e.org_id, schoolYear),
+        `${e.acronym}: file the safety report for "${e.title}".`, `/manage/events/${e.id}#safety`,
+        ['Tell SASO whether anything happened during the activity. It takes a minute when there was no incident.']);
+    }
+
+    // 4. Exam blackout starting within 7 days (C86): every organization President
+    const presidents = await reminderModel.listPresidents(schoolYear, PUBLIC_STATUSES);
+    for (const p of await reminderModel.listBlackoutsSoon()) {
+      sent += await tellOnce('exam_blackout', `${p.id}:${p.start_date}`, presidents.map((x) => x.user_id),
+        `No activities from ${p.blackout_start}: ${p.label} start ${p.start_date}.`, '/calendar',
+        [`The Student Handbook does not allow activities during major examinations or in the week before (until ${p.end_date}).`]);
+    }
+  } catch (err) {
+    console.error(`[reminders] activities failed: ${err.message}`);
+  }
+  return sent;
+}
+
 async function runAll() {
   await sendEventReminders();
   await sendAccreditationReminders();
+  await sendActivityReminders();
 }
 
 function startReminders() {
@@ -81,4 +147,4 @@ function startReminders() {
   timer.unref();   // never keeps the process alive on its own
 }
 
-module.exports = { sendEventReminders, sendAccreditationReminders, startReminders, formatTime };
+module.exports = { sendEventReminders, sendAccreditationReminders, sendActivityReminders, startReminders, formatTime };

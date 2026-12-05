@@ -154,4 +154,27 @@ function refuseWhenSuspended(allowPattern = null) {
   };
 }
 
-module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES, refuseWhenSuspended };
+// C92 item 3: a sensitive page or action (the superadmin pages, starting or closing a school year,
+// "Log out of all other devices") needs the password entered within the last 15 minutes. Signing in
+// counts. Otherwise the person is sent to /confirm-password and then back: a page comes back to itself;
+// a form comes back to the page it was sent from, so the action is never repeated by itself.
+const RECENT_PASSWORD_MS = 15 * 60 * 1000;
+
+// The page a form was sent from, only when it is a page of this site
+function localReferer(req) {
+  try {
+    const url = new URL(req.get('Referer') || '');
+    return url.host === req.get('host') ? url.pathname + url.search : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function requireRecentPassword(req, res, next) {
+  if (!req.user) return toLogin(req, res);
+  if (Date.now() - (req.session.passwordConfirmedAt || 0) < RECENT_PASSWORD_MS) return next();
+  const back = req.method === 'GET' ? req.originalUrl : (localReferer(req) || '/dashboard');
+  return res.redirect(303, `/confirm-password?next=${encodeURIComponent(back)}`);
+}
+
+module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES, refuseWhenSuspended, requireRecentPassword };

@@ -1,0 +1,176 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%#
+  C93, C93a, C93b, C93d: the council's side of the election for next school year's officers, on ONE page.
+  The SASO head creates it and sets the dates; this page shows it only once the head hands it over. Then the
+  President or the Secretary enters the candidates SASO approved. The SASO head names the COMELEC and
+  publishes; members see it when voting starts.
+%>
+<%
+  const org = activeOrg;
+  const phase = election ? election.phase : 'none';
+  const comelecFull = comelec.length === 3;
+  let step = 0;
+  if (phase === 'draft') step = candidates.length === 0 ? 1 : (comelecFull ? 3 : 2);
+  else if (phase === 'upcoming' || phase === 'voting') step = 4;
+  else if (phase === 'closed') step = election.certified_at ? 6 : 5;
+  else if (phase === 'proclaimed') step = 6;
+  const isDraft = phase === 'draft';
+%>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= org.acronym %> &middot; officers for school year <%= termYear %></p>
+      <h1>Officer election</h1>
+    </div>
+    <% if (election) { %><%- include('../../partials/election-phase', { phase }) %><% } %>
+  </div>
+
+  <div class="steps-wide">
+    <%- include('../../partials/steps', { steps: ['SASO sets dates', 'Candidates', 'SASO names COMELEC', 'SASO publishes', 'Members vote', 'COMELEC certifies', 'SASO proclaims'], current: step, stopped: false }) %>
+  </div>
+
+  <%- include('../../partials/form-errors') %>
+
+  <% if (!election) { %>
+    <section class="card empty-state">
+      <h2>No election yet</h2>
+      <p>The SASO head sets up the election for <%= termYear %> about three weeks before the school year ends, then opens it
+        to you. You will get a notification; then enter here the candidates SASO approved.</p>
+    </section>
+  <% } else { %>
+    <%# ---------- Where it stands ---------- %>
+    <section class="card">
+      <dl class="details">
+        <div><dt>Voting</dt><dd><%= formatDate(election.voting_starts) %> to <%= formatDate(election.voting_ends) %></dd></div>
+        <div><dt>Who votes</dt><dd>Every active member of <%= org.acronym %> this school year (<%= election.eligible %> now)</dd></div>
+        <div><dt>Valid when</dt><dd>At least <%= quorum %> members vote (50% + 1)</dd></div>
+        <% if (!isDraft) { %><div><dt>Turnout</dt><dd><%= election.voted %> of <%= election.eligible %> voted</dd></div><% } %>
+        <div><dt>Takes office</dt><dd>When SASO starts <%= termYear %> (after graduation)</dd></div>
+      </dl>
+      <% if (isDraft) { %><p class="alert alert-info">Not published: only you, the <%= positionTitle(org.position === 'president' ? 'secretary' : 'president', org) %> and the SASO head can see this election. The SASO head set the dates.</p><% } %>
+      <% if (phase === 'upcoming') { %><p class="alert alert-info">Published. Members see the ballot when voting opens on <%= formatDate(election.voting_starts) %>.</p><% } %>
+      <% if (phase === 'voting') { %><p class="alert alert-info">Voting is open. The counts appear when voting ends on <%= formatDate(election.voting_ends) %>, so nobody is swayed by early results.</p><% } %>
+      <% if (phase === 'closed' && !election.certified_at) { %><p class="alert alert-info">Voting has ended. The COMELEC checks and certifies the count, then the SASO head proclaims the winners.</p><% } %>
+      <% if (phase === 'closed' && election.certified_at) { %><p class="alert alert-info">The COMELEC certified the count. Waiting for the SASO head to proclaim the winners.</p><% } %>
+      <% if (phase === 'proclaimed') { %><p class="alert alert-success">SASO proclaimed the winners on <%= formatDate(election.proclaimed_at) %>. They are saved as <%= org.acronym %>'s officers for <%= termYear %> and get their officer pages when SASO starts that school year.</p><% } %>
+
+    </section>
+
+    <%# ---------- Candidates ---------- %>
+    <section class="card" id="candidates" aria-labelledby="candidates-title">
+      <h2 class="section-heading" id="candidates-title">Candidates</h2>
+      <p class="muted">Students file their candidacy with SASO. Enter only the candidates SASO approved.</p>
+      <% if (candidates.length === 0) { %>
+        <div class="empty-state"><p>No candidates yet. Add each approved candidate below with their student number.</p></div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Position</th><th scope="col">Candidate</th><th scope="col">Platform</th><% if (isDraft) { %><th scope="col"><span class="visually-hidden">Action</span></th><% } %></tr></thead>
+            <tbody>
+              <% candidates.forEach((c) => { %>
+                <tr>
+                  <td><%= positionTitle(c.position, org) %></td>
+                  <td>
+                    <div class="candidate-cell">
+                      <%- include('../../partials/candidate-photo', { c, size: 'sm' }) %>
+                      <span><%= c.first_name %> <%= c.last_name %><br><span class="meta"><%= c.student_no %></span></span>
+                    </div>
+                    <% if (isDraft) { %>
+                      <details class="confirm photo-change">
+                        <summary class="text-link"><%= c.photo_path ? 'Change photo' : 'Add photo' %><span class="visually-hidden"> of <%= c.first_name %> <%= c.last_name %></span></summary>
+                        <form method="post" action="/manage/elections/<%= election.id %>/candidates/<%= c.id %>/photo" enctype="multipart/form-data" class="confirm-box">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <label for="photo-<%= c.id %>">Photo (JPG, PNG or WebP, up to 5 MB)</label>
+                          <input type="file" id="photo-<%= c.id %>" name="photo" accept="image/jpeg,image/png,image/webp" required>
+                          <button type="submit" class="btn btn-secondary btn-sm">Save photo</button>
+                        </form>
+                      </details>
+                    <% } %>
+                  </td>
+                  <td><%= c.platform || '—' %></td>
+                  <% if (isDraft) { %>
+                    <td>
+                      <form method="post" action="/manage/elections/<%= election.id %>/candidates/<%= c.id %>/remove">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-danger btn-sm">Remove<span class="visually-hidden"> <%= c.first_name %> <%= c.last_name %></span></button>
+                      </form>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+
+      <% if (isDraft) { %>
+        <form method="post" action="/manage/elections/<%= election.id %>/candidates" class="add-candidate" enctype="multipart/form-data" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <h3>Add an approved candidate</h3>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="position">Position</label>
+              <select id="position" name="position" required>
+                <% positions.forEach((p) => { %>
+                  <option value="<%= p %>"<% if (p === old.position) { %> selected<% } %>><%= positionTitle(p, org) %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="studentNo">Student number</label>
+              <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo || '' %>" class="field-short" maxlength="20"
+                autocomplete="off" spellcheck="false" aria-describedby="studentNo-hint" required>
+              <p class="hint" id="studentNo-hint">Must be an active member of <%= org.acronym %>, not on the COMELEC</p>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="platform">Platform <span class="optional">(optional)</span></label>
+            <textarea id="platform" name="platform" rows="2" maxlength="300" aria-describedby="platform-hint"><%= old.platform || '' %></textarea>
+            <p class="hint" id="platform-hint">One or two sentences shown on the ballot. Up to 300 characters.</p>
+          </div>
+          <div class="form-field">
+            <label for="photo">Photo <span class="optional">(optional)</span></label>
+            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+            <p class="hint" id="photo-hint">A clear face photo, like the one filed with SASO, so members recognize the candidate on the ballot. JPG, PNG or WebP, up to 5 MB.</p>
+          </div>
+          <button type="submit" class="btn btn-secondary">Add candidate</button>
+        </form>
+      <% } %>
+    </section>
+
+    <%# ---------- COMELEC (named by the SASO head; read-only here) ---------- %>
+    <section class="card" aria-labelledby="comelec-title">
+      <h2 class="section-heading" id="comelec-title">COMELEC</h2>
+      <% if (comelec.length === 0) { %>
+        <p class="muted">The SASO head names 3 members of <%= org.acronym %> (not candidates) to watch the election and certify the count. None yet.</p>
+      <% } else { %>
+        <ul class="plain-list">
+          <% comelec.forEach((k) => { %><li><%= k.first_name %> <%= k.last_name %></li><% }) %>
+        </ul>
+        <% if (!comelecFull) { %><p class="hint">Waiting for the SASO head to name <%= 3 - comelec.length %> more.</p><% } %>
+      <% } %>
+      <% if (election.certified_at) { %><p class="meta">Count certified by <%= election.certified_by_name %> on <%= formatDate(election.certified_at) %>.</p><% } %>
+    </section>
+
+    <%# ---------- Waiting for the SASO head to publish (C93b) ---------- %>
+    <% if (isDraft) { %>
+      <section class="card">
+        <h2>Publishing</h2>
+        <p class="muted">The SASO head publishes the election when every approved candidate is in and the COMELEC has 3 members.
+          All <%= election.eligible %> active members are then told the voting dates, and they see the ballot when voting starts.</p>
+        <p class="hint"><%= candidates.length === 0 ? 'Next: add the approved candidates.' : (comelecFull ? 'Ready: waiting for the SASO head to publish.' : 'Waiting for the SASO head to name the 3 COMELEC members.') %></p>
+      </section>
+    <% } %>
+
+    <% if (results.length > 0) { %>
+      <section class="card" aria-labelledby="results-title">
+        <h2 class="section-heading" id="results-title"><%= phase === 'proclaimed' ? 'Official results' : 'Unofficial results' %></h2>
+        <%- include('../../partials/election-results', { results, election }) %>
+      </section>
+    <% } %>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

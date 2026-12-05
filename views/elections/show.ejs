@@ -1,0 +1,126 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%#
+  C93, C93a: one election for a member. While voting is open and they have not voted: the ballot, one
+  group of radio buttons per position (or "Abstain"), and one tick to confirm. Afterwards: a thank-you.
+  Members see the counts after SASO proclaims; COMELEC members see them when voting ends and certify them.
+%>
+<%
+  const org = { id: election.org_id, category: election.org_category };
+  const phase = election.phase;
+  let step = 0;
+  if (phase === 'voting') step = votedAt ? 1 : 0;
+  else if (phase === 'closed') step = election.certified_at ? 2 : 1;
+  else if (phase === 'proclaimed') step = 3;
+  const showBallot = phase === 'voting' && !votedAt;
+%>
+<main id="main" class="container form-page">
+  <a class="back-link" href="/elections"><span aria-hidden="true">&larr;</span> Elections</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow"><%= election.org_name %></p>
+      <h1><%= election.org_acronym %> officers for <%= election.term_year %></h1>
+    </div>
+    <%- include('../partials/election-phase', { phase }) %>
+  </div>
+
+  <div class="steps-wide">
+    <%- include('../partials/steps', { steps: ['You vote', 'COMELEC certifies', 'SASO proclaims', 'New officers take office'], current: step, stopped: false }) %>
+  </div>
+
+  <%# ---------- COMELEC members only ---------- %>
+  <% if (election.isComelec) { %>
+    <section class="card comelec-panel" aria-labelledby="comelec-title">
+      <h2 class="section-heading" id="comelec-title">You are on the COMELEC</h2>
+      <p class="muted">With <%= comelec.filter((k) => k.user_id !== currentUser.id).map((k) => k.first_name + ' ' + k.last_name).join(' and ') || 'the other members' %>.
+        You watch the turnout and certify the count after voting ends.</p>
+      <dl class="details">
+        <div><dt>Voting</dt><dd><%= formatDate(election.voting_starts) %> to <%= formatDate(election.voting_ends) %></dd></div>
+        <div><dt>Turnout</dt><dd><%= election.voted %> of <%= election.eligible %> members</dd></div>
+        <div><dt>Valid when</dt><dd><%= quorum %> or more vote (50% + 1)</dd></div>
+      </dl>
+      <% if (phase === 'draft') { %><p class="alert alert-info">Not published yet. Members cannot see it.</p><% } %>
+      <% if (phase === 'upcoming') { %><p class="alert alert-info">Published. Members see the ballot when voting opens on <%= formatDate(election.voting_starts) %>.</p><% } %>
+      <% if (phase === 'voting') { %><p class="alert alert-info">The count is shown here when voting ends.</p><% } %>
+      <% if (phase === 'closed' && !hasQuorum) { %>
+        <p class="alert alert-error" role="alert">Not enough members voted, so the count does not count. The SASO head may extend the voting.</p>
+      <% } else if (phase === 'closed' && !election.certified_at) { %>
+        <form method="post" action="/elections/<%= election.id %>/certify" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-field form-check">
+            <input type="checkbox" id="certify-confirm" name="confirm" value="yes" required>
+            <label for="certify-confirm">I checked the count below with the other COMELEC members.</label>
+          </div>
+          <button type="submit" class="btn btn-primary">Certify the count</button>
+        </form>
+      <% } %>
+      <% if (election.certified_at) { %><p class="alert alert-success">Count certified by <%= election.certified_by_name %> on <%= formatDate(election.certified_at) %>.</p><% } %>
+    </section>
+  <% } %>
+
+  <% if (votedAt) { %>
+    <p class="alert alert-success">You voted. Thank you! Your ballot is secret: only the number of votes is kept, never who you chose.</p>
+  <% } else if (phase === 'closed') { %>
+    <p class="alert alert-info">Voting has ended. The COMELEC certifies the count, then SASO proclaims the winners.</p>
+  <% } %>
+  <% if (phase === 'proclaimed') { %>
+    <p class="alert alert-success">SASO proclaimed the winners on <%= formatDate(election.proclaimed_at) %>. They take office when the new school year starts, after graduation.</p>
+  <% } %>
+
+  <% if (showBallot) { %>
+    <section class="card">
+      <h2>Your ballot</h2>
+      <p class="muted">Choose one candidate for each position, or "Abstain". Voting ends on <%= formatDate(election.voting_ends) %>. You can vote only once.</p>
+      <%- include('../partials/form-errors') %>
+      <form method="post" action="/elections/<%= election.id %>/vote" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <% ballot.forEach((g) => { const name = 'vote_' + g.position; %>
+          <fieldset class="choice-group ballot-group">
+            <legend><%= positionTitle(g.position, org) %></legend>
+            <% g.candidates.forEach((c) => { %>
+              <div class="form-check">
+                <input type="radio" id="c-<%= c.id %>" name="<%= name %>" value="<%= c.id %>"<% if (old[g.position] === String(c.id)) { %> checked<% } %> required>
+                <label for="c-<%= c.id %>" class="ballot-choice">
+                  <%- include('../partials/candidate-photo', { c, size: 'lg' }) %>
+                  <span class="ballot-choice-text"><strong><%= c.first_name %> <%= c.last_name %></strong>
+                    <% if (c.program) { %><span class="meta"><%= c.program %><%= c.year_level ? ' ' + c.year_level : '' %></span><% } %>
+                    <% if (c.platform) { %><span class="ballot-platform"><%= c.platform %></span><% } %></span></label>
+              </div>
+            <% }) %>
+            <div class="form-check">
+              <input type="radio" id="abstain-<%= g.position %>" name="<%= name %>" value="abstain"<% if (old[g.position] === 'abstain') { %> checked<% } %>>
+              <label for="abstain-<%= g.position %>">Abstain (no vote for this position)</label>
+            </div>
+          </fieldset>
+        <% }) %>
+        <div class="form-field form-check">
+          <input type="checkbox" id="confirm" name="confirm" value="yes" required>
+          <label for="confirm">I checked my choices. I understand I can vote only once.</label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Cast my vote</button>
+        </div>
+      </form>
+    </section>
+  <% } else if (results.length > 0) { %>
+    <section class="card" aria-labelledby="results-title">
+      <h2 class="section-heading" id="results-title"><%= phase === 'proclaimed' ? 'Results' : 'Count (COMELEC only)' %></h2>
+      <%- include('../partials/election-results', { results, election }) %>
+    </section>
+  <% } else { %>
+    <section class="card" aria-labelledby="candidates-title">
+      <h2 class="section-heading" id="candidates-title">Candidates</h2>
+      <% ballot.forEach((g) => { %>
+        <h3><%= positionTitle(g.position, org) %></h3>
+        <ul class="plain-list">
+          <% g.candidates.forEach((c) => { %>
+            <li class="candidate-line"><%- include('../partials/candidate-photo', { c, size: 'sm' }) %><span><strong><%= c.first_name %> <%= c.last_name %></strong><% if (c.platform) { %> &mdash; <%= c.platform %><% } %></span></li>
+          <% }) %>
+        </ul>
+      <% }) %>
+    </section>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

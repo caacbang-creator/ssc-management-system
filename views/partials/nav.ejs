@@ -6,8 +6,9 @@
   // SASO's menu (C46): only what belongs to every organization. One organization's News, Events,
   // Documents (and the SSC's Concerns and Services) are in that organization's own bar (org-nav.ejs).
   const org = locals.publicOrg || null;
+  // Logged in, the site opens on My dashboard (app.js), so "Home" is shown to visitors only
   const links = [
-    { href: '/', label: 'Home' },
+    ...(user ? [] : [{ href: '/', label: 'Home' }]),
     { href: '/orgs', label: 'Organizations', inOrg: true },
     { href: '/calendar', label: 'Calendar' },
     { href: '/concerns', label: 'Concerns' },   // every council's (C52)
@@ -20,7 +21,7 @@
 %>
 <header class="site-header">
   <div class="container header-inner">
-    <%# Officer pages: show or hide the left sidebar. A small POST form that saves the choice in the
+    <%# C93f: every logged-in user: show or hide the left sidebar (Dashboard is its first link). A small POST form that saves the choice in the
         session and comes back to this page (no JavaScript). %>
     <% if (locals.showSidebar) { %>
       <form method="post" action="/preferences/sidebar" class="sidebar-toggle">
@@ -52,11 +53,24 @@
         <% if (user) { %>
           <li class="nav-user">
             <%- include('notification-link', { path }) %>
-            <form method="post" action="/logout" class="inline-form">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button type="submit" class="link-button">Log out</button>
-            </form>
-            <a class="nav-cta" href="/dashboard"<% if (path === '/dashboard') { %> aria-current="page"<% } %>><span class="visually-hidden">Hi, <%= user.first_name %>. </span>My dashboard</a>
+            <%# C93e: the account menu (a <details>, opens without JavaScript): profile, settings, log out %>
+            <details class="account-menu">
+              <summary>
+                <span class="account-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
+                Account<span class="visually-hidden"> menu of <%= user.first_name %> <%= user.last_name %></span>
+              </summary>
+              <div class="account-panel">
+                <p class="account-name"><strong><%= user.first_name %> <%= user.last_name %></strong><br><span><%= user.email %></span></p>
+                <a href="/profile"<% if (path === '/profile') { %> aria-current="page"<% } %>>My profile</a>
+                <a href="/my-organizations"<% if (path === '/my-organizations') { %> aria-current="page"<% } %>>My organizations</a>
+                <a href="/settings"<% if (path === '/settings') { %> aria-current="page"<% } %>>Settings</a>
+                <a href="/profile/password"<% if (path === '/profile/password') { %> aria-current="page"<% } %>>Change password</a>
+                <form method="post" action="/logout" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="link-button">Log out</button>
+                </form>
+              </div>
+            </details>
           </li>
         <% } else { %>
           <li><a href="/login"<% if (path === '/login') { %> aria-current="page"<% } %>>Log in</a></li>
@@ -107,7 +121,7 @@
 <% if (org) { %><%- include('org-nav', { org, path }) %><% } %>
 <%# Officer pages: sidebar on the left, the page on the right. foot.ejs closes these two divs. %>
 <% if (locals.showSidebar) { %>
-<div class="app-shell<%= locals.sidebarOpen ? ' app-shell-open' : '' %>">
+<div class="app-shell<%= locals.sidebarOpen ? ' app-shell-open' : '' %><%= locals.phoneTools ? ' app-shell-phone-tools' : '' %>">
   <aside class="app-sidebar">
     <%- include('sidebar', { user, path }) %>
   </aside>

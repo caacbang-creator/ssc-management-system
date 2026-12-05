@@ -3,7 +3,7 @@
 const express = require('express');
 const archiveModel = require('../models/archiveModel');
 const auditModel = require('../models/auditModel');
-const { requireRole } = require('../middleware/auth');
+const { requireRole, requireRecentPassword } = require('../middleware/auth');
 
 const orgMemberModel = require('../models/orgMemberModel');   // C81: officers of a past year
 const router = express.Router();
@@ -27,7 +27,8 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.post('/close', requireRole('saso_admin'), async (req, res, next) => {
+// C92 item 3: closing a year cannot be undone, so the password is asked again after 15 minutes
+router.post('/close', requireRole('saso_admin'), requireRecentPassword, async (req, res, next) => {
   try {
     const schoolYear = String(req.body.school_year ?? '').trim();
     if (!isPastYear(schoolYear, req.app.locals.schoolYearOf())) {

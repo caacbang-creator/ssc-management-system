@@ -117,7 +117,7 @@ describe('a real upload and who can open it', () => {
 describe('reminders (C65)', () => {
   it('a President whose application is not sent is reminded once before the deadline', async () => {
     await pool.query('REPLACE INTO accreditation_deadlines (school_year, due_date) VALUES (?, ?)', [schoolYear, day(3)]);
-    const president = await one('SELECT id FROM users WHERE email = ?', ['jesumpay@my.cspc.edu.ph']);
+    const president = await one('SELECT id FROM users WHERE email = ?', ['jodelatorre@my.cspc.edu.ph']);
     await sendAccreditationReminders();
     const first = await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE '%accreditation is due in 3 days%'", [president.id]);
     expect(Number(first.n)).toBe(1);

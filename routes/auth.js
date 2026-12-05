@@ -9,7 +9,11 @@ const collegeModel = require('../models/collegeModel');
 const auditModel = require('../models/auditModel');
 const passwordResetModel = require('../models/passwordResetModel');
 const mailer = require('../mailer');
-const { loginLimiter } = require('../middleware/security');
+const { loginLimiter, rateLimit } = require('../middleware/security');
+const { requireLogin } = require('../middleware/auth');
+const deviceModel = require('../models/deviceModel');
+const { notify } = require('../notify');
+const { passwordProblems } = require('../passwordRules');   // C92 item 5
 const { destroyUserSessions } = require('../models/sessionModel');
 
 const { checkRecaptcha } = require('../middleware/recaptcha');   // C73
@@ -39,11 +43,12 @@ function redirectIfLoggedIn(req, res, next) {
 }
 
 // ---------- Register ----------
-// C74: the registration form can also send one join request (member or officer position).
-// The organizations for its drop-down are given to the form on every render.
+// C93, C93e: registering makes the student an active member of their college council (CCS -> CCS-CSC)
+// and of the SSC, with no approval. An officer position they ask for (C74) waits for the council's President. The councils are listed on the form so the
+// student sees where the request goes. Other organizations are joined later from Organizations.
 async function orgChoices(req, res, next) {
   try {
-    res.locals.orgChoices = await organizationModel.listPublicNames();
+    res.locals.councils = await organizationModel.listCollegeCouncils();
     res.locals.officerChoices = ['vp_internal', 'secretary', 'treasurer', 'auditor', 'pro'];
     res.locals.colleges = collegeModel.COLLEGES;   // C75
     res.locals.yearLevels = collegeModel.YEAR_LEVELS;
@@ -57,10 +62,12 @@ router.get('/register', redirectIfLoggedIn, orgChoices, (req, res) => {
   res.render('auth/register', { title: 'Create an account', errors: [], old: {} });
 });
 
-router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) => {
+// C92 item 6: 30 sign-ups an hour from one address (generous: a whole campus can share one address)
+const registerLimit = rateLimit('register', 30, 60);
+
+router.post('/register', redirectIfLoggedIn, registerLimit, orgChoices, async (req, res, next) => {
   try {
     const old = {
-      orgId: String(req.body.orgId ?? '').trim(),
       joinAs: String(req.body.joinAs ?? '').trim() || 'member',
       college: String(req.body.college ?? '').trim(),
       program: String(req.body.program ?? '').trim(),
@@ -91,10 +98,8 @@ router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) 
     if (old.email.length > 120 || !EMAIL_PATTERN.test(old.email)) {
       errors.push('Use your CSPC student e-mail (ending in @my.cspc.edu.ph).');
     }
-    // bcrypt only uses the first 72 bytes, so longer passwords are refused
-    if (password.length < 8 || Buffer.byteLength(password) > 72) {
-      errors.push('Password must be 8 to 72 characters.');
-    }
+    // C92 item 5: length (bcrypt uses only 72 bytes), not common, not their e-mail name or student number
+    errors.push(...passwordProblems(password, { email: old.email, studentNo: old.studentNo }));
     if (password !== confirmPassword) {
       errors.push('Passwords do not match.');
     }
@@ -103,21 +108,16 @@ router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) 
       errors.push('Please read the privacy notice and tick the box to agree.');
     }
     errors.push(...collegeModel.validateAcademic(old));   // C75
-    // C74: optional organization. Only one the public can see and not suspended; the position must be
-    // one that organization has (allow-list, never 'president'). Never trust the ids in the form.
-    let joinOrg = null;
-    if (old.orgId !== '') {
-      joinOrg = /^[1-9]\d*$/.test(old.orgId) ? await organizationModel.findPublicById(Number(old.orgId)) : null;
-      if (!joinOrg || joinOrg.status === 'suspended') {
-        errors.push('Choose an organization from the list, or "None for now".');
-        joinOrg = null;
-      } else if (collegeModel.isCollege(old.college) && collegeModel.joinRefusal(joinOrg, { college: old.college })) {
-        errors.push(collegeModel.joinRefusal(joinOrg, { college: old.college }));   // C75
-      } else if (old.joinAs !== 'member' && !orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
+    // C93: the organization is NOT chosen in the form: it is the council of the department chosen above
+    // (no id is trusted from the form). The position must be one that council has (allow-list, never
+    // 'president', C74).
+    const joinOrg = res.locals.councils.find((c) => c.college === old.college) || null;
+    if (old.joinAs !== 'member') {
+      if (!joinOrg) {
+        if (collegeModel.isCollege(old.college)) errors.push('Your college council is not taking requests now. Join as a member later.');
+      } else if (!orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
         errors.push('Choose a position from the list.');
       }
-    } else if (old.joinAs !== 'member') {
-      errors.push('Choose the organization you want to be an officer of.');
     }
 
     if (errors.length === 0) {
@@ -135,8 +135,9 @@ router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) 
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    let userId;
     try {
-      const userId = await userModel.create({
+      userId = await userModel.create({
         studentNo: old.studentNo,
         firstName: old.firstName,
         lastName: old.lastName,
@@ -147,9 +148,9 @@ router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) 
         yearLevel: Number(old.yearLevel),
         section: old.section
       });
-      // C74: the join request waits for that organization's President (or Governor)
+      // C93e: a member of the council (and so of the SSC) at once; an officer request waits for its President
       if (joinOrg) {
-        await orgMemberModel.requestJoin(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
+        await orgMemberModel.joinAtSignUp(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
       }
     } catch (err) {
       // Two sign-ups at the same moment: the UNIQUE key is the final check
@@ -163,19 +164,125 @@ router.post('/register', redirectIfLoggedIn, orgChoices, async (req, res, next) 
       throw err;
     }
 
-    req.session.flash = {
-      type: 'success',
-      message: joinOrg
-        ? `Account created. You can log in now. Your request to join ${joinOrg.acronym} waits for its ${req.app.locals.positionTitle('president', joinOrg)}; until then you use the system as a student.`
-        : 'Account created. You can log in now, then join your organizations from the Organizations page.'
-    };
-    res.redirect(303, '/login');
+    // C92 item 1: confirm the e-mail now. The same code page as signing in; the first right code proves
+    // the mailbox is theirs and logs them in.
+    const welcome = joinOrg
+      ? `E-mail confirmed. Welcome! You are now a member of ${joinOrg.acronym}, your college council, and of the SSC.${old.joinAs === 'member' ? '' : ` Your request to be ${req.app.locals.positionTitle(old.joinAs, joinOrg)} waits for its ${req.app.locals.positionTitle('president', joinOrg)}.`}`
+      : 'E-mail confirmed. Welcome! Join your organizations from the Organizations page.';
+    const newUser = { id: userId, email: old.email, first_name: old.firstName };
+    await startPending(req, newUser, '/dashboard', welcome);
+    if (!(await sendCode(req, newUser))) {
+      delete req.session.pendingLogin;
+      req.session.flash = { type: 'error', message: 'Account created, but we could not e-mail your confirmation code. Log in later to get a new one.' };
+      return res.redirect(303, '/login');
+    }
+    req.session.flash = { type: 'success', message: 'Account created. Enter the code we e-mailed you to confirm your address.' };
+    res.redirect(303, '/login/code');
   } catch (err) {
     next(err);
   }
 });
 
-// ---------- Login ----------
+// ---------- Login, step 1 of 2: e-mail and password ----------
+// C92: every account signs in in two steps. After the right password, a 6-digit code is e-mailed;
+// the person is logged in only after typing it (step 2, /login/code). Until then the session holds only
+// "pendingLogin": who is signing in and an HMAC of the code (never the code itself), not userId.
+const CODE_MINUTES = 10;          // a code works this long
+const MAX_CODE_TRIES = 5;         // wrong codes before the sign-in must start again
+const MAX_RESENDS = 3;            // "Send a new code" per sign-in
+const RESEND_WAIT_MS = 60 * 1000; // ... at most once a minute
+const DEVICE_COOKIE = 'ssc.device';
+const DEVICE_PATTERN = /(?:^|;\s*)ssc\.device=([0-9a-f]{64})(?:;|$)/;
+const CODE_NOT_SENT = 'We could not e-mail your sign-in code just now. Please try again in a few minutes. '
+  + 'If it keeps failing, ask the system administrator to let you sign in once without a code.';
+
+// HMAC with the server's secret: the stored value is useless without the secret, and the user id inside
+// it means a code made for one account never works for another
+function codeHash(userId, code) {
+  return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(`${userId}:${code}`).digest('hex');
+}
+
+function sameHash(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);   // same time whatever the code
+}
+
+// "aisha.mamalinta@my.cspc.edu.ph" -> "ai•••••@my.cspc.edu.ph" (the page confirms where the code went)
+function maskEmail(email) {
+  const [name, domain] = String(email).split('@');
+  return `${name.slice(0, 2)}${'•'.repeat(5)}@${domain}`;
+}
+
+// req.session.regenerate() as a promise: a new session id, the old session's data gone
+function regenerate(req) {
+  return new Promise((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
+}
+
+// A new session that remembers only who is signing in (and the light/dark choice, C54)
+async function startPending(req, user, returnTo, welcome) {
+  const theme = req.session.theme;
+  await regenerate(req);
+  if (theme) req.session.theme = theme;
+  req.session.introShown = true;   // C82
+  req.session.pendingLogin = { userId: user.id, email: user.email, returnTo, welcome, resends: 0 };
+}
+
+// Makes a code, keeps only its HMAC in the session and e-mails it. Returns false when the mail server
+// failed. Without a mail server (demo, tests) the code is printed in the server log; never in production.
+async function sendCode(req, user) {
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  Object.assign(req.session.pendingLogin, {
+    codeHash: codeHash(user.id, code), expiresAt: Date.now() + CODE_MINUTES * 60 * 1000, tries: 0, sentAt: Date.now()
+  });
+  const sent = await mailer.send(user.email, `Your DAGITAB sign-in code: ${code}`, [
+    `Hi ${user.first_name},`,
+    `Your sign-in code is ${code}. It works for ${CODE_MINUTES} minutes and only once. Never share it with anyone, not even SASO staff.`,
+    'If you did not try to sign in, someone knows your password. Change it now with "Forgot your password?" on the login page.'
+  ]);
+  if (!mailer.configured && process.env.NODE_ENV !== 'production') {
+    console.log(`[dev] sign-in code for ${user.email}: ${code}`);
+  }
+  await auditModel.record(req, 'auth.code_sent', { targetType: 'user', targetId: user.id });
+  // Without a mail server the code only reaches the server log, which is fine on your own computer but
+  // NOT online: in production that counts as "not sent", so the page says so instead of waiting for a
+  // code that will never come.
+  return sent || (!mailer.configured && process.env.NODE_ENV !== 'production');
+}
+
+// Step 2 done (or skipped by the administrator): the person is now logged in
+async function completeLogin(req, res, user, returnTo, message) {
+  const theme = req.session.theme;
+  const deviceMatch = DEVICE_PATTERN.exec(req.headers.cookie || '');
+  const deviceId = deviceMatch ? deviceMatch[1] : crypto.randomBytes(32).toString('hex');
+  // New session id again: the one used during step 2 is thrown away (session fixation)
+  await regenerate(req);
+  req.session.userId = user.id;
+  if (theme) req.session.theme = theme;   // a display preference only, not a secret
+  req.session.introShown = true;          // C82: the DAGITAB intro does not play again after logging in
+  req.session.passwordConfirmedAt = Date.now();   // C92 item 3: signing in counts as entering the password
+  req.session.flash = { type: 'success', message };
+  await auditModel.record({ user, ip: req.ip }, 'auth.login', {
+    targetType: 'user', targetId: user.id, details: user.two_factor ? null : 'password only (two-step off)'
+  });
+  const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' };
+  // A marker only (no id, no secret): if it is still here when the session is gone, the
+  // session timed out and the login page can say so (FR-SES-01). Removed at logout.
+  res.cookie('ssc.seen', '1', { ...cookieOptions, maxAge: 30 * 24 * 60 * 60 * 1000 });
+  // C92 item 2: this browser's random id (one year). Only its hash is stored, in user_devices.
+  res.cookie(DEVICE_COOKIE, deviceId, { ...cookieOptions, maxAge: 365 * 24 * 60 * 60 * 1000 });
+  const device = await deviceModel.recordSignIn(user.id, deviceId, req.get('User-Agent'));
+  if (device.isNew && !device.isFirst) {
+    await auditModel.record({ user, ip: req.ip }, 'auth.new_device', { targetType: 'user', targetId: user.id, details: device.label });
+    await notify(user.id, `New sign-in to your account from ${device.label}.`, '/profile#security', [
+      `When: ${new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}.`,
+      'If this was you, there is nothing to do.',
+      'If it was not you: change your password now, then press "Log out of all other devices" on My profile.'
+    ]);
+  }
+  res.redirect(303, returnTo);
+}
+
 router.get('/login', redirectIfLoggedIn, (req, res) => {
   res.render('auth/login', { title: 'Log in', errors: [], old: {} });
 });
@@ -225,30 +332,148 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
         old
       });
     }
-    loginLimiter.succeed(req, old.email);
 
-    // New session id on login prevents session fixation. regenerate() empties the session,
-    // so the page to return to (and the light/dark choice, C54) is read first.
+    // regenerate() empties the session, so the page to return to is read first
     const returnTo = safeReturnTo(req.session.returnTo);
-    const theme = req.session.theme;
-    req.session.regenerate(async (err) => {
-      if (err) return next(err);
-      try {
-        req.session.userId = user.id;
-        if (theme) req.session.theme = theme;   // a display preference only, not a secret
-        req.session.introShown = true;          // C82: the DAGITAB intro does not play again after logging in
-        req.session.flash = { type: 'success', message: 'You are now logged in.' };
-        await auditModel.record({ user, ip: req.ip }, 'auth.login', { targetType: 'user', targetId: user.id });
-        // A marker only (no id, no secret): if it is still here when the session is gone, the
-        // session timed out and the login page can say so (FR-SES-01). Removed at logout.
-        res.cookie('ssc.seen', '1', {
-          httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 30 * 24 * 60 * 60 * 1000
-        });
-        res.redirect(303, returnTo);
-      } catch (auditErr) {
-        next(auditErr);
+
+    // C92a: this account signs in with the password only (a demo account; new accounts always need the code)
+    if (!user.two_factor) {
+      loginLimiter.succeed(req, old.email);
+      return await completeLogin(req, res, user, returnTo, 'You are now logged in.');
+    }
+
+    // C92: the administrator allowed this account ONE sign-in without the code (e-mail was failing).
+    // useLoginBypass() clears it in the same UPDATE, so it works once.
+    if (user.can_skip_code && (await userModel.useLoginBypass(user.id)) === 1) {
+      loginLimiter.succeed(req, old.email);
+      await auditModel.record({ user, ip: req.ip }, 'auth.code_skipped', { targetType: 'user', targetId: user.id });
+      return await completeLogin(req, res, user, returnTo, 'You are now logged in (without a code this once).');
+    }
+
+    await startPending(req, user, returnTo, 'You are now logged in.');
+    if (!(await sendCode(req, user))) {
+      delete req.session.pendingLogin;
+      await auditModel.record(req, 'auth.code_not_sent', { targetType: 'user', targetId: user.id });
+      return res.status(503).render('auth/login', { title: 'Log in', errors: [CODE_NOT_SENT], old });
+    }
+    res.redirect(303, '/login/code');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Login, step 2 of 2: the e-mailed code ----------
+function renderCode(req, res, status, errors) {
+  const p = req.session.pendingLogin;
+  return res.status(status).render('auth/code', {
+    title: 'Enter your sign-in code',
+    errors,
+    maskedEmail: maskEmail(p.email),
+    minutes: CODE_MINUTES,
+    canResend: p.resends < MAX_RESENDS,
+    isNewAccount: p.welcome !== 'You are now logged in.'
+  });
+}
+
+// No sign-in waiting (or it ran out): back to step 1 with a message
+function startAgain(req, res, message) {
+  delete req.session.pendingLogin;
+  req.session.flash = { type: 'error', message };
+  return res.redirect(303, '/login');
+}
+
+router.get('/login/code', redirectIfLoggedIn, (req, res) => {
+  if (!req.session.pendingLogin) return res.redirect('/login');
+  renderCode(req, res, 200, []);
+});
+
+router.post('/login/code', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const p = req.session.pendingLogin;
+    if (!p) return startAgain(req, res, 'Please log in first.');
+    if (Date.now() > p.expiresAt) return startAgain(req, res, 'That code has expired. Please log in again to get a new one.');
+    const code = String(req.body.code ?? '').replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) return renderCode(req, res, 422, ['Enter the 6-digit code from the e-mail.']);
+
+    if (!sameHash(codeHash(p.userId, code), p.codeHash)) {
+      p.tries += 1;
+      // Each wrong code also counts toward the login limit, so a stolen password cannot be used to guess
+      // codes again and again
+      loginLimiter.fail(req, p.email);
+      await auditModel.record(req, 'auth.code_failed', { targetType: 'user', targetId: p.userId });
+      if (p.tries >= MAX_CODE_TRIES || loginLimiter.blockedMinutes(req, p.email) > 0) {
+        return startAgain(req, res, 'Too many wrong codes. Please log in again.');
       }
-    });
+      const left = MAX_CODE_TRIES - p.tries;
+      return renderCode(req, res, 422, [`That code is not correct. ${left} ${left === 1 ? 'try' : 'tries'} left.`]);
+    }
+
+    const user = await userModel.findForLogin(p.userId);
+    if (!user || !user.is_active) return startAgain(req, res, 'Please log in again.');
+    await userModel.markEmailVerified(user.id);   // C92 item 1: the mailbox is theirs
+    loginLimiter.succeed(req, p.email);
+    await completeLogin(req, res, user, p.returnTo, p.welcome);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/login/code/resend', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const p = req.session.pendingLogin;
+    if (!p) return startAgain(req, res, 'Please log in first.');
+    if (p.resends >= MAX_RESENDS) {
+      return startAgain(req, res, 'You asked for a new code too many times. Please log in again.');
+    }
+    if (Date.now() - p.sentAt < RESEND_WAIT_MS) {
+      req.session.flash = { type: 'error', message: 'Please wait a minute before asking for a new code. Check your spam folder too.' };
+      return res.redirect(303, '/login/code');
+    }
+    const user = await userModel.findForLogin(p.userId);
+    if (!user || !user.is_active) return startAgain(req, res, 'Please log in again.');
+    p.resends += 1;
+    const sent = await sendCode(req, user);
+    req.session.flash = sent
+      ? { type: 'success', message: 'A new code was sent. The old code no longer works.' }
+      : { type: 'error', message: CODE_NOT_SENT };
+    res.redirect(303, '/login/code');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// "Use a different account": forget the sign-in that was waiting
+router.post('/login/cancel', (req, res) => {
+  delete req.session.pendingLogin;
+  res.redirect(303, '/login');
+});
+
+// ---------- Enter your password again (C92 item 3) ----------
+// middleware/auth.js requireRecentPassword sends people here before a sensitive page or action when the
+// password was last entered more than 15 minutes ago. "next" goes back to that page (a path of this site only).
+function renderConfirm(res, status, nextUrl, errors) {
+  return res.status(status).render('auth/confirm-password', { title: 'Enter your password again', nextUrl, errors });
+}
+
+router.get('/confirm-password', requireLogin, (req, res) => {
+  renderConfirm(res, 200, safeReturnTo(req.query.next), []);
+});
+
+router.post('/confirm-password', requireLogin, async (req, res, next) => {
+  try {
+    const nextUrl = safeReturnTo(req.body.next);
+    // Guessing counts toward the same limit as the login page
+    if (loginLimiter.blockedMinutes(req, req.user.email) > 0) {
+      return renderConfirm(res, 429, nextUrl, ['Too many wrong tries. Please wait a few minutes and try again.']);
+    }
+    const hash = await userModel.findPasswordHash(req.user.id);
+    if (!hash || !(await bcrypt.compare(String(req.body.password ?? ''), hash))) {
+      loginLimiter.fail(req, req.user.email);
+      await auditModel.record(req, 'auth.confirm_failed', { targetType: 'user', targetId: req.user.id });
+      return renderConfirm(res, 422, nextUrl, ['That password is not correct.']);
+    }
+    req.session.passwordConfirmedAt = Date.now();
+    res.redirect(303, nextUrl);
   } catch (err) {
     next(err);
   }
@@ -346,10 +571,11 @@ router.get('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) 
 router.post('/reset-password/:token', redirectIfLoggedIn, async (req, res, next) => {
   try {
     const { token } = req.params;
-    if (!(await findReset(token))) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
+    const reset = await findReset(token);
+    if (!reset) return res.status(410).render('auth/reset-expired', { title: 'Link expired' });
     const password = String(req.body.password ?? '');
-    const errors = [];
-    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    const owner = await userModel.findAnyById(reset.user_id);
+    const errors = passwordProblems(password, { email: owner && owner.email, studentNo: owner && owner.student_no });
     if (password !== String(req.body.confirmPassword ?? '')) errors.push('The two passwords do not match.');
     if (errors.length > 0) return renderReset(res, 422, token, errors);
 

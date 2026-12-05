@@ -1,6 +1,7 @@
 <%
   // Usage: include('partials/status-pill', { status: 'pending' })
-  // Always shows a WORD, never colour alone. Amber = waiting, blue = in progress, green = done, red = stopped.
+  // Always shows a WORD, never colour alone. C94 meaning colours: grey = not started, amber = waiting,
+  // blue = in progress, green = done, red = stopped (public/css/style.css, --done-* ... --neutral-*).
   const pillLabels = {
     draft: 'Draft',
     pending: 'Pending',

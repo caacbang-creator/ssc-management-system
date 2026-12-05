@@ -34,8 +34,25 @@
       <p class="card org-membership">
         Your membership this school year:
         <%- include('../partials/status-pill', { status: membership.status }) %>
-        <% if (membership.status === 'active') { %> &middot; <%= positionTitle(membership.position, org) %><% } else if (membership.status === 'pending' && membership.requested_position) { %> &middot; asked to be <%= positionTitle(membership.requested_position, org) %><% } %>
+        <% if (membership.status === 'active') { %> &middot; <%= positionTitle(membership.position, org) %><% } %>
+        <% if (['active', 'pending'].includes(membership.status) && membership.requested_position) { %> &middot; asked to be <%= positionTitle(membership.requested_position, org) %><% } %>
       </p>
+      <%# C93e: a plain member (e.g. of the SSC through their council) may still ask for an officer position %>
+      <% if (membership.status === 'active' && membership.position === 'member' && !membership.requested_position && joinPositions.length > 0) { %>
+        <form method="post" action="/orgs/<%= org.id %>/join" class="join-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label for="joinAs">Ask for an officer position</label>
+          <div class="join-form-row">
+            <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
+              <% joinPositions.forEach((p) => { %>
+                <option value="<%= p %>"><%= positionTitle(p, org) %></option>
+              <% }) %>
+            </select>
+            <button type="submit" class="btn btn-secondary">Ask</button>
+          </div>
+          <p class="hint" id="joinAs-hint">The <%= positionTitle('president', org) %> of <%= org.acronym %> decides.</p>
+        </form>
+      <% } %>
     <% } else if (org.status === 'suspended') { %>
       <p class="card org-membership">Not taking new members while suspended.</p>
     <% } else if (!currentUser) { %>

@@ -58,10 +58,12 @@
               </div>
               <p class="meta"><%= d.hint %><% if (d.file) { %> &middot; <a class="text-link" href="/manage/events/<%= e.id %>/documents/<%= d.key %>" target="_blank" rel="noopener">View <%= d.file.file_type.toUpperCase() %></a><% } %></p>
               <% if (['draft', 'pending', 'saso_review'].includes(e.status)) { %>
-                <form class="inline-form" method="post" action="/manage/events/<%= e.id %>/documents/<%= d.key %>" enctype="multipart/form-data" novalidate>
+                <%# Without novalidate: "Upload" with no file chosen gets the browser's own "Please select a file"
+                     (the server still checks). #documents: a refused upload opens at this card, where the error is. %>
+                <form class="inline-form" method="post" action="/manage/events/<%= e.id %>/documents/<%= d.key %>#documents" enctype="multipart/form-data">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <label for="doc-<%= d.key %>" class="visually-hidden"><%= d.label %>: PDF, JPG or PNG</label>
-                  <input type="file" id="doc-<%= d.key %>" name="file" accept=".pdf,.jpg,.jpeg,.png">
+                  <input type="file" id="doc-<%= d.key %>" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
                   <button type="submit" class="btn btn-secondary btn-sm"><%= d.file ? 'Replace' : 'Upload' %></button>
                 </form>
               <% } %>
@@ -70,6 +72,51 @@
         </ul>
         <p class="hint">PDF, JPG or PNG, up to 10 MB each. SASO approves the activity only when every document is in.</p>
       </section>
+      <% } %>
+
+      <%# C89a: the safety report after an off-campus activity (President only, final once filed) %>
+      <% if (locals.safetyReport || locals.safetyDue) { %>
+        <section class="card section-gap" id="safety" aria-labelledby="safety-title">
+          <h2 id="safety-title">Safety report</h2>
+          <% if (safetyReport) { %>
+            <p><span class="doc-tag doc-tag-<%= safetyReport.outcome === 'incident' ? 'missing' : 'uploaded' %>"><%= safetyOutcomes[safetyReport.outcome] %></span>
+              <span class="meta">&middot; filed by <%= safetyReport.filed_by_name || 'an officer' %>, <%= formatDate(safetyReport.filed_at) %></span></p>
+            <% if (safetyReport.outcome === 'incident') { %>
+              <dl class="details">
+                <dt>What happened</dt><dd class="keep-lines"><%= safetyReport.details %></dd>
+                <dt>What was done</dt><dd class="keep-lines"><%= safetyReport.actions_taken %></dd>
+              </dl>
+            <% } %>
+          <% } else if (orgPosition === 'president') { %>
+            <p class="hint">The Student Handbook makes the organization and its adviser answer for the students' safety. Tell SASO how the activity went. Once filed, the report cannot be changed.</p>
+            <%- include('../../partials/form-errors', { errors: safetyErrors }) %>
+            <form method="post" action="/manage/events/<%= e.id %>/safety-report" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <fieldset class="form-field choice-group">
+                <legend>Did anything happen?</legend>
+                <div class="form-check">
+                  <input type="radio" id="outcome-none" name="outcome" value="no_incident"<% if (oldSafety.outcome !== 'incident') { %> checked<% } %>>
+                  <label for="outcome-none">No incident: everyone came back safe</label>
+                </div>
+                <div class="form-check">
+                  <input type="radio" id="outcome-incident" name="outcome" value="incident"<% if (oldSafety.outcome === 'incident') { %> checked<% } %>>
+                  <label for="outcome-incident">There was an incident (an injury, illness, accident, lost student, or similar)</label>
+                </div>
+              </fieldset>
+              <div class="form-field">
+                <label for="details">What happened <span class="muted">(only for an incident)</span></label>
+                <textarea id="details" name="details" rows="4" maxlength="3000"><%= oldSafety.details || '' %></textarea>
+              </div>
+              <div class="form-field">
+                <label for="actions_taken">What was done about it <span class="muted">(only for an incident)</span></label>
+                <textarea id="actions_taken" name="actions_taken" rows="3" maxlength="3000"><%= oldSafety.actions_taken || '' %></textarea>
+              </div>
+              <button type="submit" class="btn btn-secondary">File safety report</button>
+            </form>
+          <% } else { %>
+            <p class="alert alert-warning" role="note">Due: the President files the safety report for this activity.</p>
+          <% } %>
+        </section>
       <% } %>
 
       <% if (e.status === 'completed') { %>
@@ -197,7 +244,8 @@
               <% const report = locals.oldReport || {}; %>
               <h3>Post-activity report</h3>
               <%- include('../../partials/form-errors') %>
-              <form method="post" action="/manage/events/<%= e.id %>/complete" novalidate>
+              <%# C96: multipart, so photos can come with the report; the CSRF field comes first (read before the files) %>
+              <form method="post" action="/manage/events/<%= e.id %>/complete" enctype="multipart/form-data" novalidate>
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div class="form-field">
                   <label for="documentation">What happened</label>
@@ -207,6 +255,12 @@
                 <div class="form-field">
                   <label for="attendance">Number of people who attended</label>
                   <input type="number" id="attendance" name="attendance" min="0" max="99999" inputmode="numeric" value="<%= report.attendance || '' %>" required>
+                </div>
+                <div class="form-field">
+                  <label for="complete-photos">Photos of the event <span class="optional">(optional)</span></label>
+                  <input type="file" id="complete-photos" name="photos" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="complete-photos-hint">
+                  <p class="hint" id="complete-photos-hint">Up to 10 photos, JPG, PNG or WebP, 5 MB each. Shown on the event's public page.
+                    You can skip this and add them later.</p>
                 </div>
                 <button type="submit" class="btn btn-primary">File the report and mark completed</button>
               </form>

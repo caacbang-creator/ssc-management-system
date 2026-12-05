@@ -30,17 +30,18 @@ describe('registration asks for the school details (C75)', () => {
     expect((await post(await visitor(), '/register', student({ section: '<b>' }))).status).toBe(422);
     await noAccount();
   });
-  it('a CCS student cannot ask to join CTHBM-CSC at registration', async () => {
-    const res = await post(await visitor(), '/register', student({ orgId: String(await orgId('CTHBM-CSC')) }));
-    expect(res.status).toBe(422);
-    expect(res.text).toContain('CTHBM-CSC takes only students of the College of Tourism');
-    await noAccount();
+  it('C93: an organization id typed into the form is ignored: the student joins the council of the department', async () => {
+    const other = { studentNo: '2026-88009', firstName: 'Bert', lastName: 'Lagdameo', email: 'bert.lagdameo@my.cspc.edu.ph' };
+    expect((await post(await visitor(), '/register', student({ ...other, orgId: String(await orgId('CTHBM-CSC')) }))).status).toBe(303);
+    expect(await memberRow('CTHBM-CSC', other.email)).toBeUndefined();
+    expect((await memberRow('CCS-CSC', other.email)).status).toBe('active');   // C93e: a member at once
   });
   it('valid: the details are saved', async () => {
-    expect((await post(await visitor(), '/register', student({ orgId: String(await orgId('CCS-CSC')) }))).status).toBe(303);
+    expect((await post(await visitor(), '/register', student())).status).toBe(303);
     const row = await one("SELECT college, program, year_level, section FROM users WHERE email = 'ana.villareal@my.cspc.edu.ph'");
     expect(row).toEqual({ college: 'CCS', program: 'BSIT', year_level: 1, section: '1A' });
-    expect((await memberRow('CCS-CSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('pending');
+    expect((await memberRow('CCS-CSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('active');   // C93e
+    expect((await memberRow('SSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('active');
   });
 });
 
@@ -101,3 +102,23 @@ describe('SASO sets an organization\'s college (C75)', () => {
     expect((await one('SELECT college FROM organizations WHERE id = ?', [buhi])).college).toBe('CCS');
   });
 });
+
+describe('C93e: Settings is easy to find once logged in', () => {
+  it('the header account menu and the dashboard link to My profile and Settings', async () => {
+    const page = (await (await login('member')).get('/dashboard')).text;
+    const menu = page.slice(page.indexOf('class="account-menu"'), page.indexOf('</details>', page.indexOf('class="account-menu"')));
+    expect(menu).toContain('href="/profile"');
+    expect(menu).toContain('href="/settings"');
+    expect(menu).toContain('Log out');
+    expect(page).toContain('<a class="btn btn-secondary" href="/settings">Settings</a>');
+  });
+  it('C93f: every logged-in student has the Menu button and its sidebar (Dashboard, Settings); no My dashboard pill', async () => {
+    const agent = await login('member');
+    const page = (await agent.get('/orgs')).text;
+    expect(page).toContain('class="sidebar-toggle"');
+    expect(page).toContain('href="/settings"');
+    expect(page).not.toContain('class="nav-cta" href="/dashboard"');
+    expect((await request(app).get('/orgs')).text).not.toContain('class="sidebar-toggle"');   // visitors: no menu
+  });
+});
+
