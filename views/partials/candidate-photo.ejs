@@ -1,0 +1,11 @@
+<%#
+  C93c: a candidate's photo, or their initials when there is none.
+  Usage: include('partials/candidate-photo', { c, size: 'lg' | 'sm' })
+  alt="" because the name is always printed right beside it (a screen reader would read it twice).
+%>
+<% const sizeClass = (locals.size === 'sm') ? 'avatar-sm' : 'avatar-lg'; const px = (locals.size === 'sm') ? 36 : 96; %>
+<% if (c.photo_path) { %>
+  <img class="avatar <%= sizeClass %> candidate-photo" src="<%= c.photo_path %>" alt="" width="<%= px %>" height="<%= px %>" loading="lazy">
+<% } else { %>
+  <span class="avatar <%= sizeClass %> candidate-photo" aria-hidden="true"><%= initials(c.first_name + ' ' + c.last_name) %></span>
+<% } %>

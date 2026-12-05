@@ -121,4 +121,38 @@ const loginLimiter = {
   }
 };
 
-module.exports = { securityHeaders, csrfToken, verifyCsrf, csrfMatches, csrfRefused, loginLimiter };
+// ---------- Other rate limits (C92, item 6) ----------
+// rateLimit('concerns', 5, 10) allows 5 form posts per 10 minutes. It counts per logged-in person, or per
+// IP address for visitors, in memory (like the login limit). Only POSTs count: reading pages is never
+// limited. The first refusal in a window is written to the audit log.
+const auditModel = require('../models/auditModel');
+
+function rateLimit(name, max, windowMinutes) {
+  const windowMs = windowMinutes * 60 * 1000;
+  const hits = new Map();   // key -> { count, firstAt }
+  return async (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    const now = Date.now();
+    if (hits.size > 5000) {   // forget old windows so the map cannot grow without end
+      for (const [k, e] of hits) if (now - e.firstAt > windowMs) hits.delete(k);
+    }
+    const key = req.user ? `u:${req.user.id}` : `i:${req.ip}`;
+    let entry = hits.get(key);
+    if (!entry || now - entry.firstAt > windowMs) {
+      entry = { count: 0, firstAt: now };
+      hits.set(key, entry);
+    }
+    entry.count++;
+    if (entry.count <= max) return next();
+    try {
+      if (entry.count === max + 1) await auditModel.record(req, 'security.rate_limited', { details: name });
+    } catch (err) {
+      return next(err);
+    }
+    const minutes = Math.max(1, Math.ceil((entry.firstAt + windowMs - now) / 60000));
+    res.set('Retry-After', String(minutes * 60));
+    res.status(429).render('errors/429', { title: 'Too many tries', minutes });
+  };
+}
+
+module.exports = { securityHeaders, csrfToken, verifyCsrf, csrfMatches, csrfRefused, loginLimiter, rateLimit };

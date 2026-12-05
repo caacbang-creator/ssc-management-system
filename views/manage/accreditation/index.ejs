@@ -77,7 +77,7 @@
                 </p>
               <% } %>
               <% if (canUpload) { %>
-                <form class="doc-upload" method="post" action="/manage/accreditation/items/<%= i.key %>" enctype="multipart/form-data" novalidate>
+                <form class="doc-upload" method="post" action="/manage/accreditation/items/<%= i.key %>" enctype="multipart/form-data">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <div class="form-field">
                     <label for="file-<%= i.key %>"><%= i.hasFile ? 'Replace the file' : 'File' %><span class="visually-hidden"> for <%= i.label %></span></label>

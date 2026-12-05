@@ -1,0 +1,45 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C92: step 2 of signing in (and confirming a new account's e-mail). The code was e-mailed; only its
+    HMAC is in the session. Wrong codes, expiry and "Send a new code" are checked in routes/auth.js. %>
+<main id="main" class="container form-page">
+  <section class="card">
+    <p class="eyebrow"><%= isNewAccount ? 'Confirm your e-mail' : 'Step 2 of 2' %></p>
+    <h1>Enter your sign-in code</h1>
+    <p class="muted">We sent a 6-digit code to <strong><%= maskedEmail %></strong>. It works for <%= minutes %> minutes and only once.
+      Check your spam folder if you cannot find it.</p>
+
+    <%- include('../partials/form-errors') %>
+
+    <form method="post" action="/login/code" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-field">
+        <label for="code">6-digit code</label>
+        <%# one-time-code: phones offer the code from the e-mail or message by themselves %>
+        <input type="text" id="code" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="7"
+          autocomplete="one-time-code" class="code-input" aria-describedby="code-hint" required autofocus>
+        <p class="hint" id="code-hint">Never share this code with anyone, not even SASO staff.</p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Continue <span class="arrow" aria-hidden="true">&rarr;</span></button>
+      </div>
+    </form>
+
+    <div class="action-row section-gap">
+      <% if (canResend) { %>
+        <form method="post" action="/login/code/resend" class="inline-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn btn-secondary btn-sm">Send a new code</button>
+        </form>
+      <% } %>
+      <form method="post" action="/login/cancel" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-secondary btn-sm">Use a different account</button>
+      </form>
+    </div>
+  </section>
+  <p class="form-footer">No e-mail at all? The system administrator can let you sign in once without a code after checking who you are.</p>
+</main>
+
+<%- include('../partials/foot') %>

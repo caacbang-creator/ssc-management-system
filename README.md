@@ -44,13 +44,13 @@ Requirements: Node.js 22 or 24 and XAMPP (MySQL / MariaDB).
 
 | Who | E-mail |
 |---|---|
-| SSC President | `jesumpay@my.cspc.edu.ph` |
+| SSC President | `jodelatorre@my.cspc.edu.ph` |
 | SSC VP Internal / PIO (PRO) / Treasurer / Secretary | `raabonal@` / `casalvadora@` / `rjsernal@` / `matulabot@my.cspc.edu.ph` |
 | SSC Property Custodian | `luronquillo@my.cspc.edu.ph` |
 | CCS-SC President / CCS-SC Treasurer (fake demo officers) | `mika.delapena@` / `rafael.odicta@my.cspc.edu.ph` |
 | CTDE-SC President (accreditation sent, waiting for SASO) | `joshua.tan@my.cspc.edu.ph` |
 | Student, member of the SSC and CCS-SC | `paolo.reyes@my.cspc.edu.ph` |
-| SASO staff / SASO head | `saso.staff.demo@cspc.edu.ph` / `saso.head.demo@cspc.edu.ph` |
+| SASO staff / SASO head | `saso.staff.demo@cspc.edu.ph` / `caacbang@my.cspc.edu.ph` |
 | System administrator | `superadmin.demo@cspc.edu.ph` |
 
 The SSC officer accounts use the officers' school e-mails (decision C15); every other person in the demo data is fake.

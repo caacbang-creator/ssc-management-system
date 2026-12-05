@@ -14,7 +14,7 @@
   const orgGroups = {
     president: [
       ['Activities', [['Events', '/manage/events', 'calendar'], ['Co-hosted events', '/manage/partner-events', 'users'], ['Announcements', '/manage/announcements', 'megaphone']]],
-      ['Organization', [['Members', '/manage/members', 'users'], ['Officer directory', '/manage/officers', 'users'], ['Organization profile', '/manage/org-profile', 'building'], ['About page', '/manage/about', 'book'], ['Concerns', '/manage/concerns', 'chat']]],
+      ['Organization', [['Members', '/manage/members', 'users'], ['Elections', '/manage/elections', 'ballot'], ['Officer directory', '/manage/officers', 'users'], ['Organization profile', '/manage/org-profile', 'building'], ['About page', '/manage/about', 'book'], ['Concerns', '/manage/concerns', 'chat']]],
       ['SASO requirements', [['Accreditation', '/manage/accreditation', 'check'], ['Compliance', '/manage/compliance', 'shield'], ['Memos', '/manage/memos', 'megaphone'], ['Violations', '/manage/violations', 'shield']]],
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Membership dues', '/manage/dues', 'money'], ['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
     ],
@@ -31,7 +31,8 @@
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money'], ['Membership dues', '/manage/dues', 'money']]]
     ],
     secretary: [
-      ['Records', [['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]]
+      ['Records', [['Resolutions', '/manage/resolutions', 'file'], ['Documents', '/manage/documents', 'file']]],
+      ['Organization', [['Elections', '/manage/elections', 'ballot']]]   // C93a: enters the approved candidates
     ],
     auditor: [
       ['Records', [['Financial reports', '/manage/financial-reports', 'money'], ['Annual budget', '/manage/financial-reports/budget', 'money']]]
@@ -53,8 +54,8 @@
   // SASO staff and the system administrator (C32): office tools by system role
   // SASO staff: one long list split by task (C88b). The head has a few extra tools in the same groups.
   const sasoGroups = (isHead) => [
-    ['Reviews', [['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money']]],
-    ['Organizations', [['Organizations', '/saso/organizations', 'users'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Compliance', '/saso/compliance', 'shield'], ['Violations', '/saso/violations', 'shield'], ['Memos', '/saso/memos', 'megaphone']]],
+    ['Reviews', [['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Safety reports', '/saso/safety-reports', 'shield'], ['DAGI questions', '/saso/dagi', 'chat']]],
+    ['Organizations', [['Organizations', '/saso/organizations', 'users'], ['Elections', '/saso/elections', 'ballot'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Compliance', '/saso/compliance', 'shield'], ['Violations', '/saso/violations', 'shield'], ['Memos', '/saso/memos', 'megaphone']]],
     ['Reports', [['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Semester report', '/saso/report', 'file'], ...(isHead ? [['Decisions log', '/saso/audit', 'clipboard']] : [])]],
     ['School year', [['New school year', '/saso/new-year', 'calendar'], ['Exam periods', '/saso/exams', 'calendar'], ...(isHead ? [['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file']] : []), ['Archive', '/saso/archive', 'box']]]
   ];
@@ -63,7 +64,13 @@
     saso_admin: sasoGroups(true),
     superadmin: [['System', [['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
   };
-  const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || [])];
+  // C93f: every student's own pages (officers are students too). Office accounts have none.
+  const meGroup = user.role === 'student'
+    ? [['Me', [['My organizations', '/my-organizations', 'users'], ['Elections', '/elections', 'ballot'],
+        ['My event registrations', '/events/my-registrations', 'calendar'], ['My concerns', '/concerns/my', 'chat'],
+        ['SSC services', '/transactions', 'clipboard'], ['My profile', '/profile', 'check'], ['Settings', '/settings', 'building']]]]
+    : [];
+  const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || []), ...meGroup];
   // Office accounts have no organization position: show their system role instead
   if (systemGroups[user.role]) {
     dashboardLinks.length = 0;
@@ -85,13 +92,23 @@
 <%# The same menu twice: a sidebar on wide screens (shown or hidden with the header's Menu
     button) and a "My tools" box on phones. CSS shows one of them. %>
 <% ['side-nav', 'side-nav-mobile'].forEach((variant) => { %>
-  <% if (variant === 'side-nav-mobile') { %><details class="side-nav-mobile"><summary>My tools</summary><% } %>
+  <%# Phones and tablets: a clear "My tools" button pinned under the header (opens without JavaScript) %>
+  <% if (variant === 'side-nav-mobile') { %><details class="side-nav-mobile">
+    <summary>
+      <span class="side-nav-mobile-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </span>
+      <span class="side-nav-mobile-text">
+        <strong>My tools</strong>
+        <span><%= myGroups.reduce((n, [, links]) => n + links.length, dashboardLinks.length) %> pages &middot; tap to open or close</span>
+      </span>
+    </summary><% } %>
   <nav class="<%= variant === 'side-nav' ? 'side-nav' : 'side-nav-list' %>" aria-label="My tools<%= variant === 'side-nav-mobile' ? ' (small screens)' : '' %>">
     <p class="side-nav-who">
       <span class="side-nav-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
       <span class="side-nav-label">
         <strong><%= user.first_name %></strong>
-        <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionTitle(org.position, org) %> &middot; <%= org.acronym %><% } else { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } %></span>
+        <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionTitle(org.position, org) %> &middot; <%= org.acronym %><% } else if (sscPosition) { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } else { %>Student<% } %></span>
       </span>
     </p>
     <% if (officerOrgs.length > 1) { %>

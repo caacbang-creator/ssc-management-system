@@ -1,0 +1,142 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# DAGI, the help assistant (C90): the conversation, tutorials, every FAQ, and the hand-off to SASO staff %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Help</p>
+      <h1>DAGI, your SASO help assistant</h1>
+      <p class="page-lead">Ask a question, follow a tutorial, or browse the answers SASO staff wrote. If DAGI cannot help, pass your question to SASO staff.</p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div>
+      <section class="card" aria-labelledby="chat-title">
+        <h2 id="chat-title">Ask DAGI</h2>
+        <% if (turns.length === 0) { %>
+          <p class="muted">Your questions and DAGI's answers appear here. They are kept only until you log out or close the browser.</p>
+        <% } %>
+        <div class="dagi-body dagi-body-page">
+          <% turns.forEach((t, i) => { %>
+            <p class="dagi-bubble dagi-user"><span class="visually-hidden">You asked: </span><%= t.q %></p>
+            <div class="dagi-bubble dagi-bot"<% if (i === turns.length - 1) { %> id="latest"<% } %>>
+              <span class="visually-hidden">DAGI: </span>
+              <% if (t.greeting) { %>
+                <p>Hello! What would you like to know?</p>
+              <% } else if (t.unsure) { %>
+                <p>I'm not sure about that one.</p>
+                <% if (t.related.length > 0) { %>
+                  <p>Maybe one of these helps:</p>
+                  <ul><% t.related.forEach((r) => { %><li><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a></li><% }) %></ul>
+                <% } %>
+                <p><a href="#ask-saso">Ask SASO staff instead</a></p>
+              <% } else { %>
+                <p class="dagi-answer-title"><%= t.title %></p>
+                <% if (t.steps) { %>
+                  <ol><% t.steps.forEach((s) => { %><li><%= s %></li><% }) %></ol>
+                <% } else { %>
+                  <p class="keep-lines"><%= t.text %></p>
+                <% } %>
+                <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+                <% if (t.related.length > 0) { %>
+                  <p class="dagi-related">Related: <% t.related.forEach((r, j) => { %><%= j > 0 ? ' · ' : '' %><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a><% }) %></p>
+                <% } %>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+        <%- include('../partials/form-errors', { errors: askErrors }) %>
+        <form method="post" action="/dagi/ask" class="dagi-ask" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="back" value="/dagi">
+          <label for="dagi-page-question" class="visually-hidden">Your question for DAGI</label>
+          <input type="text" id="dagi-page-question" name="question" maxlength="300" value="<%= oldQuestion %>" placeholder="e.g. How do I join an organization?" required>
+          <button type="submit" class="btn btn-primary">Ask</button>
+        </form>
+        <% if (turns.length > 0) { %>
+          <form method="post" action="/dagi/clear" class="section-gap-sm">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="back" value="/dagi">
+            <button type="submit" class="btn btn-secondary btn-sm">Clear the conversation</button>
+          </form>
+        <% } %>
+      </section>
+
+      <section class="section-gap" aria-labelledby="tutorials-title">
+        <h2 id="tutorials-title" class="section-heading">Tutorials</h2>
+        <% if (tutorials.length === 0) { %>
+          <div class="card empty-state"><p>No tutorials yet.</p></div>
+        <% } else { %>
+          <% tutorials.forEach((t) => { %>
+            <details class="card dagi-tutorial">
+              <summary><%= t.question.replace(/^Tutorial:\s*/, '') %></summary>
+              <ol class="steps-list"><% t.stepList.forEach((s) => { %><li><%= s %></li><% }) %></ol>
+              <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+            </details>
+          <% }) %>
+        <% } %>
+      </section>
+
+      <section class="section-gap" aria-labelledby="faq-title">
+        <h2 id="faq-title" class="section-heading">Frequently asked questions</h2>
+        <% if (faqs.length === 0) { %>
+          <div class="card empty-state"><p>No questions yet.</p></div>
+        <% } else { %>
+          <% faqs.forEach((f) => { %>
+            <details class="card dagi-tutorial">
+              <summary><%= f.question %></summary>
+              <p class="keep-lines"><%= f.answer %></p>
+              <% if (f.link) { %><p><a href="<%= f.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+            </details>
+          <% }) %>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="split-aside">
+      <section class="card" id="ask-saso" aria-labelledby="ask-saso-title">
+        <h2 id="ask-saso-title">Ask SASO staff</h2>
+        <% if (!currentUser) { %>
+          <p>DAGI could not help? <a href="/login">Log in</a> to send your question to SASO staff. They reply to your notifications.</p>
+        <% } else { %>
+          <p class="hint">A SASO staff member reads it and replies to your notifications.</p>
+          <%- include('../partials/form-errors', { errors: handoffErrors }) %>
+          <form method="post" action="/dagi/handoff" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-field">
+              <label for="handoff-question">Your question</label>
+              <textarea id="handoff-question" name="question" rows="4" maxlength="500" required><%= oldHandoff %></textarea>
+            </div>
+            <button type="submit" class="btn btn-secondary">Send to SASO</button>
+          </form>
+        <% } %>
+      </section>
+
+      <% if (currentUser) { %>
+        <section class="card section-gap" id="my-questions" aria-labelledby="my-questions-title">
+          <h2 id="my-questions-title">My questions</h2>
+          <% if (myQuestions.length === 0) { %>
+            <p class="muted">You have not asked SASO staff anything yet.</p>
+          <% } else { %>
+            <ul class="doc-list">
+              <% myQuestions.forEach((q) => { %>
+                <li class="doc-row">
+                  <div class="doc-head">
+                    <span class="doc-name"><%= q.question %></span>
+                    <span class="doc-tag doc-tag-<%= q.status === 'answered' ? 'uploaded' : 'missing' %>"><%= q.status === 'answered' ? 'Answered' : 'Waiting' %></span>
+                  </div>
+                  <% if (q.reply) { %><p class="keep-lines"><strong>SASO:</strong> <%= q.reply %></p><% } %>
+                  <p class="meta">Asked <%= formatDate(q.created_at) %></p>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </section>
+      <% } %>
+    </aside>
+  </div>
+</main>
+
+<%- include('../partials/foot') %>

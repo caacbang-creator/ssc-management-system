@@ -1,0 +1,29 @@
+<%#
+  C93: the count per position. Usage: include('partials/election-results', { results, election })
+  Each candidate's votes are printed as a number AND drawn as a bar (share of the members who voted).
+  "Winner" is a word, not only a colour. A tie or no votes is said in words.
+%>
+<% const resultOrg = { id: election.org_id, category: election.org_category };
+   const resultQuorum = Math.floor(Number(election.eligible) / 2) + 1;   // C93a: 50% + 1 of the members %>
+<p class="meta"><%= election.voted %> of <%= election.eligible %> members voted
+  (<%= election.eligible > 0 ? Math.round(election.voted / election.eligible * 100) : 0 %>% turnout).
+  <% if (Number(election.voted) >= resultQuorum) { %>Valid: at least <%= resultQuorum %> (50% + 1) voted.<% } else { %><strong>Not valid: <%= resultQuorum %> (50% + 1) must vote.</strong><% } %></p>
+<div class="election-results">
+  <% results.forEach((r) => { %>
+    <section class="election-result" aria-labelledby="result-<%= r.position %>">
+      <h3 id="result-<%= r.position %>"><%= positionTitle(r.position, resultOrg) %></h3>
+      <ul class="result-list">
+        <% r.candidates.forEach((c) => { const pct = election.voted > 0 ? Math.round(c.votes / election.voted * 100) : 0; %>
+          <li>
+            <span class="result-name"><%- include('candidate-photo', { c, size: 'sm' }) %><%= c.first_name %> <%= c.last_name %>
+              <% if (c.is_winner) { %><span class="pill pill-completed">Winner</span><% } %></span>
+            <span class="bar-track" aria-hidden="true"><span class="bar-fill <%= pctClass(pct) %>"></span></span>
+            <span class="result-votes"><%= c.votes %> vote<%= c.votes === 1 ? '' : 's' %> (<%= pct %>%)</span>
+          </li>
+        <% }) %>
+      </ul>
+      <p class="hint"><%= r.abstained %> abstained.
+        <% if (election.phase === 'closed' && !r.clearWinner) { %><strong><%= r.leaders.length > 1 ? 'Tie: the SASO office decides.' : 'No votes: the SASO office decides.' %></strong><% } %></p>
+    </section>
+  <% }) %>
+</div>

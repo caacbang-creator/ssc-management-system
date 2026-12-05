@@ -1,0 +1,86 @@
+<%# DAGI, the help assistant (C90): a round button above the light / dark switch. A <details> pop-up, so it
+    opens and closes without JavaScript; asking is a normal POST form that comes back to this page with the
+    answer (Post/Redirect/Get). DAGI answers only from the FAQ and tutorials SASO staff wrote. %>
+<% const turns = locals.dagiTurns || []; const back = locals.currentUrl || '/'; %>
+<%# First page of a visit (the same moment as the C82 intro): DAGI says hello in a speech bubble beside
+    its button, after the intro ends. The x is a label for a hidden checkbox (no JavaScript, like the toasts). %>
+<% if (locals.showIntro && !locals.dagiOpen) { %>
+  <input type="checkbox" id="dagi-hello-close" class="dagi-hello-toggle" aria-label="Close DAGI's greeting">
+  <div class="dagi-hello" role="status">
+    <img src="/img/dagitab-logo.png" alt="" width="32" height="32">
+    <p>
+      <strong>Hi<%= locals.currentUser ? `, ${currentUser.first_name}` : '' %>! I'm DAGI.</strong>
+      Need help with joining an organization, events, permits or proposals? Tap my round button, or
+      <a href="/dagi">open the help page</a>.
+    </p>
+    <label for="dagi-hello-close" class="dagi-hello-close" title="Close"><span aria-hidden="true">&times;</span><span class="visually-hidden">Close</span></label>
+  </div>
+<% } %>
+<details class="dagi-fab" id="dagi"<% if (locals.dagiOpen) { %> open<% } %>>
+  <summary class="dagi-fab-button" title="Ask DAGI, the help assistant">
+    <img src="/img/dagitab-logo.png" alt="" width="34" height="34">
+    <span class="visually-hidden">Ask DAGI, the help assistant</span>
+  </summary>
+  <section class="dagi-panel" aria-labelledby="dagi-title">
+    <header class="dagi-panel-head">
+      <img src="/img/dagitab-logo.png" alt="" width="36" height="36">
+      <div>
+        <h2 id="dagi-title">DAGI</h2>
+        <p>SASO help assistant</p>
+      </div>
+      <a class="dagi-open-page" href="/dagi">Full page</a>
+    </header>
+
+    <div class="dagi-body" aria-live="polite">
+      <% if (turns.length === 0) { %>
+        <p class="dagi-bubble dagi-bot">Hi! I'm <strong>DAGI</strong>. Ask me about joining organizations, events, permits, proposals or accreditation. Not sure what to ask? Try one of these:</p>
+        <div class="dagi-chips">
+          <% ['How do I join an organization?', 'What do I need for a field trip?', 'How do I register for an event?'].forEach((q) => { %>
+            <form method="post" action="/dagi/ask">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="back" value="<%= back %>">
+              <input type="hidden" name="question" value="<%= q %>">
+              <button type="submit" class="dagi-chip"><%= q %></button>
+            </form>
+          <% }) %>
+        </div>
+      <% } %>
+      <% turns.forEach((t, i) => { %>
+        <p class="dagi-bubble dagi-user"><span class="visually-hidden">You asked: </span><%= t.q %></p>
+        <div class="dagi-bubble dagi-bot"<% if (i === turns.length - 1) { %> id="dagi-latest"<% } %>>
+          <span class="visually-hidden">DAGI: </span>
+          <% if (t.greeting) { %>
+            <p>Hello! What would you like to know? You can ask about organizations, events, permits, proposals or accreditation.</p>
+          <% } else if (t.unsure) { %>
+            <p>I'm not sure about that one.</p>
+            <% if (t.related.length > 0) { %>
+              <p>Maybe one of these helps:</p>
+              <ul><% t.related.forEach((r) => { %><li><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a></li><% }) %></ul>
+            <% } %>
+            <p><a href="/dagi#ask-saso">Ask SASO staff instead</a></p>
+          <% } else { %>
+            <p class="dagi-answer-title"><%= t.title %></p>
+            <% if (t.steps) { %>
+              <ol><% t.steps.forEach((s) => { %><li><%= s %></li><% }) %></ol>
+            <% } else { %>
+              <p class="keep-lines"><%= t.text %></p>
+            <% } %>
+            <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+            <% if (t.related.length > 0) { %>
+              <p class="dagi-related">Related: <% t.related.forEach((r, j) => { %><%= j > 0 ? ' · ' : '' %><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a><% }) %></p>
+            <% } %>
+          <% } %>
+        </div>
+      <% }) %>
+    </div>
+
+    <form method="post" action="/dagi/ask" class="dagi-ask" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <label for="dagi-question" class="visually-hidden">Your question for DAGI</label>
+      <input type="text" id="dagi-question" name="question" maxlength="300" placeholder="Ask DAGI a question" autocomplete="off" required>
+      <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+    </form>
+    <p class="dagi-note">DAGI answers from SASO's FAQ. It cannot see your records. <% if (turns.length > 0) { %><a href="/dagi#ask-saso">Ask SASO staff</a><% } %></p>
+  </section>
+</details>

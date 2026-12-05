@@ -51,11 +51,21 @@
     <div class="footer-bottom">
       <div class="container">
         <p>&copy; <%= new Date().getFullYear() %> Camarines Sur Polytechnic Colleges &middot; Student Affairs and Services Office and the Supreme Student Council</p>
+        <%# C95: the off switch (WCAG 2.2.1: a page that refreshes by itself can be stopped). Hidden without JavaScript. %>
+        <% if (locals.autoRefresh) { %>
+          <p class="auto-refresh" data-js-only hidden>
+            <span class="auto-refresh-text">This page updates itself every minute.</span>
+            <button type="button" class="link-button auto-refresh-toggle" aria-pressed="true">Turn off auto-refresh</button>
+          </p>
+        <% } %>
       </div>
     </div>
   </footer>
-  <%# Light / dark switch, fixed in the lower-right corner (C54) %>
-  <%- include('theme-toggle') %>
+  <%# Floating buttons, lower-right corner: DAGI, the help assistant (C90), above the light / dark switch (C54) %>
+  <div class="fab-stack">
+    <%- include('dagi-fab') %>
+    <%- include('theme-toggle') %>
+  </div>
   <%# C85: small enhancements (pop-ups, live search, loading skeleton). Every page works without it. %>
   <div class="page-skeleton" aria-hidden="true"><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span><span class="sk-grid"><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card"></span></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div>
   <script src="/js/app.js" defer></script>

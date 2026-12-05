@@ -1,0 +1,42 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C93: the elections of the organizations this student is an active member of. The one to act on
+    ("Vote now") comes first and is the only primary button. %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">Your organizations</p>
+      <h1>Elections</h1>
+    </div>
+  </div>
+
+  <% if (elections.length === 0) { %>
+    <div class="card empty-state">
+      <p>No elections in your organizations right now.</p>
+      <p class="muted">Organizations elect next year's officers about three weeks before the school year ends; an election appears here when voting starts.
+        Only active members vote: check <a href="/my-organizations">My organizations</a> if a membership request is still waiting.</p>
+    </div>
+  <% } else { %>
+    <div class="card-grid">
+      <% elections.forEach((e, i) => { const canVote = e.phase === 'voting' && !e.my_voted_at; const toCertify = e.is_comelec && e.phase === 'closed' && !e.certified_at; %>
+        <article class="card election-card">
+          <div class="election-card-head">
+            <h2><%= e.org_acronym %></h2>
+            <%- include('../partials/election-phase', { phase: e.phase }) %>
+          </div>
+          <p class="muted">Officers for <%= e.term_year %> &middot; voting <%= formatDate(e.voting_starts) %> to <%= formatDate(e.voting_ends) %></p>
+          <% if (e.my_voted_at) { %>
+            <p><span class="pill pill-completed">You voted</span></p>
+          <% } %>
+          <% if (e.is_comelec) { %><p class="meta">You are on the COMELEC</p><% } %>
+          <a class="btn <%= (canVote || toCertify) && i === 0 ? 'btn-primary' : 'btn-secondary' %>" href="/elections/<%= e.id %>">
+            <%= canVote ? 'Vote now' : (toCertify ? 'Certify the count' : (e.phase === 'proclaimed' ? 'See the winners' : 'Open')) %><span class="visually-hidden">: <%= e.org_acronym %> election</span>
+          </a>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

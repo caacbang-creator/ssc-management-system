@@ -29,7 +29,7 @@
 - [ ] Open http://localhost:3000. Make the browser full screen and zoom to 110–125% so the back row can read.
 - [ ] Open one browser window per account, so you never log in and out during the demo:
   - Normal window: **student** `paolo.reyes@my.cspc.edu.ph`
-  - Incognito window: **President** `jesumpay@my.cspc.edu.ph`
+  - Incognito window: **President** `jodelatorre@my.cspc.edu.ph`
   - Second browser (Edge/Firefox): **Property Custodian** `luronquillo@my.cspc.edu.ph`
 - [ ] Have one item photo ready on the desktop (e.g. a projector picture) for the upload demo.
 - [ ] The password for every demo account is the `SEED_PASSWORD` in your `.env`. **Never show `.env` on screen.**

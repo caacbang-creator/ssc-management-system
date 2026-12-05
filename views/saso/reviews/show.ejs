@@ -53,6 +53,20 @@
           </ul>
           <% if (docChecklist.missing > 0) { %><p class="hint">The SASO head can approve once every document is in.</p><% } %>
         </section>
+        <%# C89a: the organization's safety report after the activity %>
+        <% if (locals.safetyReport) { %>
+          <section class="card section-gap" aria-labelledby="safety-title">
+            <h2 id="safety-title">Safety report</h2>
+            <p><span class="doc-tag doc-tag-<%= safetyReport.outcome === 'incident' ? 'missing' : 'uploaded' %>"><%= safetyOutcomes[safetyReport.outcome] %></span>
+              <span class="meta">&middot; filed by <%= safetyReport.filed_by_name || 'an officer' %>, <%= formatDate(safetyReport.filed_at) %></span></p>
+            <% if (safetyReport.outcome === 'incident') { %>
+              <dl class="details">
+                <dt>What happened</dt><dd class="keep-lines"><%= safetyReport.details %></dd>
+                <dt>What was done</dt><dd class="keep-lines"><%= safetyReport.actions_taken %></dd>
+              </dl>
+            <% } %>
+          </section>
+        <% } %>
         <%# C87 / C87b: each registrant's parent's permit and medical certificate (Student Handbook ch. 6, 3f) %>
         <% if (locals.studentDocList) { %>
           <% const complete = studentDocList.filter((p) => p.parent_permit && p.medical_certificate).length; %>

@@ -14,7 +14,7 @@ const schoolYearModel = require('../models/schoolYearModel');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
 const { notify } = require('../notify');
-const { requireRole } = require('../middleware/auth');
+const { requireRole, requireRecentPassword } = require('../middleware/auth');
 
 const router = express.Router();
 const adminOnly = requireRole('saso_admin');
@@ -58,7 +58,8 @@ router.get('/', async (req, res, next) => {
 });
 
 // ---------- Start the next school year (SASO head) ----------
-router.post('/start', adminOnly, async (req, res, next) => {
+// C92 item 3: starting a school year changes every page, so the password is asked again after 15 minutes
+router.post('/start', adminOnly, requireRecentPassword, async (req, res, next) => {
   try {
     const years = yearsOf(req);
     // Only the year right after the current one: no skipping years, no going back by a typed value

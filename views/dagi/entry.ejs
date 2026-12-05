@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# One DAGI answer or tutorial (C90), linked from DAGI's "Related" suggestions %>
+<main id="main" class="container container-narrow">
+  <a class="back-link" href="/dagi"><span aria-hidden="true">&larr;</span> DAGI help</a>
+  <article class="card">
+    <p class="eyebrow"><%= entry.kind === 'tutorial' ? 'Tutorial' : 'Frequently asked question' %></p>
+    <h1><%= entry.question.replace(/^Tutorial:\s*/, '') %></h1>
+    <% if (entry.kind === 'tutorial') { %>
+      <ol class="steps-list"><% stepList.forEach((s) => { %><li><%= s %></li><% }) %></ol>
+    <% } else { %>
+      <p class="keep-lines prose"><%= entry.answer %></p>
+    <% } %>
+    <% if (entry.link) { %><p><a class="btn btn-primary" href="<%= entry.link %>">Take me there <span class="arrow" aria-hidden="true">&rarr;</span></a></p><% } %>
+    <p class="hint">Still stuck? <a href="/dagi#ask-saso">Ask SASO staff</a>.</p>
+  </article>
+</main>
+
+<%- include('../partials/foot') %>

@@ -6,13 +6,15 @@ Every account below is created by `npm run db:reset` (`database/seed.js`).
 It is never written in the repository (CLAUDE.md §6). Do not add it here, and never show `.env` on screen.
 
 > These are demo accounts. The SSC officers' names and e-mails are the real SY 2026–2027 officers (C15), but
-> their student numbers are placeholders. Everyone else is fake.
+> their student numbers are placeholders. Two accounts use team members' own school e-mails, so the sign-in
+> code (C92) reaches a real mailbox: the SASO head is Carl Anthony Acbang (`caacbang@my.cspc.edu.ph`) and the
+> SSC President's login is `jodelatorre@my.cspc.edu.ph`. Everyone else is fake.
 
 ## SASO and the system
 
 | Account | Role | Use it to |
 |---|---|---|
-| `saso.head.demo@cspc.edu.ph` | SASO head (`saso_admin`) | Final approvals (accreditation, activities, financial reports, budgets, post-activity reports), suspend an organization, lift a violation, venues, deadline, ranking |
+| `caacbang@my.cspc.edu.ph` (Carl Anthony Acbang) | SASO head (`saso_admin`) | Final approvals (accreditation, activities, financial reports, budgets, post-activity reports), suspend an organization, lift a violation, venues, deadline, ranking |
 | `saso.staff.demo@cspc.edu.ph` | SASO staff (`saso_moderator`) | Review and return, tick accreditation documents, record violations, statistics |
 | `superadmin.demo@cspc.edu.ph` | System administrator (`superadmin`) | SASO accounts, lock and unlock users, the audit log (no organization records) |
 
@@ -20,7 +22,7 @@ It is never written in the repository (CLAUDE.md §6). Do not add it here, and n
 
 | Account | Name | Position | Use it to |
 |---|---|---|---|
-| `jesumpay@my.cspc.edu.ph` | Jester Carl SJ. Sumpay | President | Approve everything in the SSC, members, duty schedule, budget proposal, send reports to SASO |
+| `jodelatorre@my.cspc.edu.ph` | Jester Carl SJ. Sumpay | President | Approve everything in the SSC, members, duty schedule, budget proposal, send reports to SASO |
 | `raabonal@my.cspc.edu.ph` | Ralph Joe Francis Abonal | VP for Internal Affairs | Approve announcements and events, transactions |
 | `jemartinez@my.cspc.edu.ph` | Jessil Martinez | Member (VP External in the directory) | Student features |
 | `matulabot@my.cspc.edu.ph` | Ma. Lourdes Tulabot | Secretary | Resolutions and documents |

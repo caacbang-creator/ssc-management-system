@@ -103,7 +103,7 @@ async function main() {
     // Students: fake demo accounts.
     const users = [
       // key, student_no, first, last, email, system role
-      ['president', '2023-10001', 'Jester Carl SJ.', 'Sumpay', 'jesumpay@my.cspc.edu.ph', 'student'],
+      ['president', '2023-10001', 'Jester Carl SJ.', 'Sumpay', 'jodelatorre@my.cspc.edu.ph', 'student'],
       ['vpInternal', '2023-10002', 'Ralph Joe Francis', 'Abonal', 'raabonal@my.cspc.edu.ph', 'student'],
       ['vpExternal', '2023-10003', 'Jessil', 'Martinez', 'jemartinez@my.cspc.edu.ph', 'student'],
       ['secretary', '2024-10004', 'Ma. Lourdes', 'Tulabot', 'matulabot@my.cspc.edu.ph', 'student'],
@@ -118,10 +118,14 @@ async function main() {
       ['joshua', '2026-10012', 'Joshua', 'Tan', 'joshua.tan@my.cspc.edu.ph', 'student'],
       ['mika', '2025-10013', 'Mika', 'Dela Peña', 'mika.delapena@my.cspc.edu.ph', 'student'],
       ['rafael', '2024-10014', 'Rafael', 'Odicta', 'rafael.odicta@my.cspc.edu.ph', 'student'],
+      // C93a: the demo election's COMELEC (fake CCS students)
+      ['jasmine', '2025-10015', 'Jasmine', 'Obias', 'jasmine.obias@my.cspc.edu.ph', 'student'],
+      ['carlo', '2024-10016', 'Carlo', 'Mendoza', 'carlo.mendoza@my.cspc.edu.ph', 'student'],
+      ['trisha', '2026-10017', 'Trisha', 'Velasco', 'trisha.velasco@my.cspc.edu.ph', 'student'],
       // SASO and the system administrator (C32): FAKE demo accounts, no student number.
       // The superadmin is created ONLY here; no form in the app can create one.
       ['superadmin', null, 'Arnel', 'Bautista', 'superadmin.demo@cspc.edu.ph', 'superadmin'],
-      ['sasoAdmin', null, 'Rosario', 'Villanueva', 'saso.head.demo@cspc.edu.ph', 'saso_admin'],
+      ['sasoAdmin', null, 'Carl Anthony', 'Acbang', 'caacbang@my.cspc.edu.ph', 'saso_admin'],
       ['sasoModerator', null, 'Nor-Ain', 'Pangandaman', 'saso.staff.demo@cspc.edu.ph', 'saso_moderator']
     ];
     // C75: department, program, year level and section of the demo students (fake values)
@@ -130,15 +134,21 @@ async function main() {
       secretary: ['CTDE', 'BPEd', 3, '3A'], treasurer: ['CTHBM', 'BSBA-FM', 3, '3B'], auditor: ['CHS', 'BSN', 3, '3A'],
       pro: ['CTHBM', 'BSTM', 3, '3A'], custodian: ['CEA', 'BSME', 3, '3C'], paolo: ['CCS', 'BSCS', 2, '2A'],
       aisha: ['CCS', 'BSIS', 2, '2B'], liza: ['CAS', 'ABEL', 2, '2A'], joshua: ['CTDE', 'BTVTEd', 1, '1A'],
-      mika: ['CCS', 'BSIT', 2, '2A'], rafael: ['CCS', 'BSIS', 3, '3A']
+      mika: ['CCS', 'BSIT', 2, '2A'], rafael: ['CCS', 'BSIS', 3, '3A'],
+      jasmine: ['CCS', 'BSIT', 3, '3B'], carlo: ['CCS', 'BSCS', 4, '4A'], trisha: ['CCS', 'BLIS', 1, '1A']
     };
+    // C92a: the two demo accounts whose mailboxes the team can open
+    const TWO_STEP_EMAILS = ['caacbang@my.cspc.edu.ph', 'jodelatorre@my.cspc.edu.ph'];
     const ids = {};
     for (const [key, studentNo, first, last, email, role] of users) {
       const [college, program, yearLevel, section] = academic[key] || [null, null, null, null];
       const [result] = await conn.query(
-        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role, college, program, year_level, section)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [studentNo, first, last, email, hash, role, college, program, yearLevel, section]
+        // C92: the demo accounts count as having confirmed their e-mail. C92a: only the accounts with team
+        // members' real e-mails need the e-mailed code; the others sign in with the password only (demo).
+        `INSERT INTO users (student_no, first_name, last_name, email, password_hash, role, college, program, year_level, section,
+                            email_verified_at, two_factor)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)`,
+        [studentNo, first, last, email, hash, role, college, program, yearLevel, section, TWO_STEP_EMAILS.includes(email) ? 1 : 0]
       );
       ids[key] = result.insertId;
     }
@@ -209,6 +219,9 @@ async function main() {
       ['CCS-CSC', 'rafael', 'treasurer', 'active'],
       ['CCS-CSC', 'paolo', 'member', 'active'],       // one student, two organizations
       ['CCS-CSC', 'aisha', 'member', 'pending'],
+      ['CCS-CSC', 'jasmine', 'member', 'active'],
+      ['CCS-CSC', 'carlo', 'member', 'active'],
+      ['CCS-CSC', 'trisha', 'member', 'active'],
       ['CTDE-SC', 'joshua', 'president', 'active']
     ];
     for (const [org, userKey, position, status] of members) {
@@ -218,6 +231,35 @@ async function main() {
         [orgIds[org], ids[userKey], schoolYear, position, status,
           status === 'active' ? ids.sasoAdmin : null, status === 'active' ? dayFromToday(-90) : null]
       );
+    }
+    // C93e: every active member of a student council (college councils and Buhi) is also an SSC member
+    await conn.query(
+      `INSERT IGNORE INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+       SELECT ?, m.user_id, m.school_year, 'member', 'active', ?, ?
+       FROM org_members m JOIN organizations o ON o.id = m.org_id
+       WHERE o.category = 'student_government' AND o.id <> ? AND m.status = 'active'`,
+      [SSC, ids.sasoAdmin, dayFromToday(-90), SSC]
+    );
+
+    // ---------- C93: a demo officer election (CCS-CSC, officers for next school year) ----------
+    // C93d: created by the SASO head and handed to the council a week ago. Published, and voting runs from today for five days, so the demo can vote at once. Candidates and
+    // the COMELEC (named by the SASO head, C93a) are active CCS-CSC members (fake accounts). No votes are seeded.
+    const [ccsElection] = await conn.query(
+      `INSERT INTO elections (org_id, school_year, term_year, voting_starts, voting_ends, status, created_by, handed_over_at)
+       VALUES (?, ?, '2027-2028', ?, ?, 'open', ?, ?)`,
+      [orgIds['CCS-CSC'], schoolYear, dayFromToday(0), dayFromToday(5), ids.sasoAdmin, dayFromToday(-7)]
+    );
+    for (const [userKey, position, platform] of [
+      ['rafael', 'president', 'Open finances: every peso the council spends posted each month.'],
+      ['paolo', 'president', 'More hands-on workshops and a peer tutoring hour every week.'],
+      ['mika', 'vp_internal', 'Faster replies to concerns and one General Assembly every quarter.']
+    ]) {
+      await conn.query('INSERT INTO election_candidates (election_id, user_id, position, platform) VALUES (?, ?, ?, ?)',
+        [ccsElection.insertId, ids[userKey], position, platform]);
+    }
+    for (const userKey of ['jasmine', 'carlo', 'trisha']) {
+      await conn.query('INSERT INTO election_comelec (election_id, user_id, appointed_by) VALUES (?, ?, ?)',
+        [ccsElection.insertId, ids[userKey], ids.sasoAdmin]);
     }
 
     // ---------- campus venues (FR-ACT-02) ----------
@@ -819,7 +861,7 @@ async function main() {
     );
     // C86: the required documents of an on-campus activity (Student Handbook Appendix IV). The Tech Talk has
     // all of them (the SASO head can approve it); the workshop still misses two (SASO sees the gap).
-    const ON_CAMPUS_DOCS = ['permission_to_conduct', 'proposal', 'budget', 'participants', 'program', 'house_rules', 'responsibility_slip'];
+    const ON_CAMPUS_DOCS = ['permission_to_conduct', 'adviser_endorsement', 'proposal', 'budget', 'participants', 'program', 'house_rules', 'responsibility_slip'];
     for (const [title, docs] of [['Tech Talk: Careers in IT', ON_CAMPUS_DOCS], ['Web Development Workshop', ON_CAMPUS_DOCS.slice(0, 5)]]) {
       const [[ev]] = await conn.query('SELECT id FROM events WHERE title = ?', [title]);
       for (const key of docs) {
@@ -989,9 +1031,77 @@ async function main() {
       [ccsConcern.insertId]
     );
 
+    // ---------- DAGI, the help assistant (C90): starter FAQ and tutorials SASO staff can edit ----------
+    // Tutorials: one step per line ("\n" between steps).
+    const dagiEntries = [
+      ['faq', 'How do I join an organization?',
+        'Open Organizations, choose the organization, and press "Join". You can also ask for an officer position there. The organization\'s President approves your request. Councils and college clubs accept only students of their college.',
+        'join, member, membership, apply, sali, sumali, organization, org, club, council', '/orgs'],
+      ['faq', 'Why can I not join an organization of another college?',
+        'College councils and college clubs are only for students of that college (for example, CCS students cannot join a CTHBM club). The SSC is open to every student. Check that your college and program are correct in Settings.',
+        'college, department, cannot, restriction, ccs, cthbm, ctde, program', '/settings'],
+      ['faq', 'How do I register for an event?',
+        'Open the event and press "Save my spot". Registration is open while the event is published, the date has not passed, and there is space. If it is full you can join the waitlist.',
+        'register, event, activity, spot, slot, join, waitlist, attend', '/events'],
+      ['faq', 'What do I need for an off-campus activity or field trip?',
+        'Before you can register for an off-campus, overnight, outreach or field-trip activity, upload two documents on the event page: your parent\'s or guardian\'s signed permit and a medical certificate. Each one can be for that activity only or for the whole semester.',
+        'parent, permit, consent, medical, certificate, med cert, field trip, off-campus, overnight, outreach, waiver', '/events'],
+      ['faq', 'How do I send a concern and follow it up?',
+        'Log in, open Concerns, and fill in the form. You may send it anonymously. You get a reference number (like C-2026-0001); use "Track a concern" with that number to see its status and the response.',
+        'concern, complaint, report, problem, track, reference, anonymous, reklamo', '/concerns'],
+      ['faq', 'I forgot my password. What do I do?',
+        'On the log-in page, choose "Forgot password", enter your school e-mail, and follow the link sent to your inbox. The link works once and for a short time.',
+        'password, forgot, reset, login, log in, account, cannot log in', '/forgot-password'],
+      ['faq', 'How do I change my college, program, year or section?',
+        'Open Settings from your account menu and update your school details. These decide which organizations you can join.',
+        'settings, profile, program, year, section, college, update, change', '/settings'],
+      ['faq', 'Which documents does an activity proposal need?',
+        'Every activity needs the Permission to Conduct form, the adviser\'s signed endorsement, the proposal, the budget, the list of participants, the program, house rules and the Responsibility Acceptance Slip. Off-campus activities also need the CMO 63 form; overnight, outreach and field trips also need the syllabus. SASO approves only when every document is uploaded.',
+        'proposal, documents, requirements, activity, permit to conduct, adviser, cmo, syllabus, approval', '/manage/events'],
+      ['faq', 'How many days before the activity should we send the proposal?',
+        'The Student Handbook asks for at least 5 days for on-campus activities, 10 days for off-campus and overnight activities, and 15 days for outreach and field trips. A late proposal is still accepted, but SASO sees that it was filed late.',
+        'deadline, days, before, late, filing, how early, proposal, submit', '/manage/events'],
+      ['faq', 'Can we hold an activity during exams?',
+        'No. Activities cannot be held during major examinations or in the week before them. The event form refuses those dates; see the Calendar for the exam weeks SASO entered.',
+        'exam, exams, midterm, midterms, finals, blackout, during, event during, activity during, schedule, date, not allowed', '/calendar'],
+      ['faq', 'Why can our organization not send a proposal to SASO?',
+        'Only organizations accredited for this school year can send activity proposals to SASO. The President should finish and send the accreditation first (Manage > Accreditation).',
+        'accredited, accreditation, not accredited, cannot send, proposal, blocked, saso', '/manage/accreditation'],
+      ['faq', 'What happens after an off-campus activity?',
+        'Within 5 days, file the post-activity report (what happened and how many attended). The President also files a short safety report: "no incident", or what happened and what was done.',
+        'after, report, post-activity, accomplishment, safety, incident, completed', '/manage/events'],
+      ['tutorial', 'Tutorial: accreditation step by step',
+        'The President opens Manage > Accreditation and starts this school year\'s application.\nEvery officer uploads the required documents (PDF, JPG or PNG).\nThe President checks the list and presses "Send to SASO".\nSASO staff review it; if something is missing it comes back with remarks.\nFix it, send it again, and wait for the SASO head\'s approval.',
+        'accreditation, accredited, accredit, get accredited, how to, steps, tutorial, documents, renew, guide', '/manage/accreditation'],
+      ['tutorial', 'Tutorial: from activity proposal to approval',
+        'The PRO or President creates the activity in Manage > Events and picks the kind of activity.\nOfficers upload every required document on the activity page.\nThe PRO submits it; the VP for Internal Affairs or the President approves it and sends it to SASO.\nSASO staff review it; the SASO head approves it, and it is published.\nAfter the activity, file the post-activity report (and the safety report for off-campus activities).',
+        'proposal, activity, event, how to, steps, tutorial, approval, guide, create', '/manage/events'],
+      ['tutorial', 'Tutorial: joining a field trip',
+        'Open the field trip in Events.\nUnder "Before you register", upload your parent\'s signed permit.\nUpload your medical certificate.\nPress "Save my spot".\nCome on the day and enter the attendance code the officers show.',
+        'field trip, how to, steps, tutorial, register, permit, medical, join', '/events'],
+      ['tutorial', 'Tutorial: creating your account',
+        'Press "Register" at the top of the page.\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nYour request to join your college council is sent for you (you may ask for an officer position), then finish and log in.',
+        'register, account, sign up, create account, new student, how to, tutorial', '/register']
+    ];
+    // C93: elections
+    dagiEntries.push(
+      ['faq', 'How do I vote in my organization\'s election?',
+        'Open your Dashboard: an open election shows "Vote now". Choose one candidate (or Abstain) for each position, tick the box and press "Cast my vote". Only active members vote, once. The election appears when voting starts. Your ballot is secret: only the number of votes is kept. The count is valid when at least 50% + 1 of the members vote.',
+        'vote, voting, election, ballot, candidate, elect, officers, poll', '/elections'],
+      ['tutorial', 'Tutorial: running an officer election (President or Governor)',
+        'Students file their candidacy with SASO.\nThe SASO head creates the election and sets the voting dates (about three weeks before the school year ends). You see nothing until the SASO head hands it to your council; you get a notification.\nOpen Elections in your officer menu (President or Secretary) and enter each candidate SASO approved, with their student number.\nWait for the SASO head to name the 3 COMELEC members.\nThe SASO head checks it and publishes it (until then nobody else sees it); members see it when voting starts.\nAfter voting ends (valid with 50% + 1 turnout), the COMELEC certifies the count and the SASO head proclaims the winners.\nThe winners take office when SASO starts the new school year, after graduation.',
+        'election, run, candidates, ballot, how to, tutorial, governor, president, proclaim', '/manage/elections']
+    );
+    for (const [kind, question, answer, keywords, link] of dagiEntries) {
+      await conn.query(
+        'INSERT INTO dagi_faqs (kind, question, answer, keywords, link, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+        [kind, question, answer, keywords, link, ids.sasoModerator]
+      );
+    }
+
     console.log(`Seed complete: ${users.length} users, ${organizations.length} organizations, ${members.length} memberships.`);
     console.log(`Pending SSC membership request: Liza Ramos (id ${liza}).`);
-    console.log('SASO demo logins: saso.head.demo@cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');
+    console.log('SASO demo logins: caacbang@my.cspc.edu.ph (admin), saso.staff.demo@cspc.edu.ph (moderator);');
     console.log('system administrator: superadmin.demo@cspc.edu.ph.');
     console.log(`Office code for check-in: ${officeCode} (the President can regenerate it).`);
     console.log('All demo accounts use the SEED_PASSWORD from .env.');

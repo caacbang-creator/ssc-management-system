@@ -7,7 +7,7 @@ system is acceptable. This is different from our own testing (`docs/test-cases.m
 | Role | Who (to be arranged by the team) | Account to use |
 |---|---|---|
 | SASO staff | a SASO staff member | `saso.staff.demo@cspc.edu.ph` |
-| SASO head | the SASO head or a delegate | `saso.head.demo@cspc.edu.ph` |
+| SASO head | the SASO head or a delegate | `caacbang@my.cspc.edu.ph` |
 | Organization President | the President of a real organization (not one of us) | `mika.delapena@my.cspc.edu.ph` |
 | Organization officer | a treasurer or PRO of a real organization | `rafael.odicta@my.cspc.edu.ph` |
 | Student | 2–3 students who are not in the team | they register themselves with a test e-mail |

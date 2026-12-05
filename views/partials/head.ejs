@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/css/style.css">
   <%# Add <link rel="icon" type="image/png" href="/img/favicon.png"> here once a small favicon.png exists %>
 </head>
-<body>
+<%# C95: data-auto-refresh = this page reloads itself every 60 s (public/js/app.js); never with form errors %>
+<body<% if (locals.autoRefresh && !(locals.errors && locals.errors.length)) { %> data-auto-refresh="60"<% } %>>
   <%- include('intro') %>
   <a class="skip-link" href="#main">Skip to main content</a>

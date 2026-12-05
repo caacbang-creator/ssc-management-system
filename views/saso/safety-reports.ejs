@@ -1,0 +1,67 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C89a: safety reports after off-campus, overnight, outreach and field-trip activities %>
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">After the activity &middot; Student Handbook ch. 6</p>
+      <h1>Safety reports</h1>
+      <p class="page-lead">After every off-campus activity the organization's President reports whether anything happened. Incidents are listed first.</p>
+    </div>
+  </div>
+
+  <nav class="filter-links" aria-label="Which reports">
+    <a href="/saso/safety-reports"<% if (show === 'filed') { %> aria-current="page"<% } %>>Filed</a>
+    <a href="/saso/safety-reports?show=missing"<% if (show === 'missing') { %> aria-current="page"<% } %>>Still missing</a>
+  </nav>
+
+  <% if (show === 'filed') { %>
+    <% if (filed.length === 0) { %>
+      <div class="card empty-state"><p>No safety reports filed yet.</p></div>
+    <% } else { %>
+      <ul class="doc-list card">
+        <% filed.forEach((s) => { %>
+          <li class="doc-row">
+            <div class="doc-head">
+              <span class="doc-name"><a href="/saso/reviews/events/<%= s.event_id %>"><%= s.title %></a> <span class="meta">&middot; <%= s.org_acronym %> &middot; <%= formatDate(s.event_date) %></span></span>
+              <span class="doc-tag doc-tag-<%= s.outcome === 'incident' ? 'missing' : 'uploaded' %>"><%= outcomes[s.outcome] %></span>
+            </div>
+            <% if (s.outcome === 'incident') { %>
+              <dl class="details">
+                <dt>What happened</dt><dd class="keep-lines"><%= s.details %></dd>
+                <dt>What was done</dt><dd class="keep-lines"><%= s.actions_taken %></dd>
+              </dl>
+            <% } %>
+            <p class="meta">Filed by <%= s.filed_by_name || 'an officer' %>, <%= formatDate(s.filed_at) %></p>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  <% } else { %>
+    <% if (missing.length === 0) { %>
+      <div class="card empty-state"><p>Every off-campus activity that has taken place has a safety report.</p></div>
+    <% } else { %>
+      <div class="card table-wrap">
+        <table>
+          <caption class="visually-hidden">Activities still missing a safety report</caption>
+          <thead><tr><th scope="col">Activity</th><th scope="col">Organization</th><th scope="col">Kind</th><th scope="col">Held</th><th scope="col" class="num">Days since</th></tr></thead>
+          <tbody>
+            <% missing.forEach((m) => { %>
+              <tr>
+                <td><a href="/saso/reviews/events/<%= m.event_id %>"><%= m.title %></a></td>
+                <td><%= m.org_acronym %></td>
+                <td><%= activityTypes[m.activity_type].label %></td>
+                <td><%= formatDate(m.event_date) %></td>
+                <td class="num"><%= m.days_since %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</main>
+
+<%- include('../partials/foot') %>

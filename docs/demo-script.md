@@ -11,7 +11,7 @@
 |---|---|---|
 | Normal window | Not logged in | John Louis |
 | Incognito window | Student: `paolo.reyes@my.cspc.edu.ph` | Alby, then Carl |
-| Second browser | President: `jesumpay@my.cspc.edu.ph` | Carl |
+| Second browser | President: `jodelatorre@my.cspc.edu.ph` | Carl |
 
 Password for every account: the `SEED_PASSWORD` in `.env`. Never show `.env` on screen.
 

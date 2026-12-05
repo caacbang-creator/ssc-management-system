@@ -1,0 +1,48 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%# Add or edit what DAGI knows (C90) %>
+<main id="main" class="container container-narrow">
+  <a class="back-link" href="/saso/dagi?tab=faq"><span aria-hidden="true">&larr;</span> DAGI FAQ and tutorials</a>
+  <h1><%= isNew ? 'New FAQ or tutorial' : 'Edit DAGI entry' %></h1>
+
+  <div class="card">
+    <%- include('../../partials/form-errors') %>
+    <form method="post" action="<%= isNew ? '/saso/dagi/faqs' : `/saso/dagi/faqs/${entry.id}` %>" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <fieldset class="form-field choice-group">
+        <legend>Kind</legend>
+        <div class="form-check">
+          <input type="radio" id="kind-faq" name="kind" value="faq"<% if (entry.kind !== 'tutorial') { %> checked<% } %>>
+          <label for="kind-faq">FAQ: a short answer</label>
+        </div>
+        <div class="form-check">
+          <input type="radio" id="kind-tutorial" name="kind" value="tutorial"<% if (entry.kind === 'tutorial') { %> checked<% } %>>
+          <label for="kind-tutorial">Tutorial: numbered steps</label>
+        </div>
+      </fieldset>
+      <div class="form-field">
+        <label for="question">Question or tutorial title</label>
+        <input type="text" id="question" name="question" maxlength="200" value="<%= entry.question || '' %>" required>
+      </div>
+      <div class="form-field">
+        <label for="answer">Answer</label>
+        <textarea id="answer" name="answer" rows="8" maxlength="3000" aria-describedby="answer-hint" required><%= entry.answer || '' %></textarea>
+        <p class="hint" id="answer-hint">For a tutorial, write one step on each line.</p>
+      </div>
+      <div class="form-field">
+        <label for="keywords">Keywords</label>
+        <input type="text" id="keywords" name="keywords" maxlength="300" value="<%= entry.keywords || '' %>" aria-describedby="keywords-hint">
+        <p class="hint" id="keywords-hint">Other words students may use, separated by commas, e.g. "join, member, sali, club". DAGI matches these first.</p>
+      </div>
+      <div class="form-field">
+        <label for="link">Page to open <span class="muted">(optional)</span></label>
+        <input type="text" id="link" name="link" maxlength="200" value="<%= entry.link || '' %>" placeholder="/events" aria-describedby="link-hint">
+        <p class="hint" id="link-hint">A page of this system, starting with "/". DAGI shows a "Take me there" link.</p>
+      </div>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+  </div>
+</main>
+
+<%- include('../../partials/foot') %>

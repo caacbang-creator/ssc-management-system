@@ -1,6 +1,6 @@
 // F2 features (C42): password reset, attendance + certificate, evaluations.
 const crypto = require('crypto');
-const { pool, visitor, login, post, one, resetDatabase } = require('./helpers');
+const { pool, visitor, login, post, one, resetDatabase, enterCode } = require('./helpers');
 
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
@@ -40,7 +40,7 @@ describe('password reset (FR-ACC-02)', () => {
     expect((await post(a, `/reset-password/${token}`, { password: 'another-pass-1', confirmPassword: 'another-pass-1' })).status).toBe(410);
     const fresh = await visitor();
     const relog = await post(fresh, '/login', { email: 'aisha.mamalinta@my.cspc.edu.ph', password: 'reset-pass-123' });
-    expect(relog.headers.location).toBe('/dashboard');
+    expect(relog.headers.location).toBe('/dashboard');   // C92a: a demo account, two-step off
   });
   it('an expired code does not work', async () => {
     const token = crypto.randomBytes(32).toString('hex');

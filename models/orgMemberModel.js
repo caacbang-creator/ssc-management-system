@@ -64,6 +64,46 @@ async function requestJoin(orgId, userId, schoolYear, requestedPosition = null) 
   return result.insertId;
 }
 
+// C93e: signing up makes the student an ACTIVE member of their college council at once (no approval),
+// and so of the SSC too. An officer position they asked for stays on the row as requested_position:
+// the council's President decides it on the Members page.
+async function joinAtSignUp(orgId, userId, schoolYear, requestedPosition = null) {
+  await pool.query(
+    `INSERT INTO org_members (org_id, user_id, school_year, position, requested_position, status, decided_at)
+     VALUES (?, ?, ?, 'member', ?, 'active', NOW())`,
+    [orgId, userId, schoolYear, requestedPosition]
+  );
+  await alsoJoinSsc(pool, orgId, [userId], schoolYear, null);
+}
+
+// C93e: an ACTIVE plain member (e.g. of the SSC through their council) asks for an officer position.
+// Only when no request is open; the President decides it on the Members page (setPosition clears it).
+async function askPosition(orgId, userId, schoolYear, requestedPosition) {
+  const [result] = await pool.query(
+    `UPDATE org_members SET requested_position = ?
+     WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'active' AND position = 'member'
+       AND requested_position IS NULL`,
+    [requestedPosition, orgId, userId, schoolYear]
+  );
+  return result.affectedRows;
+}
+
+// C93e: every active member of a student council (each college council and the Buhi Campus council) is
+// also a member of the SSC. Called wherever a council membership becomes active; db is the pool or a
+// connection inside a transaction. A row they already have in the SSC this year becomes active and keeps
+// its position (UNIQUE (org_id, user_id, school_year) + ON DUPLICATE KEY UPDATE).
+async function alsoJoinSsc(db, orgId, userIds, schoolYear, deciderId) {
+  if (orgId === SSC_ORG_ID || userIds.length === 0) return;
+  const [[org]] = await db.query('SELECT category FROM organizations WHERE id = ?', [orgId]);
+  if (!org || org.category !== 'student_government') return;
+  await db.query(
+    `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+     SELECT ?, u.id, ?, 'member', 'active', ?, NOW() FROM users u WHERE u.id IN (?) AND u.role = 'student'
+     ON DUPLICATE KEY UPDATE status = 'active'`,
+    [SSC_ORG_ID, schoolYear, deciderId, userIds]
+  );
+}
+
 // The organization President's member list. Every query below has org_id in its WHERE,
 // so a member id from another organization matches nothing (404).
 async function listForOrg(orgId, schoolYear) {
@@ -100,6 +140,10 @@ async function decide(orgId, memberId, status, deciderId, position = 'member') {
      WHERE id = ? AND org_id = ? AND status = 'pending' AND ? <> 'president'`,
     [status, position, deciderId, memberId, orgId, position]
   );
+  if (result.affectedRows === 1 && status === 'active') {
+    const [[row]] = await pool.query('SELECT user_id, school_year FROM org_members WHERE id = ?', [memberId]);
+    await alsoJoinSsc(pool, orgId, [row.user_id], row.school_year, deciderId);
+  }
   return result.affectedRows;
 }
 
@@ -107,7 +151,7 @@ async function decide(orgId, memberId, status, deciderId, position = 'member') {
 // 'president' (that is the SASO admin's job), so a President cannot demote themselves by mistake.
 async function setPosition(orgId, memberId, position) {
   const [result] = await pool.query(
-    `UPDATE org_members SET position = ?
+    `UPDATE org_members SET position = ?, requested_position = NULL
      WHERE id = ? AND org_id = ? AND status = 'active' AND position <> 'president' AND ? <> 'president'`,
     [position, memberId, orgId, position]
   );
@@ -162,6 +206,8 @@ async function carryOver(orgId, fromYear, toYear, deciderId) {
      WHERE m.org_id = ? AND m.school_year = ? AND m.status = 'active' AND u.is_active = 1`,
     [toYear, deciderId, orgId, fromYear]
   );
+  const [rows] = await pool.query("SELECT user_id FROM org_members WHERE org_id = ? AND school_year = ? AND status = 'active'", [orgId, toYear]);
+  await alsoJoinSsc(pool, orgId, rows.map((r) => r.user_id), toYear, deciderId);
   return result.affectedRows;
 }
 
@@ -210,6 +256,7 @@ async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
     if (added) result.added.push({ studentNo: user.student_no, userId: user.id });
     else result.already.push(user.student_no);
   }
+  await alsoJoinSsc(pool, orgId, result.added.map((a) => a.userId), schoolYear, deciderId);
   return result;
 }
 
@@ -264,6 +311,7 @@ async function setPresident(conn, orgId, userId, schoolYear, deciderId) {
      ON DUPLICATE KEY UPDATE position = 'president', status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
     [orgId, userId, schoolYear, deciderId]
   );
+  await alsoJoinSsc(conn, orgId, [userId], schoolYear, deciderId);
 }
 
 // C81: SASO enters an organization's newly elected officers for one school year, all in ONE
@@ -271,33 +319,39 @@ async function setPresident(conn, orgId, userId, schoolYear, deciderId) {
 // Each position has one holder: whoever held it that year becomes a member. The President goes first,
 // so an old President named to another position keeps that new position.
 async function setOfficers(orgId, schoolYear, officers, deciderId) {
-  const ordered = [...officers].sort((a, b) => (a.position === 'president' ? -1 : 0) - (b.position === 'president' ? -1 : 0));
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    for (const { position, userId } of ordered) {
-      if (position === 'president') {
-        await setPresident(conn, orgId, userId, schoolYear, deciderId);
-        continue;
-      }
-      await conn.query(
-        `UPDATE org_members SET position = 'member'
-         WHERE org_id = ? AND school_year = ? AND position = ? AND user_id <> ?`,
-        [orgId, schoolYear, position, userId]
-      );
-      await conn.query(
-        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
-         VALUES (?, ?, ?, ?, 'active', ?, NOW())
-         ON DUPLICATE KEY UPDATE position = VALUES(position), status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
-        [orgId, userId, schoolYear, position, deciderId]
-      );
-    }
+    await writeOfficers(conn, orgId, schoolYear, officers, deciderId);
     await conn.commit();
   } catch (err) {
     await conn.rollback();
     throw err;
   } finally {
     conn.release();
+  }
+}
+
+// The writes of setOfficers on a connection that is already in a transaction. C93: proclaiming an
+// election uses it, so the winners and the election's new status are saved together or not at all.
+async function writeOfficers(conn, orgId, schoolYear, officers, deciderId) {
+  const ordered = [...officers].sort((a, b) => (a.position === 'president' ? -1 : 0) - (b.position === 'president' ? -1 : 0));
+  for (const { position, userId } of ordered) {
+    if (position === 'president') {
+      await setPresident(conn, orgId, userId, schoolYear, deciderId);
+      continue;
+    }
+    await conn.query(
+      `UPDATE org_members SET position = 'member'
+       WHERE org_id = ? AND school_year = ? AND position = ? AND user_id <> ?`,
+      [orgId, schoolYear, position, userId]
+    );
+    await conn.query(
+      `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
+       VALUES (?, ?, ?, ?, 'active', ?, NOW())
+       ON DUPLICATE KEY UPDATE position = VALUES(position), status = 'active', decided_by = VALUES(decided_by), decided_at = NOW()`,
+      [orgId, userId, schoolYear, position, deciderId]
+    );
   }
 }
 
@@ -357,6 +411,10 @@ async function findSscOfficer(userId) {
 }
 
 module.exports = {
+  joinAtSignUp,
+  askPosition,
+  alsoJoinSsc,
+  writeOfficers,
   setPresident,
   setOfficers,
   listOfficersForYear,

@@ -178,7 +178,7 @@
                     <details class="doc-upload-box"<% if (!item.doc || failed) { %> open<% } %>>
                       <summary><%= item.doc ? 'Replace' : 'Upload' %><span class="visually-hidden"> <%= item.label.toLowerCase() %></span></summary>
                       <% if (failed) { %><%- include('../partials/form-errors', { errors: docErrors.errors }) %><% } %>
-                      <form method="post" action="/events/<%= event.id %>/documents/<%= item.slug %>" enctype="multipart/form-data" novalidate>
+                      <form method="post" action="/events/<%= event.id %>/documents/<%= item.slug %>#before-you-register" enctype="multipart/form-data">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <fieldset class="form-field choice-group">
                           <legend>It covers</legend>

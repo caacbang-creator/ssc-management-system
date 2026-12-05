@@ -18,6 +18,7 @@ const { requireRole } = require('../middleware/auth');
 const eventDocumentModel = require('../models/eventDocumentModel');   // C86
 const participantDocumentModel = require('../models/participantDocumentModel');   // C87, C87b
 const accreditationModel = require('../models/accreditationModel'); // C88a
+const safetyReportModel = require('../models/safetyReportModel');   // C89a
 const { sendParticipantDocument } = require('./events');
 const { sendEventDocument } = require('./manageEvents');
 const router = express.Router();
@@ -81,6 +82,8 @@ async function renderShow(req, res, httpStatus, kind, loaded, oldRemarks, errors
         new Date(loaded.record.event_date).toISOString().slice(0, 10), new Date(loaded.record.sent_to_saso_at).toISOString().slice(0, 10))
       : null,
     // C87 / C87b: once the activity is open, SASO sees each registrant's permit and medical certificate
+    safetyReport: kind === 'events' ? await safetyReportModel.findForEvent(loaded.record.id) : null,
+    safetyOutcomes: safetyReportModel.OUTCOMES,
     studentDocList: kind === 'events' && ['published', 'completed'].includes(loaded.record.status)
       && eventDocumentModel.needsParticipantDocs(loaded.record.activity_type)
       ? await participantDocumentModel.listForRegistrants(loaded.record.id, loaded.record.event_date) : null,

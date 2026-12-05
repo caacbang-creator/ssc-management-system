@@ -10,6 +10,14 @@ CREATE DATABASE IF NOT EXISTS ssc_db
 USE ssc_db;
 
 -- Drop children before parents so foreign keys do not block the drop
+DROP TABLE IF EXISTS election_comelec;
+DROP TABLE IF EXISTS election_voters;
+DROP TABLE IF EXISTS election_candidates;
+DROP TABLE IF EXISTS elections;
+DROP TABLE IF EXISTS user_devices;
+DROP TABLE IF EXISTS dagi_questions;
+DROP TABLE IF EXISTS dagi_faqs;
+DROP TABLE IF EXISTS event_safety_reports;
 DROP TABLE IF EXISTS participant_documents;
 DROP TABLE IF EXISTS event_documents;
 DROP TABLE IF EXISTS exam_periods;
@@ -87,6 +95,13 @@ CREATE TABLE users (
   program VARCHAR(12) NULL,
   year_level TINYINT UNSIGNED NULL,
   section VARCHAR(10) NULL,
+  -- C92: set when the person first enters an e-mailed sign-in code (proves they own the mailbox)
+  email_verified_at DATETIME NULL,
+  -- C92: the superadmin may let one account sign in WITHOUT the e-mailed code until this time
+  -- (when e-mail is failing). Cleared when it is used.
+  login_bypass_until DATETIME NULL,
+  -- C92a: 1 = signing in needs the e-mailed code (every new account); 0 = password only (demo accounts)
+  two_factor TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_users_student_no (student_no),
@@ -879,7 +894,7 @@ CREATE TABLE accreditation_deadlines (
 -- even when two hourly runs overlap.
 CREATE TABLE reminder_log (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  kind VARCHAR(40) NOT NULL,               -- 'accreditation_deadline', 'document_expiry'
+  kind VARCHAR(40) NOT NULL,               -- 'accreditation_deadline', 'document_expiry', C89c: 'proposal_filing', 'activity_report', 'safety_report', 'exam_blackout'
   ref VARCHAR(60) NOT NULL,                -- what it was about, e.g. '2026-2027:7' or '15:2027-01-31'
   user_id INT UNSIGNED NOT NULL,
   sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -945,6 +960,23 @@ CREATE TABLE sessions (
 -- notifications (FR-NOT-01/02, F1): the in-app inbox. One row per message to one user.
 -- Rows are written by notify.js when something happens to the user's own submission or request.
 -- message is short text built by the app (never another user's private data); link is a local path.
+-- ---------------------------------------------------------------
+-- user_devices (C92): the browsers a person signed in with, for the "new sign-in" alert and the list on
+-- My profile. The browser keeps a random id in a cookie; only its SHA-256 HASH is stored here, with a
+-- short label such as "Chrome on Windows". No IP address, no full user-agent string.
+-- ---------------------------------------------------------------
+CREATE TABLE user_devices (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  device_hash CHAR(64) NOT NULL,
+  label VARCHAR(60) NOT NULL,
+  first_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_user_devices (user_id, device_hash),
+  CONSTRAINT fk_user_devices_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE notifications (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
@@ -1211,4 +1243,131 @@ CREATE TABLE participant_documents (
   INDEX idx_participant_documents_term (user_id, doc_kind, school_year, semester),
   CONSTRAINT fk_participant_documents_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_participant_documents_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- event_safety_reports (C89a, Student Handbook ch. 6: the organization and its adviser answer for the
+-- students' safety): after an off-campus, overnight, outreach or field-trip activity the President
+-- files one report: no incident, or what happened and what was done. Final once filed.
+-- ---------------------------------------------------------------
+CREATE TABLE event_safety_reports (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_id INT UNSIGNED NOT NULL,
+  outcome ENUM('no_incident', 'incident') NOT NULL,
+  details TEXT NULL,                       -- required when outcome = 'incident'
+  actions_taken TEXT NULL,                 -- required when outcome = 'incident'
+  filed_by INT UNSIGNED NULL,
+  filed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_event_safety_reports (event_id),
+  CONSTRAINT fk_event_safety_reports_event FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE,
+  CONSTRAINT fk_event_safety_reports_user FOREIGN KEY (filed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- dagi_faqs (C90): what DAGI, the help assistant, knows. SASO staff write every entry; DAGI matches the
+-- words of a question against question + keywords and shows the staff-written answer.
+--   kind 'faq' = a short answer; 'tutorial' = numbered steps (one step per line).
+-- ---------------------------------------------------------------
+CREATE TABLE dagi_faqs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind ENUM('faq', 'tutorial') NOT NULL DEFAULT 'faq',
+  question VARCHAR(200) NOT NULL,
+  answer TEXT NOT NULL,
+  keywords VARCHAR(300) NOT NULL DEFAULT '',   -- extra words that should find this entry, comma-separated
+  link VARCHAR(200) NULL,                      -- a page of this system to open, e.g. /organizations
+  updated_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_dagi_faqs_user FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- dagi_questions (C90): questions DAGI could not answer, passed to SASO staff (login required).
+-- ---------------------------------------------------------------
+CREATE TABLE dagi_questions (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  question VARCHAR(500) NOT NULL,
+  status ENUM('open', 'answered') NOT NULL DEFAULT 'open',
+  reply TEXT NULL,
+  answered_by INT UNSIGNED NULL,
+  answered_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_dagi_questions_status (status, created_at),
+  INDEX idx_dagi_questions_user (user_id),
+  CONSTRAINT fk_dagi_questions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_dagi_questions_staff FOREIGN KEY (answered_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- elections (C93): an organization elects NEXT school year's officers near the end of this one.
+-- C93d: the SASO head creates it (draft, seen by nobody else), hands it to the council
+-- (handed_over_at) so the President or Secretary enters the candidates, publishes it (open), members
+-- vote between the two dates, and the SASO head proclaims the winners (proclaimed). The winners are saved as officers of
+-- term_year (C81), so they take office only when SASO starts that school year, after graduation.
+-- ---------------------------------------------------------------
+CREATE TABLE elections (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  school_year CHAR(9) NOT NULL,            -- the year it is held in: its active members vote
+  term_year CHAR(9) NOT NULL,              -- the year the winners serve (the next one)
+  voting_starts DATE NOT NULL,
+  voting_ends DATE NOT NULL,
+  status ENUM('draft', 'open', 'proclaimed') NOT NULL DEFAULT 'draft',
+  created_by INT UNSIGNED NOT NULL,
+  handed_over_at DATETIME NULL,           -- C93d: when the SASO head let the council enter candidates
+  certified_by INT UNSIGNED NULL,         -- the COMELEC member who certified the count
+  certified_at DATETIME NULL,
+  proclaimed_by INT UNSIGNED NULL,
+  proclaimed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_elections_term (org_id, term_year),   -- one election per organization per term
+  INDEX idx_elections_status (status, voting_ends),
+  CONSTRAINT chk_elections_dates CHECK (voting_ends >= voting_starts),
+  CONSTRAINT fk_elections_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_elections_creator FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_elections_certifier FOREIGN KEY (certified_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_elections_proclaimer FOREIGN KEY (proclaimed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- election_candidates (C93): one row per candidate. votes is only a COUNT: the ballot itself is never
+-- stored, so nobody (not even with database access) can see who voted for whom (secret ballot).
+CREATE TABLE election_candidates (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  election_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  position ENUM('president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor') NOT NULL,
+  platform VARCHAR(300) NULL,              -- a short statement shown on the ballot
+  photo_path VARCHAR(255) NULL,            -- C93c: photo on the ballot so members recognize the candidate
+  votes INT UNSIGNED NOT NULL DEFAULT 0,
+  is_winner TINYINT(1) NOT NULL DEFAULT 0, -- set when SASO proclaims
+  UNIQUE KEY uq_election_candidates (election_id, user_id),   -- one position per candidate
+  INDEX idx_election_candidates_position (election_id, position),
+  CONSTRAINT fk_election_candidates_election FOREIGN KEY (election_id) REFERENCES elections (id) ON DELETE CASCADE,
+  CONSTRAINT fk_election_candidates_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- election_voters (C93): WHO voted (for the turnout and to refuse a second ballot), never for whom.
+-- The primary key is the final check against voting twice.
+CREATE TABLE election_voters (
+  election_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  voted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (election_id, user_id),
+  CONSTRAINT fk_election_voters_election FOREIGN KEY (election_id) REFERENCES elections (id) ON DELETE CASCADE,
+  CONSTRAINT fk_election_voters_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- election_comelec (C93a): the 3 COMELEC members the SASO head names for one election: active members
+-- of that organization who are not candidates. They watch the turnout and certify the count.
+CREATE TABLE election_comelec (
+  election_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  appointed_by INT UNSIGNED NULL,
+  appointed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (election_id, user_id),
+  CONSTRAINT fk_election_comelec_election FOREIGN KEY (election_id) REFERENCES elections (id) ON DELETE CASCADE,
+  CONSTRAINT fk_election_comelec_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_election_comelec_saso FOREIGN KEY (appointed_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -6,6 +6,7 @@ const bcrypt = require('bcrypt');
 const userModel = require('../models/userModel');
 const auditModel = require('../models/auditModel');
 const { destroyUserSessions } = require('../models/sessionModel');
+const { passwordProblems } = require('../passwordRules');   // C92 item 5
 
 const router = express.Router();
 const OFFICE_ROLES = ['saso_moderator', 'saso_admin', 'superadmin'];
@@ -19,6 +20,7 @@ function parseId(value) {
 }
 
 const STUDENT_LIST_SIZE = 100;
+const BYPASS_MINUTES = 30;   // C92: how long a "sign in once without a code" allowance lasts
 
 function notFound(res) {
   return res.status(404).render('errors/404', { title: 'Page not found' });
@@ -30,7 +32,8 @@ router.get('/accounts', async (req, res, next) => {
     const staff = await userModel.listStaff();
     // C79: without a search, the newest student accounts are listed, each with its Lock button
     const results = q ? await userModel.search(q) : await userModel.listStudents(STUDENT_LIST_SIZE);
-    res.render('admin/accounts', { title: 'Accounts', staff, results, q, roles: OFFICE_ROLES, listSize: STUDENT_LIST_SIZE });
+    const security = await auditModel.securitySummary();   // C92 item 7: the last 24 hours
+    res.render('admin/accounts', { title: 'Accounts', staff, results, q, roles: OFFICE_ROLES, listSize: STUDENT_LIST_SIZE, security, bypassMinutes: BYPASS_MINUTES });
   } catch (err) {
     next(err);
   }
@@ -57,7 +60,7 @@ router.post('/accounts', async (req, res, next) => {
     if (old.lastName === '' || old.lastName.length > 60) errors.push('Last name is required (up to 60 characters).');
     if (old.email.length > 120 || !STAFF_EMAIL_PATTERN.test(old.email)) errors.push('Use a CSPC staff e-mail ending in @cspc.edu.ph.');
     if (!OFFICE_ROLES.includes(old.role)) errors.push('Choose a role from the list.');
-    if (password.length < 8 || password.length > 72) errors.push('The first password must be 8 to 72 characters.');
+    errors.push(...passwordProblems(password, { email: old.email }));   // C92 item 5
     if (password !== confirmPassword) errors.push('The two passwords do not match.');
     if (errors.length === 0 && await userModel.emailExists(old.email)) errors.push('An account with this e-mail already exists.');
     if (errors.length > 0) return renderNew(res, 422, old, errors);
@@ -130,14 +133,42 @@ async function setActive(req, res, next, active) {
   }
 }
 
+// C92: when e-mail is failing, let ONE account sign in once without the e-mailed code (for 30 minutes).
+// The allowance is used up by that sign-in (userModel.useLoginBypass) and both steps are in the audit log.
+router.post('/accounts/:id/allow-login', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const target = id ? await userModel.findAnyById(id) : null;
+    if (!target) return notFound(res);
+    const back = String(req.body.q ?? '').trim().slice(0, 80);
+    const backUrl = back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts';
+    if (target.id === req.user.id || (await userModel.allowLoginWithoutCode(id, BYPASS_MINUTES)) === 0) {
+      req.session.flash = { type: 'error', message: 'Not changed: only another active account can be allowed.' };
+      return res.redirect(303, backUrl);
+    }
+    await auditModel.record(req, 'auth.bypass_granted', { targetType: 'user', targetId: id, details: `${BYPASS_MINUTES} minutes` });
+    req.session.flash = {
+      type: 'success',
+      message: `${target.first_name} ${target.last_name} can sign in once without a code in the next ${BYPASS_MINUTES} minutes. Tell them in person or by phone.`
+    };
+    res.redirect(303, backUrl);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/accounts/:id/lock', (req, res, next) => setActive(req, res, next, false));
 router.post('/accounts/:id/unlock', (req, res, next) => setActive(req, res, next, true));
+
+// C92 item 7: ?type=security shows only sign-in and security events (allow-listed, never part of the SQL)
+const AUDIT_FILTERS = { all: '', security: ['auth.', 'security.'] };
 
 router.get('/audit', async (req, res, next) => {
   try {
     const page = /^[1-9]\d{0,4}$/.test(req.query.page) ? Number(req.query.page) : 1;
-    const { rows, hasNext } = await auditModel.list('', page, PAGE_SIZE);
-    res.render('audit/index', { title: 'Audit log', rows, page, hasNext, base: '/admin/audit' });
+    const type = Object.hasOwn(AUDIT_FILTERS, req.query.type) ? req.query.type : 'all';
+    const { rows, hasNext } = await auditModel.list(AUDIT_FILTERS[type], page, PAGE_SIZE);
+    res.render('audit/index', { title: 'Audit log', rows, page, hasNext, base: '/admin/audit', type, filters: true });
   } catch (err) {
     next(err);
   }

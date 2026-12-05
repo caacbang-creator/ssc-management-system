@@ -1,0 +1,82 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%# C93, C93a, C93d: every organization's election this school year. Drafts only for the SASO head, who creates them,
+    hands them to the council for the candidates, names the COMELEC and publishes (C93b). %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO &middot; school year <%= schoolYearOf() %></p>
+      <h1>Officer elections</h1>
+    </div>
+  </div>
+  <p class="muted">Organizations elect next year's officers about three weeks before the school year ends. The SASO head creates the election
+    (nobody else sees it), and hands it to the council once SASO has approved the candidates' filings; the council's President or Secretary
+    enters them. The SASO head names a COMELEC of 3 for each election and publishes it. After voting
+    (valid with 50% + 1 turnout) the COMELEC certifies the count and the SASO head proclaims the winners, who take office when the
+    next school year starts.</p>
+
+  <%- include('../../partials/form-errors') %>
+
+  <% if (isAdmin) { %>
+    <details class="card new-election"<% if (errors.length > 0) { %> open<% } %>>
+      <summary class="btn btn-primary">New election</summary>
+      <% if (orgs.length === 0) { %>
+        <p class="muted">Every organization already has an election for <%= termYear %>.</p>
+      <% } else { %>
+        <form method="post" action="/saso/elections" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p class="muted">Officers for <%= termYear %>. Only you see it until you hand it to the council.</p>
+          <div class="form-field">
+            <label for="orgId">Organization</label>
+            <select id="orgId" name="orgId" required>
+              <option value="">Choose…</option>
+              <% orgs.forEach((o) => { %>
+                <option value="<%= o.id %>"<% if (String(o.id) === old.orgId) { %> selected<% } %>><%= o.acronym %> &middot; <%= o.name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="votingStarts">Voting starts</label>
+              <input type="date" id="votingStarts" name="votingStarts" value="<%= old.votingStarts %>" required>
+            </div>
+            <div class="form-field">
+              <label for="votingEnds">Voting ends</label>
+              <input type="date" id="votingEnds" name="votingEnds" value="<%= old.votingEnds %>" aria-describedby="votingEnds-hint" required>
+              <p class="hint" id="votingEnds-hint">By May 31, <%= schoolYear.slice(5, 9) %> at the latest</p>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-secondary">Create the election</button>
+        </form>
+      <% } %>
+    </details>
+  <% } %>
+
+  <% if (elections.length === 0) { %>
+    <div class="card empty-state"><p>No election this school year yet.</p></div>
+  <% } else { %>
+    <div class="card table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Organization</th><th scope="col">Officers for</th><th scope="col">Voting</th><th scope="col">COMELEC</th><th scope="col">Turnout</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr>
+        </thead>
+        <tbody>
+          <% elections.forEach((e) => { %>
+            <tr>
+              <td><strong><%= e.org_acronym %></strong><br><span class="meta"><%= e.org_name %></span></td>
+              <td><%= e.term_year %></td>
+              <td><%= formatDate(e.voting_starts) %> to <%= formatDate(e.voting_ends) %></td>
+              <td><%= e.comelec_count %> of 3</td>
+              <td><%= e.voted %> of <%= e.eligible %></td>
+              <td><%- include('../../partials/election-phase', { phase: e.phase }) %></td>
+              <td><a class="btn btn-secondary btn-sm" href="/saso/elections/<%= e.id %>"><%= e.phase === 'closed' ? 'Review' : (e.phase === 'draft' ? (!e.handed_over_at ? 'Hand to council' : (Number(e.comelec_count) < 3 ? 'Name COMELEC' : 'Publish')) : 'Open') %><span class="visually-hidden"> <%= e.org_acronym %> election</span></a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

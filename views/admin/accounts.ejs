@@ -6,12 +6,35 @@
     <div>
       <p class="eyebrow">System administrator</p>
       <h1>Accounts</h1>
-      <p class="page-lead">Create SASO accounts, change office roles, and lock or unlock any account. You do not review organization records.</p>
+      <p class="page-lead">Create SASO accounts, change office roles, lock or unlock any account, and let someone sign in once without the e-mailed code when e-mail fails. You do not review organization records.</p>
     </div>
     <a class="btn btn-primary" href="/admin/accounts/new">New office account</a>
   </div>
 
-  <section aria-labelledby="staff-title">
+  <%# C92 item 7: failed sign-ins and refused forms, last 24 hours (from the audit log) %>
+  <section class="card" aria-labelledby="security-title">
+    <h2 id="security-title">Sign-in trouble in the last 24 hours</h2>
+    <dl class="details">
+      <dt>Wrong passwords</dt><dd><%= security.counts['auth.login_failed'] %></dd>
+      <dt>Wrong sign-in codes</dt><dd><%= security.counts['auth.code_failed'] %></dd>
+      <dt>Blocked after too many tries</dt><dd><%= security.counts['auth.login_blocked'] %></dd>
+      <dt>Forms refused for being sent too often</dt><dd><%= security.counts['security.rate_limited'] %></dd>
+    </dl>
+    <% if (security.accounts.length > 0) { %>
+      <p><strong>Accounts with 3 or more wrong passwords or codes</strong> (someone may be guessing). If the person did not do this,
+        ask them to change their password, or lock the account.</p>
+      <ul class="plain-list">
+        <% security.accounts.forEach((a) => { %>
+          <li><%= a.first_name %> <%= a.last_name %> (<%= a.email %>) &middot; <%= a.failures %> wrong tries, last at <%= formatTime(String(a.last_at).slice(11, 16)) %></li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="muted">No account had 3 or more wrong tries.</p>
+    <% } %>
+    <p><a class="text-link" href="/admin/audit?type=security">Every sign-in and security event <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
+  </section>
+
+  <section class="section-gap" aria-labelledby="staff-title">
     <div class="section-heading"><h2 id="staff-title">Office accounts</h2></div>
     <div class="card table-wrap">
       <table>
@@ -39,10 +62,11 @@
                   </form>
                 <% } %>
               </td>
-              <td><%= u.is_active ? 'Active' : 'Locked' %></td>
+              <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %></td>
               <td class="actions">
                 <% if (u.id !== currentUser.id) { %>
                   <%- include('../partials/lock-button', { u, q: '' }) %>
+                  <%- include('../partials/allow-login-button', { u, q: '' }) %>
                 <% } %>
               </td>
             </tr>
@@ -81,10 +105,11 @@
                   <td><%= u.first_name %> <%= u.last_name %></td>
                   <td><%= u.email %></td>
                   <td><%= u.student_no || '—' %></td>
-                  <td><%= u.is_active ? 'Active' : 'Locked' %></td>
-                  <td>
+                  <td><%= u.is_active ? 'Active' : 'Locked' %><span class="meta"> &middot; two-step <%= u.two_factor ? 'on' : 'off' %></span><% if (!u.email_verified_at) { %><span class="meta"> &middot; e-mail not confirmed yet</span><% } %></td>
+                  <td class="actions">
                     <% if (u.id !== currentUser.id) { %>
                       <%- include('../partials/lock-button', { u, q }) %>
+                      <%- include('../partials/allow-login-button', { u, q }) %>
                     <% } %>
                   </td>
                 </tr>

@@ -1,0 +1,22 @@
+<%#
+  C92: the superadmin lets one account sign in ONCE without the e-mailed code, when e-mail is failing.
+  Usage: include('partials/allow-login-button', { u, q }). Asks once more first (heuristic 5, error
+  prevention), because the person's identity must be checked outside the system.
+%>
+<%# Only for accounts that need the code (C92a: two-step on) %>
+<% if (u.is_active && u.two_factor && u.id !== currentUser.id) { %>
+  <% if (u.can_skip_code) { %>
+    <span class="meta">Can sign in once without a code</span>
+  <% } else { %>
+    <details class="confirm">
+      <summary class="btn btn-secondary btn-sm">No code<span class="visually-hidden"> for <%= u.first_name %> <%= u.last_name %></span></summary>
+      <form method="post" action="/admin/accounts/<%= u.id %>/allow-login" class="confirm-box">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="q" value="<%= q %>">
+        <p>Only when <%= u.first_name %> cannot receive the e-mailed sign-in code. Check who they are first, in person or by phone.
+          They can then sign in once without a code within <%= bypassMinutes %> minutes.</p>
+        <button type="submit" class="btn btn-secondary btn-sm">Yes, allow once</button>
+      </form>
+    </details>
+  <% } %>
+<% } %>

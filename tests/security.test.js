@@ -1,5 +1,5 @@
 // W12 security checks over HTTP: headers, CSRF, login limit, locked accounts, error page.
-const { pool, request, app, visitor, login, post, one, resetDatabase } = require('./helpers');
+const { pool, request, app, visitor, login, post, one, resetDatabase, enterCode } = require('./helpers');
 
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
@@ -70,7 +70,9 @@ describe('login', () => {
   it('after login the user returns to the page they asked for, never to another site', async () => {
     const agent = await visitor();
     await agent.get('/manage/members');
-    const res = await agent.post('/login').type('form').send({ email: 'jesumpay@my.cspc.edu.ph', password: process.env.SEED_PASSWORD, _csrf: agent.csrf });
+    await agent.post('/login').type('form').send({ email: 'jodelatorre@my.cspc.edu.ph', password: process.env.SEED_PASSWORD, _csrf: agent.csrf });
+    // C92: the page asked for is kept through step 2 (the e-mailed code)
+    const res = await enterCode(agent, 'jodelatorre@my.cspc.edu.ph');
     expect(res.headers.location).toBe('/manage/members');
   });
 });

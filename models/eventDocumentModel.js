@@ -12,6 +12,7 @@ const pool = require('../db');
 // Label and short help for every document an activity can need
 const DOCUMENTS = {
   permission_to_conduct: ['Permission to Conduct form', 'The SASO form for this kind of activity, signed (CSPC-SASO-F-08 / F-05 / F-07)'],
+  adviser_endorsement: ["Adviser's signed endorsement", "The adviser's signature approving this activity (advisers do not log in, so upload the signed page)"],
   proposal: ['Activity proposal', 'Goal, objectives, rationale and the working committees'],
   budget: ['Budget proposal / source of funds', 'The financial aspects of the activity'],
   participants: ['List of participants and guests', 'With college and year level'],
@@ -22,7 +23,8 @@ const DOCUMENTS = {
   syllabus: ['Syllabus of the faculty concerned', 'Shows how the activity is linked to the course']
 };
 
-const COMMON = ['permission_to_conduct', 'proposal', 'budget', 'participants', 'program', 'house_rules', 'responsibility_slip'];
+// C89b: the adviser's signed endorsement (advisers do not log in, so the signed page is the record)
+const COMMON = ['permission_to_conduct', 'adviser_endorsement', 'proposal', 'budget', 'participants', 'program', 'house_rules', 'responsibility_slip'];
 
 const TYPES = {
   on_campus: { label: 'On-campus activity', leadDays: 5, docs: COMMON },

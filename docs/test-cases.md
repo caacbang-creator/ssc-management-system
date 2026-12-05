@@ -4,9 +4,9 @@ Run on a fresh demo database (`npm run db:reset`). Every demo account uses the `
 Write **Pass / Fail**, the tester's name and the date in the last column. A failure goes to `docs/defect-log.md`.
 The automated suite (`npm test`) covers many of these too; the column **Auto** names the test file.
 
-**Accounts used:** SSC President `jesumpay@`, SSC VP Internal `raabonal@`, SSC PRO `casalvadora@`,
+**Accounts used:** SSC President `jodelatorre@`, SSC VP Internal `raabonal@`, SSC PRO `casalvadora@`,
 CCS-SC President `mika.delapena@`, CCS-SC Treasurer `rafael.odicta@`, CTDE-SC President `joshua.tan@`, member `paolo.reyes@`,
-student `aisha.mamalinta@` (all `@my.cspc.edu.ph`); SASO staff `saso.staff.demo@`, SASO head `saso.head.demo@`,
+student `aisha.mamalinta@` (all `@my.cspc.edu.ph`); SASO staff `saso.staff.demo@`, SASO head `caacbang@my.cspc.edu.ph`,
 superadmin `superadmin.demo@` (all `@cspc.edu.ph`).
 
 ## A. Accounts and login

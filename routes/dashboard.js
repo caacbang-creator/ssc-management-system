@@ -11,8 +11,11 @@ const duesModel = require('../models/duesModel');
 const announcementModel = require('../models/announcementModel');
 const eventModel = require('../models/eventModel');
 const organizationModel = require('../models/organizationModel');
-const { viewerOf } = require('../middleware/auth');
+const { viewerOf, requireRecentPassword } = require('../middleware/auth');
+const deviceModel = require('../models/deviceModel');           // C92 item 4
+const { passwordProblems } = require('../passwordRules');      // C92 item 5
 const collegeModel = require('../models/collegeModel');
+const electionModel = require('../models/electionModel');   // C93
 
 const router = express.Router();
 
@@ -122,6 +125,10 @@ router.get('/dashboard', async (req, res, next) => {
       nextEvent.registered = await eventModel.isRegistered(nextEvent.id, req.user.id);
     }
 
+    // C93: elections of the student's organizations (an open ballot they have not voted on comes first)
+    const elections = (await electionModel.listForMember(req.user.id, req.app.locals.schoolYearOf()))
+      .filter((e) => e.phase !== 'closed' || (e.is_comelec && !e.certified_at));
+
     const now = new Date();
 
     // Officer section: the active organization's tasks for this position, then the SSC
@@ -143,6 +150,7 @@ router.get('/dashboard', async (req, res, next) => {
       announcements,
       nextEvent,
       hello: greeting(now),
+      elections,
       todayText: `${DAYS[now.getDay()]}, ${res.app.locals.formatDate(localDate(now))}`,
       tasks
     });
@@ -192,12 +200,20 @@ router.get('/my-organizations', async (req, res, next) => {
   }
 });
 
+// This browser's random id from the ssc.device cookie (set at sign-in, C92), or null
+function deviceIdOf(req) {
+  const m = /(?:^|;\s*)ssc\.device=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || '');
+  return m ? m[1] : null;
+}
+
 router.get('/profile', async (req, res, next) => {
   try {
     // req.user comes from loadUser and never includes the password hash.
     // The member's own dues this school year (FR-DUE-01): only user_id = ? in the SQL
     const dues = await duesModel.listForUser(req.user.id, req.app.locals.schoolYearOf());
-    res.render('dashboard/profile', { title: 'My profile', dues });
+    // C92 item 4: the browsers this account signed in with (only its own: user_id = ?)
+    const devices = await deviceModel.listForUser(req.user.id, deviceIdOf(req));
+    res.render('dashboard/profile', { title: 'My profile', dues, devices });
   } catch (err) {
     next(err);
   }
@@ -283,8 +299,8 @@ router.post('/profile/password', async (req, res, next) => {
     if (loginLimiter.blockedMinutes(req, req.user.email) > 0) {
       return renderPassword(res, 429, ['Too many wrong tries. Please wait a few minutes and try again.']);
     }
-    const errors = [];
-    if (password.length < 8 || password.length > 72) errors.push('The new password must be 8 to 72 characters.');
+    // C92 item 5: the same password rules as registration
+    const errors = passwordProblems(password, { email: req.user.email, studentNo: req.user.student_no });
     if (password !== confirm) errors.push('The two new passwords do not match.');
     if (password === current) errors.push('Choose a new password that is different from the current one.');
     // Checked last, so a wrong current password is never confused with a short new one
@@ -301,12 +317,55 @@ router.post('/profile/password', async (req, res, next) => {
     // Every OTHER device is logged out; this one gets a new session id (like a login)
     await destroyUserSessions(req.user.id, req.sessionID);
     const userId = req.user.id;
+    const theme = req.session.theme;
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.userId = userId;
       req.session.introShown = true;   // C82
+      req.session.passwordConfirmedAt = Date.now();   // C92: the current password was just entered
+      if (theme) req.session.theme = theme;
       req.session.flash = { type: 'success', message: 'Password changed. Other devices were logged out.' };
       res.redirect(303, '/profile');
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- C92a: turn on two-step sign-in for my own account ----------
+// Only ON: there is no route that turns it off. Asks for the password again after 15 minutes.
+router.post('/profile/two-step', requireRecentPassword, async (req, res, next) => {
+  try {
+    if (await userModel.enableTwoFactor(req.user.id)) {
+      await auditModel.record(req, 'auth.two_step_on', { targetType: 'user', targetId: req.user.id });
+    }
+    req.session.flash = { type: 'success', message: `Two-step sign-in is on. Next time you sign in, we will e-mail a code to ${req.user.email}.` };
+    res.redirect(303, '/profile#security');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- C92 item 4: log out of all other devices ----------
+// Every other session of this account ends at once (they are in the sessions table), and the other
+// browsers are forgotten, so signing in from one of them again sends the new sign-in alert. This one
+// gets a new session id. Asks for the password again after 15 minutes (item 3).
+router.post('/profile/logout-others', requireRecentPassword, async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    await destroyUserSessions(userId, req.sessionID);
+    await deviceModel.forgetOthers(userId, deviceIdOf(req));
+    await auditModel.record(req, 'auth.logout_others', { targetType: 'user', targetId: userId });
+    const confirmedAt = req.session.passwordConfirmedAt;
+    const theme = req.session.theme;
+    req.session.regenerate((err) => {
+      if (err) return next(err);
+      req.session.userId = userId;
+      req.session.introShown = true;
+      req.session.passwordConfirmedAt = confirmedAt;
+      if (theme) req.session.theme = theme;
+      req.session.flash = { type: 'success', message: 'Every other device was logged out.' };
+      res.redirect(303, '/profile#security');
     });
   } catch (err) {
     next(err);

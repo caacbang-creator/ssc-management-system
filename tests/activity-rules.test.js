@@ -57,7 +57,7 @@ describe('required documents (C86)', () => {
     const vpRes = await post(await login('sscVp'), `/manage/events/${eventId}/approve`);
     expect(vpRes.status).toBe(303);
     const head = await login('sasoAdmin');
-    expect((await head.get(`/saso/reviews/events/${eventId}`)).text).toContain('Required documents (1 of 7)');
+    expect((await head.get(`/saso/reviews/events/${eventId}`)).text).toContain('Required documents (1 of 8)');
     await post(head, `/saso/reviews/events/${eventId}/approve`);
     expect((await one('SELECT status FROM events WHERE id = ?', [eventId])).status).toBe('saso_review');
     await completeEventDocuments(eventId);

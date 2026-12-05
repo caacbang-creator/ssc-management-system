@@ -1,0 +1,100 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%# DAGI for SASO staff (C90): questions DAGI passed on, and the FAQ / tutorials it answers from %>
+<main id="main" class="container">
+  <a class="back-link" href="/saso"><span aria-hidden="true">&larr;</span> SASO office</a>
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">DAGI, the help assistant</p>
+      <h1>DAGI questions and FAQ</h1>
+      <p class="page-lead">DAGI answers students from the entries below. Questions it could not answer come here; reply once, and save good replies as new entries so DAGI can answer them next time.</p>
+    </div>
+    <a class="btn btn-primary" href="/saso/dagi/faqs/new">New FAQ or tutorial</a>
+  </div>
+
+  <nav class="filter-links" aria-label="DAGI sections">
+    <a href="/saso/dagi?tab=open"<% if (tab === 'open') { %> aria-current="page"<% } %>>Waiting (<%= openCount %>)</a>
+    <a href="/saso/dagi?tab=answered"<% if (tab === 'answered') { %> aria-current="page"<% } %>>Answered</a>
+    <a href="/saso/dagi?tab=faq"<% if (tab === 'faq') { %> aria-current="page"<% } %>>FAQ and tutorials</a>
+  </nav>
+
+  <% if (tab === 'faq') { %>
+    <% if (entries.length === 0) { %>
+      <div class="card empty-state"><p>No entries yet. Add the questions students ask most often.</p></div>
+    <% } else { %>
+      <div class="card table-wrap">
+        <table>
+          <caption class="visually-hidden">DAGI entries</caption>
+          <thead><tr><th scope="col">Question or tutorial</th><th scope="col">Kind</th><th scope="col">Keywords</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            <% entries.forEach((e) => { %>
+              <tr>
+                <td><a href="/dagi/entries/<%= e.id %>"><%= e.question %></a></td>
+                <td><%= e.kind === 'tutorial' ? 'Tutorial' : 'FAQ' %></td>
+                <td class="muted"><%= e.keywords %></td>
+                <td><%= formatDate(e.updated_at) %></td>
+                <td>
+                  <div class="action-row">
+                    <a class="btn btn-secondary btn-sm" href="/saso/dagi/faqs/<%= e.id %>/edit">Edit<span class="visually-hidden"> <%= e.question %></span></a>
+                    <details class="confirm">
+                      <summary class="btn btn-danger btn-sm">Delete<span class="visually-hidden"> <%= e.question %></span></summary>
+                      <form method="post" action="/saso/dagi/faqs/<%= e.id %>/delete" class="confirm-box">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <p>DAGI will no longer use this entry.</p>
+                        <button type="submit" class="btn btn-danger btn-sm">Yes, delete</button>
+                      </form>
+                    </details>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } else if (questions.length === 0) { %>
+    <div class="card empty-state"><p><%= tab === 'open' ? 'No questions waiting. DAGI is handling everything for now.' : 'No answered questions yet.' %></p></div>
+  <% } else { %>
+    <ul class="dagi-inbox">
+      <% questions.forEach((q) => { %>
+        <% const old = oldReply[q.id] || {}; %>
+        <li class="card">
+          <p class="meta"><%= q.last_name %>, <%= q.first_name %> (<%= q.student_no %>) &middot; <%= formatDate(q.created_at) %></p>
+          <p class="keep-lines"><strong><%= q.question %></strong></p>
+          <% if (q.status === 'answered') { %>
+            <p class="keep-lines"><strong>Reply:</strong> <%= q.reply %></p>
+            <p class="meta">By <%= q.answered_by_name || 'SASO' %>, <%= formatDate(q.answered_at) %></p>
+          <% } else { %>
+            <% if (replyErrors[q.id]) { %><%- include('../../partials/form-errors', { errors: replyErrors[q.id] }) %><% } %>
+            <form method="post" action="/saso/dagi/questions/<%= q.id %>/reply" novalidate>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-field">
+                <label for="reply-<%= q.id %>">Your reply</label>
+                <textarea id="reply-<%= q.id %>" name="reply" rows="3" maxlength="2000" required><%= old.reply || '' %></textarea>
+              </div>
+              <details class="dagi-save-faq"<% if (old.saveFaq) { %> open<% } %>>
+                <summary>Also save as a FAQ entry</summary>
+                <div class="form-check">
+                  <input type="checkbox" id="save-<%= q.id %>" name="save_faq" value="1"<% if (old.saveFaq) { %> checked<% } %>>
+                  <label for="save-<%= q.id %>">Save this reply so DAGI can answer it next time</label>
+                </div>
+                <div class="form-field">
+                  <label for="faqq-<%= q.id %>">Question as students would ask it</label>
+                  <input type="text" id="faqq-<%= q.id %>" name="faq_question" maxlength="200" value="<%= old.faqQuestion || q.question.slice(0, 200) %>">
+                </div>
+                <div class="form-field">
+                  <label for="faqk-<%= q.id %>">Keywords <span class="muted">(comma-separated)</span></label>
+                  <input type="text" id="faqk-<%= q.id %>" name="faq_keywords" maxlength="300" value="<%= old.faqKeywords || '' %>">
+                </div>
+              </details>
+              <button type="submit" class="btn btn-primary btn-sm">Send reply</button>
+            </form>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>
