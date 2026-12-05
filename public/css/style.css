@@ -8649,7 +8649,7 @@ main#main > .home-hero {
 .audit-filter {
   display: grid;
   gap: 0.75rem 1rem;
-  align-items: end;
+  align-items: start;   /* labels and boxes on one line; the hint under a box does not push it up */
   margin-bottom: 1rem;
 }
 

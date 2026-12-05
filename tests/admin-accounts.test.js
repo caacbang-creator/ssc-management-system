@@ -117,6 +117,19 @@ describe('C100: delete an account (only while unused)', () => {
     expect(log.details).toContain('(records kept)');
   });
 
+  it('C102a: every row of the Accounts list has a Delete button (with a confirm), except your own', async () => {
+    const admin = await login('superadmin');
+    const me = await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.superadmin]);
+    const staffId = (await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.sasoModerator])).id;
+    const page = (await admin.get('/admin/accounts')).text;
+    expect(page).toContain(`action="/admin/accounts/${staffId}/delete"`);
+    expect(page).not.toContain(`action="/admin/accounts/${me.id}/delete"`);
+    const id = await freshStudent('del3');
+    const res = await post(admin, `/admin/accounts/${id}/delete`, { q: 'test.unused' });
+    expect(res.headers.location).toBe('/admin/accounts?q=test.unused');
+    expect(await one('SELECT id FROM users WHERE id = ?', [id])).toBeUndefined();
+  });
+
   it('the superadmin cannot delete their own account', async () => {
     const me = await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.superadmin]);
     const res = await post(await login('superadmin'), `/admin/accounts/${me.id}/delete`);
