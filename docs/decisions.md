@@ -2312,3 +2312,6 @@ offered. Each one stays on the system side (C32): counts, sizes and settings, ne
 - **Deployment:** `ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL AFTER welcome_seen_at;`
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+- **C102a:** the team could not find Delete (it was only on each account's Edit page). Every row of the Accounts
+  list now has a **Delete** button next to Lock, with the same confirm pop-up; afterwards the list opens again with
+  the same search. Not on your own row.

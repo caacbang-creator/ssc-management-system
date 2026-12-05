@@ -69,6 +69,7 @@
                   <%- include('../partials/lock-button', { u, q: '' }) %>
                   <%- include('../partials/allow-login-button', { u, q: '' }) %>
                   <%- include('../partials/sign-out-button', { u, q: '', devices: sessions[u.id] || 0 }) %>
+                  <%- include('../partials/delete-account-button', { u, q: '' }) %>
                 <% } %>
               </td>
             </tr>
@@ -114,6 +115,7 @@
                       <%- include('../partials/lock-button', { u, q }) %>
                       <%- include('../partials/allow-login-button', { u, q }) %>
                       <%- include('../partials/sign-out-button', { u, q, devices: sessions[u.id] || 0 }) %>
+                      <%- include('../partials/delete-account-button', { u, q }) %>
                     <% } %>
                   </td>
                 </tr>

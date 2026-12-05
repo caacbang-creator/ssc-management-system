@@ -214,9 +214,12 @@ router.post('/accounts/:id/delete', async (req, res, next) => {
     const id = parseId(req.params.id);
     const target = await findTarget(id);
     if (!target) return notFound(res);
+    // C102a: from the Accounts list (q = its search) go back there; from the Edit page, back to the list too
+    const back = String(req.body.q ?? '').trim().slice(0, 80);
+    const backUrl = back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts';
     if (target.id === req.user.id) {
       req.session.flash = { type: 'error', message: 'You cannot delete your own account.' };
-      return res.redirect(303, `/admin/accounts/${id}/edit`);
+      return res.redirect(303, backUrl);
     }
     // A password nobody knows (random, never shown or kept), so the erased row can never be signed in to
     const unusableHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
@@ -224,7 +227,7 @@ router.post('/accounts/:id/delete', async (req, res, next) => {
     if (outcome === 'not_found') return notFound(res);
     if (outcome === 'last_superadmin') {
       req.session.flash = { type: 'error', message: 'Not deleted: the last active superadmin must stay.' };
-      return res.redirect(303, `/admin/accounts/${id}/edit`);
+      return res.redirect(303, backUrl);
     }
     // The log keeps who was deleted (role and name), because the account no longer shows it
     await auditModel.record(req, 'account.delete', {
@@ -239,7 +242,7 @@ router.post('/accounts/:id/delete', async (req, res, next) => {
         ? `${target.first_name} ${target.last_name}'s account was deleted. Their records stay, shown as "Deleted account".`
         : `${target.first_name} ${target.last_name}'s account was deleted.`
     };
-    res.redirect(303, '/admin/accounts');
+    res.redirect(303, backUrl);
   } catch (err) {
     next(err);
   }

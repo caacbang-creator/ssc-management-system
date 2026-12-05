@@ -1,0 +1,15 @@
+<%#
+  C102a: delete one account straight from the Accounts list (the same action as on its Edit page).
+  Usage: include('partials/delete-account-button', { u, q }). It asks once more (heuristic 5, error prevention).
+  An unused account is removed; one with records is erased and its records stay as "Deleted account".
+%>
+<details class="confirm">
+  <summary class="btn btn-danger btn-sm">Delete<span class="visually-hidden"> <%= u.first_name %> <%= u.last_name %></span></summary>
+  <form method="post" action="/admin/accounts/<%= u.id %>/delete" class="confirm-box">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="q" value="<%= q %>">
+    <p>Delete <%= u.first_name %> <%= u.last_name %>'s account for good? They can never sign in again. If they have
+      records, their personal details are erased and the records stay as "Deleted account". This cannot be undone.</p>
+    <button type="submit" class="btn btn-danger btn-sm">Yes, delete</button>
+  </form>
+</details>
