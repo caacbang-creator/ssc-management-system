@@ -16,6 +16,7 @@
     <h1>Create your account</h1>
     <p class="muted">Four short steps. You can start using it right away.</p>
     <%- include('../partials/form-errors') %>
+    <%- include('../partials/google-button', { googleLabel: 'Sign up with Google' }) %>
 
     <form method="post" action="/register" novalidate class="steps-form<%= wizard ? ' wizard' : '' %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">

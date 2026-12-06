@@ -17,6 +17,7 @@ const { passwordProblems } = require('../passwordRules');   // C92 item 5
 const { destroyUserSessions } = require('../models/sessionModel');
 
 const { checkRecaptcha } = require('../middleware/recaptcha');   // C73
+const googleSignIn = require('../googleSignIn');   // C103
 
 const router = express.Router();
 
@@ -86,15 +87,6 @@ router.post('/register', redirectIfLoggedIn, registerLimit, orgChoices, async (r
     const errors = [];
     const robot = await checkRecaptcha(req);   // C73
     if (robot) errors.push(robot);
-    if (!STUDENT_NO_PATTERN.test(old.studentNo)) {
-      errors.push('Student number is required (4-20 letters, numbers or hyphens).');
-    }
-    if (old.firstName === '' || old.firstName.length > 60) {
-      errors.push('First name is required (up to 60 characters).');
-    }
-    if (old.lastName === '' || old.lastName.length > 60) {
-      errors.push('Last name is required (up to 60 characters).');
-    }
     if (old.email.length > 120 || !EMAIL_PATTERN.test(old.email)) {
       errors.push('Use your CSPC student e-mail (ending in @my.cspc.edu.ph).');
     }
@@ -103,85 +95,97 @@ router.post('/register', redirectIfLoggedIn, registerLimit, orgChoices, async (r
     if (password !== confirmPassword) {
       errors.push('Passwords do not match.');
     }
-    // RA 10173: the user must be told what is collected and agree before an account exists (FR-PRV-01)
-    if (!old.consent) {
-      errors.push('Please read the privacy notice and tick the box to agree.');
-    }
-    errors.push(...collegeModel.validateAcademic(old));   // C75
-    // C93: the organization is NOT chosen in the form: it is the council of the department chosen above
-    // (no id is trusted from the form). The position must be one that council has (allow-list, never
-    // 'president', C74).
-    const joinOrg = res.locals.councils.find((c) => c.college === old.college) || null;
-    if (old.joinAs !== 'member') {
-      if (!joinOrg) {
-        if (collegeModel.isCollege(old.college)) errors.push('Your college council is not taking requests now. Join as a member later.');
-      } else if (!orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
-        errors.push('Choose a position from the list.');
-      }
-    }
-
-    if (errors.length === 0) {
-      const duplicates = await userModel.findDuplicate(old.studentNo, old.email);
-      if (duplicates.some((u) => u.student_no === old.studentNo)) {
-        errors.push('That student number is already registered.');
-      }
-      if (duplicates.some((u) => u.email === old.email)) {
-        errors.push('That e-mail is already registered.');
-      }
-    }
-
-    if (errors.length > 0) {
-      return res.status(422).render('auth/register', { title: 'Create an account', errors, old });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-    let userId;
-    try {
-      userId = await userModel.create({
-        studentNo: old.studentNo,
-        firstName: old.firstName,
-        lastName: old.lastName,
-        email: old.email,
-        passwordHash,
-        college: old.college,
-        program: old.program,
-        yearLevel: Number(old.yearLevel),
-        section: old.section
-      });
-      // C93e: a member of the council (and so of the SSC) at once; an officer request waits for its President
-      if (joinOrg) {
-        await orgMemberModel.joinAtSignUp(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
-      }
-    } catch (err) {
-      // Two sign-ups at the same moment: the UNIQUE key is the final check
-      if (err.code === 'ER_DUP_ENTRY') {
-        return res.status(422).render('auth/register', {
-          title: 'Create an account',
-          errors: ['That student number or e-mail is already registered.'],
-          old
-        });
-      }
-      throw err;
-    }
-
-    // C92 item 1: confirm the e-mail now. The same code page as signing in; the first right code proves
-    // the mailbox is theirs and logs them in.
-    const welcome = joinOrg
-      ? `E-mail confirmed. Welcome! You are now a member of ${joinOrg.acronym}, your college council, and of the SSC.${old.joinAs === 'member' ? '' : ` Your request to be ${req.app.locals.positionTitle(old.joinAs, joinOrg)} waits for its ${req.app.locals.positionTitle('president', joinOrg)}.`}`
-      : 'E-mail confirmed. Welcome! Join your organizations from the Organizations page.';
-    const newUser = { id: userId, email: old.email, first_name: old.firstName };
-    await startPending(req, newUser, '/dashboard', welcome);
-    if (!(await sendCode(req, newUser))) {
-      delete req.session.pendingLogin;
-      req.session.flash = { type: 'error', message: 'Account created, but we could not e-mail your confirmation code. Log in later to get a new one.' };
-      return res.redirect(303, '/login');
-    }
-    req.session.flash = { type: 'success', message: 'Account created. Enter the code we e-mailed you to confirm your address.' };
-    res.redirect(303, '/login/code');
+    const { errors: shared, joinOrg } = signUpChecks(res, old);
+    errors.push(...shared);
+    const renderErrors = (list) => res.status(422).render('auth/register', { title: 'Create an account', errors: list, old });
+    if (errors.length > 0) return renderErrors(errors);
+    await createStudent(req, res, old, await bcrypt.hash(password, 12), joinOrg, renderErrors);
   } catch (err) {
     next(err);
   }
 });
+
+// C103: the checks both sign-up forms share (the password form above and "Continue with Google"): student
+// number, names, the privacy consent, the school details and the officer position asked for.
+// Returns { errors, joinOrg }: joinOrg is the council of the chosen department (never an id from the form).
+function signUpChecks(res, old) {
+  const errors = [];
+  if (!STUDENT_NO_PATTERN.test(old.studentNo)) {
+    errors.push('Student number is required (4-20 letters, numbers or hyphens).');
+  }
+  if (old.firstName === '' || old.firstName.length > 60) {
+    errors.push('First name is required (up to 60 characters).');
+  }
+  if (old.lastName === '' || old.lastName.length > 60) {
+    errors.push('Last name is required (up to 60 characters).');
+  }
+  // RA 10173: the user must be told what is collected and agree before an account exists (FR-PRV-01)
+  if (!old.consent) {
+    errors.push('Please read the privacy notice and tick the box to agree.');
+  }
+  errors.push(...collegeModel.validateAcademic(old));   // C75
+  // C93: the organization is NOT chosen in the form: it is the council of the department chosen above
+  // (no id is trusted from the form). The position must be one that council has (allow-list, never
+  // 'president', C74).
+  const joinOrg = res.locals.councils.find((c) => c.college === old.college) || null;
+  if (old.joinAs !== 'member') {
+    if (!joinOrg) {
+      if (collegeModel.isCollege(old.college)) errors.push('Your college council is not taking requests now. Join as a member later.');
+    } else if (!orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
+      errors.push('Choose a position from the list.');
+    }
+  }
+  return { errors, joinOrg };
+}
+
+// C103: creates the student account (both sign-up forms), joins the college council and the SSC (C93e),
+// then e-mails the 6-digit code: the account is used only after the right code (C92, two-factor on
+// registering). renderErrors(list) shows the form again with a 422.
+async function createStudent(req, res, old, passwordHash, joinOrg, renderErrors) {
+  const duplicates = await userModel.findDuplicate(old.studentNo, old.email);
+  const errors = [];
+  if (duplicates.some((u) => u.student_no === old.studentNo)) errors.push('That student number is already registered.');
+  if (duplicates.some((u) => u.email === old.email)) errors.push('That e-mail is already registered.');
+  if (errors.length > 0) return renderErrors(errors);
+
+  let userId;
+  try {
+    userId = await userModel.create({
+      studentNo: old.studentNo,
+      firstName: old.firstName,
+      lastName: old.lastName,
+      email: old.email,
+      passwordHash,
+      college: old.college,
+      program: old.program,
+      yearLevel: Number(old.yearLevel),
+      section: old.section
+    });
+    // C93e: a member of the council (and so of the SSC) at once; an officer request waits for its President
+    if (joinOrg) {
+      await orgMemberModel.joinAtSignUp(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
+    }
+  } catch (err) {
+    // Two sign-ups at the same moment: the UNIQUE key is the final check
+    if (err.code === 'ER_DUP_ENTRY') return renderErrors(['That student number or e-mail is already registered.']);
+    throw err;
+  }
+
+  // C92 item 1: confirm the e-mail now. The same code page as signing in; the first right code proves
+  // the mailbox is theirs and logs them in.
+  const welcome = joinOrg
+    ? `E-mail confirmed. Welcome! You are now a member of ${joinOrg.acronym}, your college council, and of the SSC.${old.joinAs === 'member' ? '' : ` Your request to be ${req.app.locals.positionTitle(old.joinAs, joinOrg)} waits for its ${req.app.locals.positionTitle('president', joinOrg)}.`}`
+    : 'E-mail confirmed. Welcome! Join your organizations from the Organizations page.';
+  const newUser = { id: userId, email: old.email, first_name: old.firstName };
+  await startPending(req, newUser, '/dashboard', welcome);
+  if (!(await sendCode(req, newUser))) {
+    delete req.session.pendingLogin;
+    req.session.flash = { type: 'error', message: 'Account created, but we could not e-mail your confirmation code. Log in later to get a new one.' };
+    return res.redirect(303, '/login');
+  }
+  req.session.flash = { type: 'success', message: 'Account created. Enter the code we e-mailed you to confirm your address.' };
+  return res.redirect(303, '/login/code');
+}
 
 // ---------- Login, step 1 of 2: e-mail and password ----------
 // C92: every account signs in in two steps. After the right password, a 6-digit code is e-mailed;
@@ -359,6 +363,111 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
       return res.status(503).render('auth/login', { title: 'Log in', errors: [CODE_NOT_SENT], old });
     }
     res.redirect(303, '/login/code');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- C103: "Continue with Google" ----------
+// Login and registration through CSPC's Google accounts (googleSignIn.js explains the protocol). Strict:
+// only a verified @my.cspc.edu.ph account of CSPC's Google Workspace. An existing account is signed in
+// (Google has proven the person owns the mailbox); a NEW account fills in its school details, then must
+// still enter the 6-digit code DAGITAB e-mails (two-factor on registering, as with the password form).
+const GOOGLE_MINUTES = 10;   // how long a started Google sign-in, or its unfinished sign-up form, is kept
+
+function googleError(req, res, message, to = '/login') {
+  req.session.flash = { type: 'error', message };
+  return res.redirect(303, to);
+}
+
+// Step 1: off to Google's own sign-in page, with a fresh random state and nonce kept in the session
+router.get('/auth/google', redirectIfLoggedIn, (req, res) => {
+  if (!googleSignIn.configured()) return googleError(req, res, 'Signing in with Google is not available yet. Use your e-mail and password.');
+  const state = crypto.randomBytes(24).toString('hex');
+  const nonce = crypto.randomBytes(24).toString('hex');
+  req.session.googleAuth = { state, nonce, startedAt: Date.now() };
+  res.redirect(302, googleSignIn.authUrl(state, nonce));
+});
+
+// Step 2: Google sends the person back here with a one-time code
+router.get('/auth/google/callback', redirectIfLoggedIn, async (req, res, next) => {
+  try {
+    const started = req.session.googleAuth;
+    delete req.session.googleAuth;   // one attempt per state: a replayed callback finds nothing
+    const fresh = started && Date.now() - started.startedAt < GOOGLE_MINUTES * 60 * 1000;
+    // DEFENSE NOTE: the state must be the one THIS browser was given in step 1. Otherwise someone could
+    // send a victim a callback link with the attacker's own code and sign them in as the attacker.
+    if (!fresh || !sameHash(String(req.query.state ?? ''), started.state)) {
+      return googleError(req, res, 'That Google sign-in expired or did not start here. Please try again.');
+    }
+    if (req.query.error) return googleError(req, res, 'Google sign-in was cancelled.');
+
+    const result = await googleSignIn.finish(String(req.query.code ?? ''), started.nonce);
+    if (!result.ok) {
+      await auditModel.record(req, 'auth.google_refused', { details: result.reason });
+      return googleError(req, res, result.reason === 'domain'
+        ? 'Use your CSPC student Google account (ending in @my.cspc.edu.ph).'
+        : 'Google sign-in did not work. Please try again, or use your e-mail and password.');
+    }
+
+    const user = await userModel.findByEmailForLogin(result.email);
+    if (user) {
+      if (!user.is_active) {
+        await auditModel.record(req, 'auth.login_failed', { targetType: 'user', targetId: user.id, details: 'Google, locked account' });
+        return googleError(req, res, 'This account cannot sign in now. Please contact SASO.');
+      }
+      const returnTo = safeReturnTo(req.session.returnTo);
+      await auditModel.record({ user, ip: req.ip }, 'auth.google_login', { targetType: 'user', targetId: user.id });
+      return await completeLogin(req, res, user, returnTo, 'You are now logged in with Google.');
+    }
+
+    // A new student: Google's verified e-mail and names wait in the session while they fill in the rest
+    req.session.googleSignup = { email: result.email, firstName: result.firstName, lastName: result.lastName, startedAt: Date.now() };
+    res.redirect(303, '/register/google');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The sign-up form after Google: the e-mail is Google's (shown, never a form field), names are filled in
+function googleSignup(req) {
+  const g = req.session.googleSignup;
+  return g && Date.now() - g.startedAt < GOOGLE_MINUTES * 60 * 1000 ? g : null;
+}
+
+function renderGoogleSignup(res, status, google, old, errors) {
+  return res.status(status).render('auth/register-google', { title: 'Finish creating your account', google, old, errors });
+}
+
+router.get('/register/google', redirectIfLoggedIn, orgChoices, (req, res) => {
+  const google = googleSignup(req);
+  if (!google) return googleError(req, res, 'Please start again with "Continue with Google".', '/register');
+  renderGoogleSignup(res, 200, google, { firstName: google.firstName, lastName: google.lastName, joinAs: 'member' }, []);
+});
+
+router.post('/register/google', redirectIfLoggedIn, registerLimit, orgChoices, async (req, res, next) => {
+  try {
+    const google = googleSignup(req);
+    if (!google) return googleError(req, res, 'Please start again with "Continue with Google".', '/register');
+    const old = {
+      joinAs: String(req.body.joinAs ?? '').trim() || 'member',
+      college: String(req.body.college ?? '').trim(),
+      program: String(req.body.program ?? '').trim(),
+      yearLevel: String(req.body.yearLevel ?? '').trim(),
+      section: String(req.body.section ?? '').trim().toUpperCase(),
+      studentNo: String(req.body.studentNo ?? '').trim(),
+      firstName: String(req.body.firstName ?? '').trim(),
+      lastName: String(req.body.lastName ?? '').trim(),
+      email: google.email,   // from Google, never from the form
+      consent: req.body.consent === 'yes'
+    };
+    const { errors, joinOrg } = signUpChecks(res, old);
+    const renderErrors = (list) => renderGoogleSignup(res, 422, google, old, list);
+    if (errors.length > 0) return renderErrors(errors);
+    // No password is chosen: the account signs in with Google. Its stored hash is of random bytes nobody
+    // knows; "Forgot your password?" can set a real one later.
+    const unusableHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+    await createStudent(req, res, old, unusableHash, joinOrg, renderErrors);
   } catch (err) {
     next(err);
   }

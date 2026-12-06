@@ -192,6 +192,7 @@ app.locals.formatMoney = (value) => {
 // The school year a date falls in, e.g. '2026-2027' (one definition, in orgMemberModel)
 app.locals.schoolYearOf = orgMemberModel.schoolYearOf;
 app.locals.SSC_ORG_ID = SSC_ORG_ID;
+app.locals.googleSignIn = require('./googleSignIn').configured;   // C103: the Google button shows only when set up
 
 // The three request types (decision C11). The keys match the ENUM in schema.sql and
 // are also the allow-list the routes check against.

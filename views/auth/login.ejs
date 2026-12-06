@@ -17,6 +17,7 @@
       </div>
     <% } %>
 
+    <%- include('../partials/google-button') %>
     <form method="post" action="/login" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-field">

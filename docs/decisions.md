@@ -2315,3 +2315,31 @@ offered. Each one stays on the system side (C32): counts, sizes and settings, ne
 - **C102a:** the team could not find Delete (it was only on each account's Edit page). Every row of the Accounts
   list now has a **Delete** button next to Lock, with the same confirm pop-up; afterwards the list opens again with
   the same search. Not on your own row.
+
+## C103 — "Continue with Google" (sign in and sign up)
+
+**Date:** 2026-12-06. **Approved by the team** although it is outside the CCIT 106 boundary (OAuth is not in the
+handout; Passport is on the not-allowed list). Chosen: strict CSPC accounts only; CSPC uses Google Workspace for
+students; a new account must still enter the e-mailed code (two-factor on registering).
+
+- **No package:** OpenID Connect "authorization code" flow written by hand with Node's built-in `fetch`
+  (`googleSignIn.js`). Off (no button) until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; password
+  login stays, so nothing depends on Google.
+- **Flow:** `GET /auth/google` sends the browser to Google with a random `state` (one use, 10 minutes, checked
+  with a timing-safe compare; stops forged callbacks) and `nonce`. Google sends it back to
+  `/auth/google/callback` with a one-time code; the server swaps it (with the client secret, server to server,
+  HTTPS) for an ID token and checks: issuer, audience = our client id, not expired, nonce, `email_verified`,
+  e-mail ends in `@my.cspc.edu.ph`, and **`hd` = `my.cspc.edu.ph`** (CSPC's own Workspace: a personal Google
+  account made with a CSPC address has no `hd` and is refused). The signature is not checked with Google's keys:
+  OpenID Connect Core 3.1.3.7 allows this for a token received directly from the token endpoint over TLS.
+- **Existing account:** signed in (Google proved mailbox ownership); a locked account is refused.
+  **New account:** `/register/google`, the same checks as the password form (student number, names, school
+  details, council position, privacy consent) with the e-mail taken from Google (never a form field), then the
+  6-digit code is e-mailed and must be entered before the account is used. No password is chosen (an unusable
+  random hash is stored); "Forgot your password?" can set one later.
+- Audit: `auth.google_login`, `auth.google_refused` (reason only). Privacy notice updated (Google sees that you
+  signed in; we keep only the CSPC e-mail and name).
+- **Setup:** Google Cloud console → OAuth consent screen (Internal, if the project is in CSPC's Workspace) →
+  Credentials → OAuth client ID (Web application) → authorised redirect URI `SITE_URL/auth/google/callback`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
