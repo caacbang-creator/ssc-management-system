@@ -1,0 +1,78 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C103: the rest of the sign-up after "Continue with Google". The e-mail comes from Google (shown, never a form
+    field the browser could change). After this form, DAGITAB still e-mails a 6-digit code (two-factor on
+    registering). %>
+<main id="main" class="container form-page">
+  <section class="card">
+    <p class="eyebrow">Continue with Google</p>
+    <h1>Finish creating your account</h1>
+    <p class="muted">Signed in with Google as <strong><%= google.email %></strong>. Add your school details; then
+      enter the code we e-mail you, and your account is ready.</p>
+    <%- include('../partials/form-errors') %>
+
+    <form method="post" action="/register/google" novalidate class="steps-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <section class="step-panel" aria-labelledby="g-you-title">
+        <h2 class="step-title" id="g-you-title">You</h2>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="firstName">First name</label>
+            <input type="text" id="firstName" name="firstName" value="<%= old.firstName || '' %>" maxlength="60" autocomplete="given-name" required>
+          </div>
+          <div class="form-field">
+            <label for="lastName">Last name</label>
+            <input type="text" id="lastName" name="lastName" value="<%= old.lastName || '' %>" maxlength="60" autocomplete="family-name" required>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="studentNo">Student number</label>
+          <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo || '' %>" class="field-short"
+            maxlength="20" autocomplete="off" spellcheck="false" placeholder="2026-00001" aria-describedby="studentNo-hint" required>
+          <p class="hint" id="studentNo-hint">As printed on your school ID</p>
+        </div>
+      </section>
+
+      <section class="step-panel" aria-labelledby="g-school-title">
+        <h2 class="step-title" id="g-school-title">School details</h2>
+        <%- include('../partials/academic-fields', { old }) %>
+      </section>
+
+      <section class="step-panel" aria-labelledby="g-council-title">
+        <h2 class="step-title" id="g-council-title">Your college council</h2>
+        <p>You become a member of the student council of the department you chose, and of the Supreme Student Council (SSC).</p>
+        <div class="form-field">
+          <label for="joinAs">Join as</label>
+          <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
+            <option value="member">Member</option>
+            <% (locals.officerChoices || []).forEach((p) => { %>
+              <option value="<%= p %>"<% if (p === old.joinAs) { %> selected<% } %>><%= positionTitle(p) %> (officer)</option>
+            <% }) %>
+          </select>
+          <p class="hint" id="joinAs-hint">An officer position is only a request: the council's Governor decides it.</p>
+        </div>
+      </section>
+
+      <section class="step-panel" aria-labelledby="g-privacy-title">
+        <h2 class="step-title" id="g-privacy-title">Privacy and finish</h2>
+        <div class="notice" id="privacy-summary">
+          <p><strong>Your privacy.</strong> From Google we keep only your CSPC e-mail and name. We also keep your student
+            number, department, program, year level and section so you can join organizations and use their services.
+            We never see your Google password. <a href="/privacy">Read the full privacy notice</a>.</p>
+        </div>
+        <div class="form-field form-check">
+          <input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="privacy-summary"<% if (old.consent) { %> checked<% } %> required>
+          <label for="consent">I have read the privacy notice and agree to it.</label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Create account <span class="arrow" aria-hidden="true">&rarr;</span></button>
+        </div>
+      </section>
+    </form>
+  </section>
+  <p class="form-footer">Not you? <a href="/register">Register with your e-mail and a password instead</a></p>
+</main>
+
+<%- include('../partials/foot') %>
