@@ -74,3 +74,39 @@ describe('menus', () => {
     expect(res.text).toContain('href="/announcements?org=1"');
   });
 });
+
+// C109: the "Have a question?" box and the footer's contact column follow the organization of the page
+describe('C109: questions and the footer go to the organization shown', () => {
+  it("another council's announcement asks that council, and its footer is that council's", async () => {
+    const a = await one("SELECT id, org_id FROM announcements WHERE title = 'CCS sample hackathon news'");
+    const page = (await request(app).get(`/announcements/${a.id}`)).text;
+    expect(page).toContain(`href="/concerns/new?org=${a.org_id}">Ask CCS-CSC`);
+    expect(page).not.toContain('Ask the SSC');
+    expect(page).toContain('Talk to CCS-CSC');
+    expect(page).toContain(`href="/officers?org=${a.org_id}">Officers of CCS-CSC`);
+    expect(page).not.toContain('sscservices@cspc.edu.ph');
+  });
+
+  it("an SSC announcement keeps the SSC's; pages of no organization talk to SASO (C110)", async () => {
+    const ssc = await one("SELECT id FROM announcements WHERE org_id = 1 AND status = 'published' LIMIT 1");
+    const page = (await request(app).get(`/announcements/${ssc.id}`)).text;
+    expect(page).toContain('Ask the SSC');
+    expect(page).toContain('Talk to the SSC');
+    const privacy = (await request(app).get('/privacy')).text;
+    expect(privacy).toContain('Talk to SASO');
+    expect(privacy).toContain('href="/dagi">Ask DAGI');
+    expect(privacy).not.toContain('sscservices@cspc.edu.ph');
+    // C110: the footer shows the DAGITAB mark, not the SSC logo; no SSC-only quick link
+    const footer = privacy.slice(privacy.indexOf('<footer'));
+    expect(footer).toContain('/img/dagitab-logo.png');
+    expect(footer).not.toContain('/img/SSC.png');
+    expect(footer).not.toContain('SSC reports and resolutions');
+  });
+
+  it('membership is by invitation (C105), so the end of a council page explains how to join', async () => {
+    const ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
+    const page = (await request(app).get(`/officers?org=${ccs.id}`)).text;
+    expect(page).toContain('How to join');
+    expect(page).not.toContain('Ask to join');
+  });
+});

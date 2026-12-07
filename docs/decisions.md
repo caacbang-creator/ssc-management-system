@@ -2455,3 +2455,32 @@ students; a new account must still enter the e-mailed code (two-factor on regist
   a pop-up opens in them, so their animation stays off.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C109 — "Have a question?" and the footer follow the organization shown
+
+**Date:** 2026-12-07. Decided by the team.
+
+- **Announcement page:** the end box said "Ask the SSC" on every organization's post. It now asks the organization
+  that posted it ("Ask CCS-CSC" → `/concerns/new?org=<id>`); SSC posts keep "Ask the SSC".
+- **Footer:** on an organization's pages (`res.locals.publicOrg`, other than the SSC), the contact column is
+  "Talk to {acronym}": its officers, its concern form, its organization page and its adviser's name. The adviser's
+  e-mail is not shown (it is not public anywhere else). All other pages keep the SSC's contacts.
+- **"Ask to join" → "How to join"** on a council's About, Officers and Documents pages, because membership is by
+  invitation (C105); it leads to the organization page, which explains how.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C110 — The footer speaks for SASO
+
+**Date:** 2026-12-07. Decided by the team (SASO is the client, C28).
+
+- **Logo:** the footer shows the DAGITAB mark, not the SSC logo.
+- **Contact column:** "Talk to SASO" on every page that is not an organization's: Ask DAGI (which can pass a question on
+  to SASO staff), SASO forms, and the SASO Office in CSPC, Nabua. The SSC's own pages keep "Talk to the SSC"; other
+  organizations' pages keep their own column (C109). SASO's e-mail and social accounts are **not** listed: the team
+  has not given them yet, and none are made up.
+- **Quick links:** Find an organization, Campus calendar, Venue schedules, My organizations (logged in) or Create your
+  account (visitors), Track a concern, About DAGITAB, Privacy notice. "SSC reports and resolutions" moved out (the SSC's
+  menu bar has it); "SASO forms" moved to the SASO column.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

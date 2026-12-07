@@ -42,9 +42,14 @@
     <%- include('../partials/photo-viewer', { photos, title: announcement.title, label: 'Poster' }) %>
   <% } %>
 
+  <%# C109: every organization takes its own concerns, so the button asks the one that posted %>
   <div class="page-end">
     <p>Have a question about this?</p>
-    <a class="btn btn-primary" href="/concerns/new">Ask the SSC <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <% if (!locals.publicOrg || publicOrg.id === SSC_ORG_ID) { %>
+      <a class="btn btn-primary" href="/concerns/new">Ask the SSC <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <% } else { %>
+      <a class="btn btn-primary" href="/concerns/new?org=<%= publicOrg.id %>">Ask <%= publicOrg.acronym %> <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    <% } %>
   </div>
 </main>
 
