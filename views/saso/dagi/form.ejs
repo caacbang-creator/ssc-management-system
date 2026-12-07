@@ -36,6 +36,17 @@
         <p class="hint" id="keywords-hint">Other words students may use, separated by commas, e.g. "join, member, sali, club". DAGI matches these first.</p>
       </div>
       <div class="form-field">
+        <label for="parent_id">Follow-up of <span class="muted">(optional)</span></label>
+        <select id="parent_id" name="parent_id" aria-describedby="parent-hint">
+          <option value="">None: a main question</option>
+          <% parents.forEach((p) => { %>
+            <option value="<%= p.id %>"<% if (Number(entry.parent_id) === p.id) { %> selected<% } %>><%= p.question %></option>
+          <% }) %>
+        </select>
+        <p class="hint" id="parent-hint">After DAGI gives that answer, it offers this one as a follow-up button, and a short question
+          like "how long does it take?" is matched to it first.</p>
+      </div>
+      <div class="form-field">
         <label for="link">Page to open <span class="muted">(optional)</span></label>
         <input type="text" id="link" name="link" maxlength="200" value="<%= entry.link || '' %>" placeholder="/events" aria-describedby="link-hint">
         <p class="hint" id="link-hint">A page of this system, starting with "/". DAGI shows a "Take me there" link.</p>

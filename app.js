@@ -5,6 +5,7 @@ const express = require('express');
 const session = require('express-session');
 const path = require('path');
 const crypto = require('crypto');
+const { heldUploads } = require('./middleware/heldUploads');
 const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireLendingRole, refuseWhenSuspended, requireRecentPassword } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
@@ -24,6 +25,8 @@ const manageViolationRoutes = require('./routes/manageViolations');
 const sasoReviewRoutes = require('./routes/sasoReviews');
 const adminRoutes = require('./routes/adminAccounts');
 const adminSystemRoutes = require('./routes/adminSystem');
+const adminUploadRoutes = require('./routes/adminUploads');           // C112
+const uploadReportRoutes = require('./routes/uploadReports').router;  // C112
 const systemModel = require('./models/systemModel');
 const aboutRoutes = require('./routes/about');
 const officerRoutes = require('./routes/officers');
@@ -232,6 +235,9 @@ app.use((req, res, next) => {
 // Read HTML form posts into req.body
 app.use(express.urlencoded({ extended: false }));
 
+// C112: held or deleted uploads are never served (checked before the static files)
+app.use(heldUploads);
+
 // Serve CSS and images from /public
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -390,6 +396,7 @@ app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
 app.use('/items', requireLogin, itemRoutes);   // C111: the SSC's or a council's list (?org=), see routes/items.js
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
+app.use('/reports', requireLogin, uploadReportRoutes);   // C112: report a photo, video or file
 app.use('/elections', requireLogin, electionRoutes);   // C93: members of that organization only (inside)
 app.use('/dagi', dagiRoutes);   // C90: anyone asks; passing a question to SASO needs login (inside)
 app.use(['/dashboard', '/profile', '/settings', '/preferences', '/my-organizations'], requireLogin);
@@ -454,7 +461,8 @@ app.use('/saso', sasoStaff, sasoRoutes);
 
 // System administrator (C32): accounts and the audit log only, never organization records
 app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminRoutes);   // C92: password again after 15 minutes
-app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminSystemRoutes);   // C101: System health, site notice
+app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminSystemRoutes);
+app.use('/admin', requireRole('superadmin'), requireRecentPassword, adminUploadRoutes);   // C112: flagged uploads   // C101: System health, site notice
 
 // 404 handler: runs only when no route above matched
 app.use((req, res) => {

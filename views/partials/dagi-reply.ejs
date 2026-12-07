@@ -1,0 +1,38 @@
+<%# One DAGI answer (C90, C113), used by the floating panel and the DAGI page. Locals: t (the turn), back
+    (where an asked follow-up returns to), askSaso (the link to the hand-off form). A follow-up is a small POST
+    form that sends the entry's id, so DAGI answers exactly that entry (no JavaScript needed). %>
+<% const followUps = t.followUps || []; const related = t.related || []; %>
+<% if (t.greeting) { %>
+  <p>Hello! What would you like to know? You can ask about organizations, events, permits, proposals or accreditation.</p>
+<% } else if (t.unsure) { %>
+  <p>I'm not sure about that one.</p>
+  <% if (related.length > 0) { %>
+    <p>Maybe one of these helps:</p>
+    <ul><% related.forEach((r) => { %><li><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a></li><% }) %></ul>
+  <% } %>
+  <p>You can also ask it in other words, or <a href="<%= askSaso %>">ask SASO staff</a>.</p>
+<% } else { %>
+  <p class="dagi-answer-title"><%= t.title %></p>
+  <% if (t.steps) { %>
+    <ol><% t.steps.forEach((s) => { %><li><%= s %></li><% }) %></ol>
+  <% } else { %>
+    <p class="keep-lines"><%= t.text %></p>
+  <% } %>
+  <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+  <% if (related.length > 0) { %>
+    <p class="dagi-related">Related: <% related.forEach((r, j) => { %><%= j > 0 ? ' · ' : '' %><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a><% }) %></p>
+  <% } %>
+<% } %>
+<% if (followUps.length > 0) { %>
+  <p class="dagi-followup-label"><%= t.unsure ? 'Were you asking about one of these?' : 'You might also ask:' %></p>
+  <div class="dagi-chips">
+    <% followUps.forEach((f) => { %>
+      <form method="post" action="/dagi/ask">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="back" value="<%= back %>">
+        <input type="hidden" name="entry" value="<%= f.id %>">
+        <button type="submit" class="dagi-chip"><%= f.title %></button>
+      </form>
+    <% }) %>
+  </div>
+<% } %>

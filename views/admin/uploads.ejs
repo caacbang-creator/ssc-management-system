@@ -1,0 +1,92 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<%# C112: held and reported uploads. A picture opens only when the superadmin asks (it may be indecent). %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">System administrator</p>
+      <h1>Flagged uploads</h1>
+      <p class="page-lead">Photos, videos and files people reported. A reported file stays visible until <%= reportsToHold %>
+        different people report it; then it is held (hidden from everyone) until you decide.</p>
+    </div>
+  </div>
+
+
+  <section aria-labelledby="open-title">
+    <h2 class="section-heading" id="open-title">Waiting for you (<%= open.length %>)</h2>
+    <% if (open.length === 0) { %>
+      <div class="card empty-state"><p>Nothing is waiting. Held and reported uploads show here.</p></div>
+    <% } else { %>
+      <div class="upload-review-grid">
+        <% open.forEach((f) => { %>
+          <article class="card upload-review" aria-labelledby="flag-<%= f.id %>">
+            <h3 id="flag-<%= f.id %>">
+              <% if (f.status === 'held') { %><span class="pill pill-rejected">Held: hidden</span><% } else { %><span class="pill pill-pending">Reported: still shown</span><% } %>
+              <span class="visually-hidden">Upload <%= f.id %></span>
+            </h3>
+            <div class="upload-preview">
+              <% if (!f.onDisk) { %>
+                <p class="meta">The file is no longer on the server (the form was not saved, or it was replaced).</p>
+              <% } else if (f.kind === 'picture') { %>
+                <details>
+                  <summary class="btn btn-secondary btn-sm">Show the picture</summary>
+                  <img src="/admin/uploads/<%= f.id %>/file" alt="The flagged picture" loading="lazy">
+                </details>
+              <% } else { %>
+                <a class="btn btn-secondary btn-sm" href="/admin/uploads/<%= f.id %>/file" target="_blank" rel="noopener">Open the <%= f.kind %> <span class="visually-hidden">(opens in a new tab)</span></a>
+              <% } %>
+            </div>
+            <dl class="details">
+              <dt>Why</dt><dd><%= f.reason || 'No reason given' %></dd>
+              <dt>Reports</dt><dd><%= f.report_count %> <%= f.report_count === 1 ? 'person' : 'different people' %></dd>
+              <dt>Uploaded by</dt><dd><%= f.uploader_name ? `${f.uploader_name} (${f.uploader_email})` : 'Not known' %></dd>
+              <dt>File</dt><dd class="upload-key"><%= f.file_key %></dd>
+              <dt>When</dt><dd><%= formatDate(f.created_at) %></dd>
+            </dl>
+            <div class="row-actions">
+              <form method="post" action="/admin/uploads/<%= f.id %>/release" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-secondary btn-sm">It is fine: release<span class="visually-hidden"> upload <%= f.id %></span></button>
+              </form>
+              <details class="confirm">
+                <summary class="btn btn-danger btn-sm">Delete<span class="visually-hidden"> upload <%= f.id %></span></summary>
+                <form method="post" action="/admin/uploads/<%= f.id %>/delete" class="confirm-box">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <p>Delete this file for good? It stays hidden wherever it was used, and the person who uploaded it is told.</p>
+                  <button type="submit" class="btn btn-danger btn-sm">Yes, delete it</button>
+                </form>
+              </details>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="section-gap" aria-labelledby="done-title">
+    <h2 class="section-heading" id="done-title">Recent decisions</h2>
+    <% if (reviewed.length === 0) { %>
+      <div class="card empty-state"><p>No decisions yet.</p></div>
+    <% } else { %>
+      <div class="table-wrap card">
+        <table>
+          <thead><tr><th scope="col">File</th><th scope="col">Why</th><th scope="col">Decision</th><th scope="col">By</th><th scope="col">When</th></tr></thead>
+          <tbody>
+            <% reviewed.forEach((f) => { %>
+              <tr>
+                <td class="upload-key"><%= f.file_key %></td>
+                <td><%= f.reason || '-' %></td>
+                <td><% if (f.status === 'released') { %><span class="pill pill-approved">Released</span><% } else { %><span class="pill pill-rejected">Deleted</span><% } %></td>
+                <td><%= f.reviewer_name || '-' %></td>
+                <td><%= formatDate(f.reviewed_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</main>
+
+<%- include('../partials/foot') %>

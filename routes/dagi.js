@@ -1,5 +1,5 @@
-// DAGI, the help assistant (C90). Answers come from the FAQ and tutorials SASO staff wrote: worded by
-// Claude Haiku 5.5 when the AI is on (C97, dagiAi.js), otherwise by DAGI's free word matching.
+// DAGI, the help assistant (C90, C113). Answers come only from the FAQ and tutorials SASO staff wrote, found by
+// DAGI's free word matching (no AI service). Each answer offers the follow-up questions SASO linked to it.
 //   GET  /dagi               the full page: the conversation, tutorials, every FAQ, "My questions"
 //   GET  /dagi/entries/:id   one FAQ answer or tutorial
 //   POST /dagi/ask           ask DAGI (anyone); answered from dagi_faqs, kept in the session only
@@ -7,7 +7,6 @@
 // Mounted in app.js at /dagi. Plain forms + Post/Redirect/Get: works without JavaScript.
 const express = require('express');
 const dagiModel = require('../models/dagiModel');
-const dagiAi = require('../dagiAi');
 const userModel = require('../models/userModel');
 const { requireLogin } = require('../middleware/auth');
 const { notify } = require('../notify');
@@ -21,6 +20,7 @@ const router = express.Router();
 const MAX_TURNS = 4;          // the last questions kept in the session
 const MAX_OPEN = 5;           // open questions one student may have waiting
 const ANSWER_SNIPPET = 700;   // characters of an answer kept in the session for the floating panel
+const MAX_FOLLOW_UPS = 4;     // follow-up buttons under one answer (C113)
 
 function parseId(value) {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
@@ -38,41 +38,44 @@ function localPath(value) {
   return v;
 }
 
-// What DAGI says to one question. Stored in the session as a small snapshot so the floating panel can show it
-// on every page without a database query.
-function replyTo(question, entries) {
-  if (dagiModel.words(question).length === 0) {
-    return { q: question, greeting: true, related: [] };
-  }
-  const { best, related } = dagiModel.match(question, entries);
-  const rel = related.map((e) => ({ id: e.id, title: e.question }));
-  if (!best) return { q: question, unsure: true, related: rel };
+const brief = (e) => ({ id: e.id, title: e.question });
+
+// One staff-written answer as a turn. Its follow-up questions (C113) are offered as buttons, and are not
+// repeated under "Related".
+function answerTurn(question, entry, entries, related = []) {
+  const followUps = dagiModel.followUpsOf(entry.id, entries).slice(0, MAX_FOLLOW_UPS);
+  const shown = new Set([entry.id, ...followUps.map((f) => f.id)]);
   return {
     q: question,
-    id: best.id,
-    kind: best.kind,
-    title: best.question,
-    text: best.kind === 'tutorial' ? null : String(best.answer).slice(0, ANSWER_SNIPPET),
-    steps: best.kind === 'tutorial' ? dagiModel.steps(best) : null,
-    link: best.link,
-    related: rel
+    id: entry.id,
+    kind: entry.kind,
+    title: entry.question,
+    text: entry.kind === 'tutorial' ? null : String(entry.answer).slice(0, ANSWER_SNIPPET),
+    steps: entry.kind === 'tutorial' ? dagiModel.steps(entry) : null,
+    link: entry.link,
+    followUps: followUps.map(brief),
+    related: related.filter((r) => !shown.has(r.id)).map(brief)
   };
 }
 
-// C97: an AI answer, worded from the FAQ. It names the entry it used, so the student can open the full,
-// staff-written answer; "related" still comes from the word matching.
-function aiTurn(question, ai, entries, related) {
-  const source = entries.find((e) => e.id === ai.entryId) || null;
-  return {
-    q: question,
-    ai: ai.kind || 'faq',   // 'faq', 'general' (marked, not from the FAQ) or 'followup' (DAGI asks back)
-    id: source ? source.id : null,
-    title: source ? source.question : null,
-    text: ai.text,
-    steps: null,
-    link: source ? source.link : null,
-    related: ai.kind === 'followup' ? [] : related.filter((r) => !source || r.id !== source.id)
-  };
+// What DAGI says to one question. Stored in the session as a small snapshot so the floating panel can show it
+// on every page without a database query. contextId = the entry DAGI answered last (C113): a short follow-up
+// like "how long does it take?" is matched against that entry's follow-ups first.
+function replyTo(question, entries, contextId) {
+  if (dagiModel.words(question).length === 0) {
+    return { q: question, greeting: true, related: [], followUps: [] };
+  }
+  const { best, related } = dagiModel.match(question, entries, contextId);
+  if (best) return answerTurn(question, best, entries, related);
+  // Not sure: offer the follow-ups of the last answer too, since the question was probably about it
+  const ctxFollowUps = contextId ? dagiModel.followUpsOf(contextId, entries).slice(0, MAX_FOLLOW_UPS) : [];
+  return { q: question, unsure: true, related: related.map(brief), followUps: ctxFollowUps.map(brief) };
+}
+
+// The entry DAGI answered last in this conversation (null when none)
+function lastAnswerId(turns) {
+  const answered = (turns || []).filter((t) => t.id);
+  return answered.length > 0 ? answered[answered.length - 1].id : null;
 }
 
 async function renderPage(req, res, status, extra = {}) {
@@ -80,7 +83,9 @@ async function renderPage(req, res, status, extra = {}) {
   res.status(status).render('dagi/index', {
     title: 'DAGI · Help',
     tutorials: entries.filter((e) => e.kind === 'tutorial').map((e) => ({ ...e, stepList: dagiModel.steps(e) })),
-    faqs: entries.filter((e) => e.kind === 'faq'),
+    // C113: top-level questions, each with the follow-ups SASO linked to it
+    faqs: entries.filter((e) => e.kind === 'faq' && !entries.some((p) => p.id === e.parent_id))
+      .map((e) => ({ ...e, followUps: dagiModel.followUpsOf(e.id, entries) })),
     turns: req.session.dagi || [],
     myQuestions: req.user ? await dagiModel.listForUser(req.user.id) : [],
     askErrors: extra.askErrors || [],
@@ -111,17 +116,19 @@ router.get('/entries/:id', async (req, res, next) => {
 
 router.post('/ask', askLimit, async (req, res, next) => {
   try {
-    const question = String(req.body.question ?? '').trim();
-    if (question === '' || question.length > 300) {
-      return renderPage(req, res, 422, { askErrors: ['Type a question for DAGI (up to 300 characters).'], oldQuestion: question.slice(0, 300) });
-    }
     const entries = await dagiModel.listEntries();
-    let turn = replyTo(question, entries);
-    if (!turn.greeting) {
-      // C97: the AI answer when there is one; otherwise (AI off, limit reached, not in the FAQ, an error)
-      // the word-matching answer above stays
-      const ai = await dagiAi.ask(question, entries, req.session.dagi || []);
-      if (ai && ai.text) turn = aiTurn(question, ai, entries, turn.related);
+    // C113: a follow-up button sends the entry's id: DAGI answers exactly that entry
+    const pickedId = parseId(String(req.body.entry ?? ''));
+    const picked = pickedId ? entries.find((e) => e.id === pickedId) : null;
+    let turn;
+    if (picked) {
+      turn = answerTurn(picked.question, picked, entries);
+    } else {
+      const question = String(req.body.question ?? '').trim();
+      if (question === '' || question.length > 300) {
+        return renderPage(req, res, 422, { askErrors: ['Type a question for DAGI (up to 300 characters).'], oldQuestion: question.slice(0, 300) });
+      }
+      turn = replyTo(question, entries, lastAnswerId(req.session.dagi));
     }
     req.session.dagi = [...(req.session.dagi || []), turn].slice(-MAX_TURNS);
     req.session.dagiOpen = true;   // the floating panel opens on the next page, showing the answer

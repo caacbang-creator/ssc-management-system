@@ -14,7 +14,8 @@ const LOGIN_COLUMNS = `id, email, first_name, student_no, password_hash, is_acti
 // A locked or deactivated account (is_active = 0) is not loaded, so it is logged out at once.
 async function findById(id) {
   const [rows] = await pool.query(
-    `SELECT id, student_no, first_name, last_name, email, role, college, program, year_level, section, two_factor, created_at
+    `SELECT id, student_no, first_name, last_name, email, role, college, program, year_level, section, two_factor,
+            photo_path, created_at
      FROM users WHERE id = ? AND is_active = 1`,
     [id]
   );
@@ -110,6 +111,26 @@ async function updateName(userId, firstName, lastName) {
     [firstName, lastName, userId]
   );
   return result.affectedRows;
+}
+
+// C112: the profile picture ('/uploads/avatars/...') or NULL to go back to initials. Returns the old path,
+// so the route can delete the old file.
+async function setPhoto(userId, photoPath) {
+  const [rows] = await pool.query('SELECT photo_path FROM users WHERE id = ?', [userId]);
+  if (rows.length === 0) return undefined;
+  await pool.query('UPDATE users SET photo_path = ? WHERE id = ?', [photoPath, userId]);
+  return rows[0].photo_path;
+}
+
+// C112: when the superadmin deletes a held profile picture, the account goes back to initials
+async function clearPhotoByPath(photoPath) {
+  await pool.query('UPDATE users SET photo_path = NULL WHERE photo_path = ?', [photoPath]);
+}
+
+// C112: who is told when an upload is held or reported
+async function listActiveSuperadmins() {
+  const [rows] = await pool.query("SELECT id FROM users WHERE role = 'superadmin' AND is_active = 1 AND deleted_at IS NULL");
+  return rows;
 }
 
 // C106: one student account for SASO's Students page (only students, never office accounts or erased ones)
@@ -378,7 +399,7 @@ async function deleteAccount(id, { unusableHash, schoolYear }) {
         `UPDATE users
          SET first_name = 'Deleted', last_name = 'account', email = CONCAT('deleted-', id, '@deleted.invalid'),
              student_no = NULL, password_hash = ?, is_active = 0, privacy_consent_at = NULL,
-             college = NULL, program = NULL, year_level = NULL, section = NULL,
+             college = NULL, program = NULL, year_level = NULL, section = NULL, photo_path = NULL,
              email_verified_at = NULL, login_bypass_until = NULL, welcome_seen_at = NULL, deleted_at = NOW()
          WHERE id = ? AND ${NOT_LAST_SUPERADMIN}`,
         [unusableHash, id]
@@ -405,6 +426,9 @@ async function deleteAccount(id, { unusableHash, schoolYear }) {
 }
 
 module.exports = {
+  setPhoto,
+  clearPhotoByPath,
+  listActiveSuperadmins,
   updateAccount,
   findOtherWith,
   deleteBlockers,

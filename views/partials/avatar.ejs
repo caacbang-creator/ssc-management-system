@@ -1,14 +1,6 @@
-<%
-  // A person's directory photo, or their initials when there is none.
-  // Usage: include('partials/avatar', { person, size: 'sm' | 'lg' | '', duty: true/false })
-  //   person needs first_name, last_name and photo_path (photo_path may be null).
-  // duty = true adds the gold OOTD ring. The full name is the alt text.
-  const fullName = `${person.first_name} ${person.last_name}`;
-  const initials = (person.first_name[0] + (person.last_name ? person.last_name[0] : '')).toUpperCase();
-  const classes = ['avatar', locals.size ? 'avatar-' + size : '', locals.duty ? 'avatar-duty' : ''].filter(Boolean).join(' ');
+<%#
+  C112: a person's profile picture, or their initials when they have none. The name is always written next to
+  it, so the picture is decorative (alt=""). Usage: include('avatar', { person, cls: 'account-initials' })
+  person needs first_name, last_name and photo_path. A held picture is replaced by the server ("Under review").
 %>
-<% if (person.photo_path) { %>
-  <img class="<%= classes %>" src="<%= person.photo_path %>" alt="<%= fullName %>" loading="lazy">
-<% } else { %>
-  <span class="<%= classes %>" role="img" aria-label="<%= fullName %>"><%= initials %></span>
-<% } %>
+<% if (person.photo_path) { %><img class="<%= cls %> avatar-photo" src="<%= person.photo_path %>" alt="" width="40" height="40" aria-hidden="true"><% } else { %><span class="<%= cls %>" aria-hidden="true"><%= ((person.first_name || '?')[0] + (person.last_name || '')[0] || '').toUpperCase() %></span><% } %>

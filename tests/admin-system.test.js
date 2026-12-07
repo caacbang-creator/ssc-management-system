@@ -6,10 +6,10 @@ beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
 
 describe('C101: System health', () => {
-  it('shows the database, e-mail, AI, sign-ins, storage, accounts and server', async () => {
+  it('shows the database, e-mail, DAGI, sign-ins, storage, accounts and server', async () => {
     const res = await (await login('superadmin')).get('/admin/system');
     expect(res.status).toBe(200);
-    for (const part of ['Database', 'E-mail', "DAGI's AI", 'Signed in now', 'File storage', 'Server', 'Notice on every page']) {
+    for (const part of ['Database', 'E-mail', 'DAGI, the help assistant', 'Signed in now', 'File storage', 'Server', 'Notice on every page']) {
       expect(res.text).toContain(part);
     }
     expect(res.text).toContain('Working');      // the database answered

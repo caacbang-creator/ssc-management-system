@@ -19,6 +19,7 @@
       <figcaption>
         <% if (photo.caption) { %><span><%= photo.caption %></span><% } %>
         <span class="lightbox-count"><%= i + 1 %> of <%= total %></span>
+        <%- include('report-button', { file: photo.file_path, label: `${label} ${i + 1}` }) %>
       </figcaption>
     </figure>
     <% if (total > 1) { %>

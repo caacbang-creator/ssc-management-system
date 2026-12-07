@@ -7,7 +7,7 @@
     <div>
       <p class="eyebrow">System administrator</p>
       <h1>System health</h1>
-      <p class="page-lead">Check that the database, e-mail, DAGI's AI and file storage work, see who is signed in,
+      <p class="page-lead">Check that the database, e-mail, DAGI and file storage work, see who is signed in,
         and post a notice on top of every page (for example, planned maintenance).</p>
     </div>
   </div>
@@ -45,18 +45,14 @@
       <% } %>
     </section>
 
-    <section class="card system-card" aria-labelledby="ai-title">
-      <h2 id="ai-title">DAGI's AI</h2>
-      <% if (ai.on) { %>
-        <p><span class="pill <%= ai.spent >= ai.cap ? 'pill-pending' : 'pill-approved' %>"><%= ai.spent >= ai.cap ? 'Limit reached' : 'On' %></span></p>
-      <% } else { %>
-        <p><span class="pill pill-draft">Off</span></p>
-      <% } %>
+    <section class="card system-card" aria-labelledby="dagi-title">
+      <h2 id="dagi-title">DAGI, the help assistant</h2>
+      <p><span class="pill <%= dagi.entries > 0 ? 'pill-approved' : 'pill-pending' %>"><%= dagi.entries > 0 ? 'Answering' : 'No FAQ yet' %></span></p>
       <dl class="details">
-        <dt>This month</dt><dd><%= ai.answers %> answer<%= ai.answers === 1 ? '' : 's' %></dd>
-        <dt>Spent</dt><dd>₱<%= Number(ai.spent).toFixed(2) %> of ₱<%= Number(ai.cap).toFixed(2) %></dd>
+        <dt>FAQ and tutorials</dt><dd><%= dagi.entries %> (<%= dagi.followUps %> follow-up<%= dagi.followUps === 1 ? '' : 's' %>)</dd>
+        <dt>Waiting for SASO</dt><dd><%= dagi.open %> question<%= dagi.open === 1 ? '' : 's' %></dd>
       </dl>
-      <p class="muted"><%= ai.on ? 'Past the limit, DAGI answers by word matching until next month.' : 'DAGI answers by word matching. Set ANTHROPIC_API_KEY on the host to turn the AI on.' %></p>
+      <p class="muted">DAGI answers only from the FAQ SASO staff write; no AI service is used. SASO staff edit it in DAGI questions and FAQ.</p>
     </section>
 
     <section class="card system-card" aria-labelledby="who-title">

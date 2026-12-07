@@ -2517,3 +2517,91 @@ ALTER TABLE transactions ADD COLUMN org_id INT UNSIGNED NOT NULL DEFAULT 1 AFTER
 ```
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+
+## C112 — Profile pictures and reporting uploads
+
+**Date:** 2026-12-07. Decided by the team (questions answered on 2026-12-07). The AI check first planned here was
+dropped before release (C113).
+
+- **Profile picture (Settings):** every account may add one (C13 rules: JPG/PNG/WebP, 5 MB, real image bytes,
+  server-chosen name, login checked before multer). It is shown beside the name to **everyone** (header, sidebar,
+  Settings). Remove goes back to initials; erasing the account clears it.
+- **Report (logged-in users):** a "Report" link on photos and videos (photo viewer, video lists) asks why. One report
+  per person per file. The first report notifies the superadmin; the file is **held** once **3 different people**
+  report it, so one person alone cannot hide someone else's photo (team default, easy to change: `REPORTS_TO_HOLD`).
+  A held file is not served to anyone (`middleware/heldUploads.js`, before `express.static`); a picture shows an
+  "Under review" placeholder instead.
+- **Superadmin, System → Flagged uploads (`/admin/uploads`):** held first, then reported. A picture opens only on
+  "Show the picture". **Release** shows it again; **Delete** removes the file for good (it stays hidden, a profile
+  picture goes back to initials). Both are audit-logged. This is a system safety task like locking an account, not a
+  review of an organization's records (C32).
+- No new package (multer, C13).
+
+Live database (run once, before redeploying):
+
+```sql
+ALTER TABLE users ADD COLUMN photo_path VARCHAR(255) NULL AFTER section;
+
+CREATE TABLE upload_flags (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  file_key VARCHAR(255) NOT NULL,
+  uploaded_by INT UNSIGNED NULL,
+  reason VARCHAR(255) NULL,
+  report_count INT UNSIGNED NOT NULL DEFAULT 0,
+  status ENUM('reported', 'held', 'released', 'removed') NOT NULL,
+  reviewed_by INT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_upload_flags_file (file_key),
+  INDEX idx_upload_flags_status (status),
+  CONSTRAINT fk_upload_flags_uploader FOREIGN KEY (uploaded_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_upload_flags_reviewer FOREIGN KEY (reviewed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE upload_reports (
+  flag_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  reason ENUM('sexual', 'violent', 'hateful', 'other') NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (flag_id, user_id),
+  CONSTRAINT fk_upload_reports_flag FOREIGN KEY (flag_id) REFERENCES upload_flags (id) ON DELETE CASCADE,
+  CONSTRAINT fk_upload_reports_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C113 — No AI service: DAGI answers from SASO's FAQ, with follow-up questions
+
+**Date:** 2026-12-07. Decided by the team: "we will not use Claude Haiku anymore". This **replaces C97** (DAGI's AI
+answers) and the AI upload check planned in C112.
+
+- **Removed:** `dagiAi.js`, the AI upload check, the `@anthropic-ai/sdk` package (`npm uninstall`), the
+  `dagi_ai_usage` table and the settings `ANTHROPIC_API_KEY`, `DAGI_AI_MONTHLY_PESOS`, `DAGI_AI_PESOS_PER_DOLLAR`.
+  Nothing a user types or uploads is sent to an AI service; the privacy notice says so.
+- **DAGI answers only from the FAQ SASO staff write**, by word matching (C90), improved:
+  - word endings and a few Filipino and short forms count as the same word ("approved" = "approve",
+    "humiram" = "borrow", "pfp" = "photo");
+  - **follow-up questions:** `dagi_faqs.parent_id` links an entry to the entry it follows. After an answer, DAGI shows
+    its follow-ups as buttons (a button answers exactly that entry), and the next typed question is matched to those
+    follow-ups first, so a short "how long does it take?" or "can I cancel it?" gets the answer about the last topic;
+  - when DAGI is not sure, it still offers the last answer's follow-ups, related entries and "Ask SASO staff".
+- **Starter FAQ:** `database/dagi-faq.js` holds 64 entries (59 questions and 5 tutorials; 15 are main topics and 49 are follow-ups) about
+  joining, accounts and sign-in, profile pictures and reports, events, field trips, borrowing, appointments, concerns,
+  proposals, venues, accreditation, financial reports, elections and contacting SASO. The seed uses it;
+  `node database/dagi-faq.js` adds the missing ones to an existing database without changing SASO's own edits.
+- **SASO staff** choose "Follow-up of" when they add or edit an entry; an unknown entry or a loop is refused (422).
+- **Superadmin System page:** the "DAGI's AI" card is now "DAGI": number of entries and follow-ups, questions waiting.
+
+Live database (run once, before redeploying; then run `node database/dagi-faq.js` once):
+
+```sql
+ALTER TABLE dagi_faqs ADD COLUMN parent_id INT UNSIGNED NULL AFTER link,
+  ADD CONSTRAINT fk_dagi_faqs_parent FOREIGN KEY (parent_id) REFERENCES dagi_faqs (id) ON DELETE SET NULL;
+DROP TABLE IF EXISTS dagi_ai_usage;
+```
+
+On the host, the `ANTHROPIC_API_KEY` setting can be deleted.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
