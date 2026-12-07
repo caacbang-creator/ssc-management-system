@@ -7590,11 +7590,11 @@ body.is-loading::before {
 .dagi-bot { align-self: flex-start; background: var(--tint); color: var(--ink); border-bottom-left-radius: 4px; }
 .dagi-answer-title { font-weight: 700; }
 .dagi-related { font-size: 0.82rem; color: var(--muted); }
-/* C97: an AI-worded answer says so (text, not colour only); the SASO page shows the month's AI cost */
-.dagi-ai-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.dagi-ai-usage { padding: 0.75rem 1rem; margin-bottom: 1rem; }
-/* C97a: general advice is set apart with a "wait" edge (amber) plus its words; the warning under the ask box */
-.dagi-ai-general { border-left: 3px solid var(--wait-edge, #B45309); padding-left: 0.5rem; }
+/* C113: the follow-up questions SASO linked to an answer */
+.dagi-followup-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-top: 0.5rem; }
+.dagi-faq-followups { margin-top: 0.75rem; padding-left: 0.85rem; border-left: 3px solid var(--line); }
+.dagi-faq-followups details { margin-top: 0.4rem; }
+.dagi-faq-followups summary { cursor: pointer; font-weight: 600; }
 .dagi-warning { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
 .dagi-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; }
 .dagi-chips form { margin: 0; }
@@ -8955,3 +8955,38 @@ main#main > .home-hero {
 
 /* C111: who may borrow a council's items, above the steps */
 .borrow-who { margin: 0 0 1.25rem; }
+
+/* ---------- C112: profile pictures, Report, and the superadmin's flagged uploads ---------- */
+/* A photo takes the place of the initials circle, at the same size */
+img.avatar-photo { object-fit: cover; padding: 0; background: var(--line); }
+.avatar-large {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-size: 1.9rem;
+  font-weight: 700;
+  border: 3px solid var(--gold);
+}
+.avatar-row { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
+.avatar-row p { margin: 0; }
+.avatar-form { margin-bottom: 0.5rem; }
+
+/* "Report" is a quiet text link under a photo or video, opening the usual pop-up */
+.report-button { display: inline-block; margin-left: 0.5rem; }
+.report-button > summary.report-link { font-size: 0.85rem; color: inherit; opacity: 0.85; text-decoration: underline; cursor: pointer; }
+.report-reasons { border: 0; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.4rem; }
+.report-reasons legend { font-weight: 600; margin-bottom: 0.5rem; }
+.report-reasons label { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; }
+
+.upload-review-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.upload-review h3 { margin-top: 0; }
+.upload-preview { margin: 0.75rem 0; }
+.upload-preview img { display: block; max-width: 100%; max-height: 22rem; margin-top: 0.75rem; border-radius: 8px; border: 1px solid var(--line); }
+.upload-key { font-family: ui-monospace, monospace; font-size: 0.85rem; word-break: break-all; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }

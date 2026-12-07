@@ -11,7 +11,7 @@
         <video src="<%= v.file_path %>" controls preload="metadata" playsinline aria-label="<%= v.title %>">
           <a href="<%= v.file_path %>">Download the video: <%= v.title %></a>
         </video>
-        <figcaption><%= v.title %></figcaption>
+        <figcaption><%= v.title %> <%- include('report-button', { file: v.file_path, label: `the video "${v.title}"` }) %></figcaption>
       </figure>
     <% }) %>
   </div>

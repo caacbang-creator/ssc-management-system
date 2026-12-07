@@ -23,36 +23,7 @@
             <p class="dagi-bubble dagi-user"><span class="visually-hidden">You asked: </span><%= t.q %></p>
             <div class="dagi-bubble dagi-bot"<% if (i === turns.length - 1) { %> id="latest"<% } %>>
               <span class="visually-hidden">DAGI: </span>
-              <% if (t.greeting) { %>
-                <p>Hello! What would you like to know?</p>
-              <% } else if (t.unsure) { %>
-                <p>I'm not sure about that one.</p>
-                <% if (t.related.length > 0) { %>
-                  <p>Maybe one of these helps:</p>
-                  <ul><% t.related.forEach((r) => { %><li><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a></li><% }) %></ul>
-                <% } %>
-                <p><a href="#ask-saso">Ask SASO staff instead</a></p>
-              <% } else { %>
-                <% if (t.ai === 'general') { %>
-                  <p class="dagi-ai-label dagi-ai-general">General advice, not from SASO's FAQ. Check rules and deadlines with SASO staff.</p>
-                <% } else if (t.ai === 'followup') { %>
-                  <p class="dagi-ai-label">DAGI needs one more detail:</p>
-                <% } else if (t.ai) { %>
-                  <p class="dagi-ai-label">Worded by AI from SASO's FAQ.</p>
-                <% } else { %>
-                  <p class="dagi-answer-title"><%= t.title %></p>
-                <% } %>
-                <% if (t.steps) { %>
-                  <ol><% t.steps.forEach((s) => { %><li><%= s %></li><% }) %></ol>
-                <% } else { %>
-                  <p class="keep-lines"><%= t.text %></p>
-                <% } %>
-                <% if (t.ai && t.id) { %><p><a href="/dagi/entries/<%= t.id %>">SASO's answer: <%= t.title %></a></p><% } %>
-                <% if (t.link) { %><p><a href="<%= t.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
-                <% if (t.related.length > 0) { %>
-                  <p class="dagi-related">Related: <% t.related.forEach((r, j) => { %><%= j > 0 ? ' · ' : '' %><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a><% }) %></p>
-                <% } %>
-              <% } %>
+              <%- include('../partials/dagi-reply', { t, back: '/dagi', askSaso: '#ask-saso' }) %>
             </div>
           <% }) %>
         </div>
@@ -99,6 +70,18 @@
               <summary><%= f.question %></summary>
               <p class="keep-lines"><%= f.answer %></p>
               <% if (f.link) { %><p><a href="<%= f.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+              <% if (f.followUps.length > 0) { %>
+                <div class="dagi-faq-followups">
+                  <p class="dagi-followup-label">Follow-up questions</p>
+                  <% f.followUps.forEach((c) => { %>
+                    <details>
+                      <summary><%= c.question %></summary>
+                      <p class="keep-lines"><%= c.answer %></p>
+                      <% if (c.link) { %><p><a href="<%= c.link %>">Take me there <span aria-hidden="true">&rarr;</span></a></p><% } %>
+                    </details>
+                  <% }) %>
+                </div>
+              <% } %>
             </details>
           <% }) %>
         <% } %>

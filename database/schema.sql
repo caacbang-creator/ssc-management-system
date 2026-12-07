@@ -16,8 +16,11 @@ DROP TABLE IF EXISTS election_candidates;
 DROP TABLE IF EXISTS elections;
 DROP TABLE IF EXISTS user_devices;
 DROP TABLE IF EXISTS site_notice;
+DROP TABLE IF EXISTS upload_reports;
+DROP TABLE IF EXISTS upload_flags;
+DROP TABLE IF EXISTS ai_moderation_usage;   -- C113: no longer used (no AI); dropped so older databases are cleaned
 DROP TABLE IF EXISTS org_invitations;
-DROP TABLE IF EXISTS dagi_ai_usage;
+DROP TABLE IF EXISTS dagi_ai_usage;         -- C113: no longer used (no AI)
 DROP TABLE IF EXISTS dagi_questions;
 DROP TABLE IF EXISTS dagi_faqs;
 DROP TABLE IF EXISTS event_safety_reports;
@@ -98,6 +101,7 @@ CREATE TABLE users (
   program VARCHAR(12) NULL,
   year_level TINYINT UNSIGNED NULL,
   section VARCHAR(10) NULL,
+  photo_path VARCHAR(255) NULL,                -- C112: profile picture, '/uploads/avatars/...'; NULL = initials
   -- C92: set when the person first enters an e-mailed sign-in code (proves they own the mailbox)
   email_verified_at DATETIME NULL,
   -- C92: the superadmin may let one account sign in WITHOUT the e-mailed code until this time
@@ -1290,10 +1294,12 @@ CREATE TABLE dagi_faqs (
   answer TEXT NOT NULL,
   keywords VARCHAR(300) NOT NULL DEFAULT '',   -- extra words that should find this entry, comma-separated
   link VARCHAR(200) NULL,                      -- a page of this system to open, e.g. /organizations
+  parent_id INT UNSIGNED NULL,                 -- C113: a follow-up of this entry (offered after its answer)
   updated_by INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_dagi_faqs_user FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+  CONSTRAINT fk_dagi_faqs_user FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_dagi_faqs_parent FOREIGN KEY (parent_id) REFERENCES dagi_faqs (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -1312,19 +1318,6 @@ CREATE TABLE dagi_questions (
   INDEX idx_dagi_questions_user (user_id),
   CONSTRAINT fk_dagi_questions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_dagi_questions_staff FOREIGN KEY (answered_by) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ---------------------------------------------------------------
--- dagi_ai_usage (C97): what DAGI's AI answers cost, one row per month ('2026-12'). DAGI stops asking the AI
--- when cost_pesos reaches DAGI_AI_MONTHLY_PESOS (.env, default 30). No question text and no user is stored.
--- ---------------------------------------------------------------
-CREATE TABLE dagi_ai_usage (
-  month CHAR(7) PRIMARY KEY,
-  answers INT UNSIGNED NOT NULL DEFAULT 0,
-  input_tokens INT UNSIGNED NOT NULL DEFAULT 0,
-  output_tokens INT UNSIGNED NOT NULL DEFAULT 0,
-  cost_pesos DECIMAL(10, 4) NOT NULL DEFAULT 0,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -1441,3 +1434,36 @@ CREATE TABLE org_invitations (
   CONSTRAINT fk_org_invitations_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_org_invitations_by FOREIGN KEY (invited_by) REFERENCES users (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- C112, C113: uploads that logged-in users reported. A file reported by 3 different people is HELD: the server
+-- does not send it (middleware/heldUploads.js) until the superadmin releases or deletes it. file_key is the
+-- file's address: '/uploads/<folder>/<name>'.
+-- ---------------------------------------------------------------
+CREATE TABLE upload_flags (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  file_key VARCHAR(255) NOT NULL,
+  uploaded_by INT UNSIGNED NULL,                 -- who uploaded it (when known)
+  reason VARCHAR(255) NULL,                      -- the first report's reason
+  report_count INT UNSIGNED NOT NULL DEFAULT 0,
+  status ENUM('reported', 'held', 'released', 'removed') NOT NULL,
+  reviewed_by INT UNSIGNED NULL,
+  reviewed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_upload_flags_file (file_key),
+  INDEX idx_upload_flags_status (status),
+  CONSTRAINT fk_upload_flags_uploader FOREIGN KEY (uploaded_by) REFERENCES users (id) ON DELETE SET NULL,
+  CONSTRAINT fk_upload_flags_reviewer FOREIGN KEY (reviewed_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One report per person per file (C112), so one person cannot hide a file by reporting it again and again
+CREATE TABLE upload_reports (
+  flag_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  reason ENUM('sexual', 'violent', 'hateful', 'other') NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (flag_id, user_id),
+  CONSTRAINT fk_upload_reports_flag FOREIGN KEY (flag_id) REFERENCES upload_flags (id) ON DELETE CASCADE,
+  CONSTRAINT fk_upload_reports_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+

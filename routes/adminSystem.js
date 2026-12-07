@@ -1,4 +1,4 @@
-// C101: the superadmin's System health page: is everything working (database, e-mail, DAGI AI, storage,
+// C101: the superadmin's System health page: is everything working (database, e-mail, DAGI, storage,
 // sessions), a test e-mail, and the site-wide notice shown on top of every page.
 // Mounted in app.js under /admin with requireRole('superadmin') and requireRecentPassword, like the accounts.
 // Separation of duties (C32): only counts, sizes and settings; no organization record is read or changed.
@@ -9,7 +9,7 @@ const systemModel = require('../models/systemModel');
 const auditModel = require('../models/auditModel');
 const { activeCounts } = require('../models/sessionModel');
 const mailer = require('../mailer');
-const dagiAi = require('../dagiAi');
+const dagiModel = require('../models/dagiModel');
 const { version } = require('../package.json');
 
 const router = express.Router();
@@ -84,7 +84,7 @@ async function renderSystem(res, status, noticeOld, noticeErrors) {
     title: 'System health',
     database: database.ok ? { ...database, size: readableSize(database.bytes) } : database,
     mail: { configured: mailer.configured, from: process.env.MAIL_FROM || process.env.SMTP_USER || '' },
-    ai: await dagiAi.status(),
+    dagi: await dagiModel.summary(),
     uploads,
     accounts: await systemModel.accountCounts(),
     sessions: await activeCounts(),

@@ -62,7 +62,7 @@
   const systemGroups = {
     saso_moderator: sasoGroups(false),
     saso_admin: sasoGroups(true),
-    superadmin: [['System', [['System health', '/admin/system', 'shield'], ['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard']]]]
+    superadmin: [['System', [['System health', '/admin/system', 'shield'], ['Accounts', '/admin/accounts', 'users'], ['Audit log', '/admin/audit', 'clipboard'], ['Flagged uploads', '/admin/uploads', 'shield']]]]
   };
   // C93f: every student's own pages (officers are students too). Office accounts have none.
   const meGroup = user.role === 'student'
@@ -119,7 +119,7 @@
     </summary><% } %>
   <nav class="<%= variant === 'side-nav' ? 'side-nav' : 'side-nav-list' %>" aria-label="My tools<%= variant === 'side-nav-mobile' ? ' (small screens)' : '' %>">
     <p class="side-nav-who">
-      <span class="side-nav-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
+      <%- include('avatar', { person: user, cls: 'side-nav-initials' }) %>
       <span class="side-nav-label">
         <strong><%= user.first_name %></strong>
         <span><% if (systemGroups[user.role]) { %><%= roleLabels[user.role] %><% } else if (org) { %><%= positionTitle(org.position, org) %> &middot; <%= org.acronym %><% } else if (sscPosition) { %><%= positionLabels[sscPosition] || sscPosition %> &middot; SSC<% } else { %>Student<% } %></span>

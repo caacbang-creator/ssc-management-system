@@ -1,4 +1,4 @@
-// DAGI, the help assistant (C90). Free and local: no AI service. DAGI compares the words of a question with
+// DAGI, the help assistant (C90, C113). Free and local: no AI service. DAGI compares the words of a question with
 // the FAQ and tutorials SASO staff wrote (dagi_faqs) and shows the best staff-written answer. When nothing
 // matches well enough, it says so and offers to pass the question to SASO staff (dagi_questions).
 // All SQL for both tables is here; match() is a plain function so it can be tested without a database.
@@ -16,22 +16,64 @@ okay need want get got just also so not no yes any some all ang ng mga sa na po 
 kailan bakit sino kung at ay yung nga lang din rin kayo kami namin natin tayo ito iyan iyon pag para may wala meron`
   .split(/\s+/).filter(Boolean));
 
+// C113: words people use for the same thing (Filipino, short forms) -> one word DAGI knows
+const SYNONYMS = {
+  sali: 'join', sumali: 'join', sasali: 'join', pasok: 'join', enrol: 'join', enroll: 'join',
+  org: 'organization', orgs: 'organization', club: 'organization', clubs: 'organization',
+  hiram: 'borrow', humiram: 'borrow', manghiram: 'borrow', loan: 'borrow', lend: 'borrow',
+  reklamo: 'concern', complaint: 'concern', sumbong: 'concern',
+  pw: 'password', pass: 'password', passcode: 'password', acct: 'account',
+  pic: 'photo', pfp: 'photo', dp: 'photo', picture: 'photo', avatar: 'photo', litrato: 'photo',
+  cert: 'certificate', signup: 'register', sign: 'register', magparehistro: 'register',
+  gaano: 'long', matagal: 'long', ilang: 'many', bayad: 'fee', fees: 'fee', payment: 'fee'
+};
+
+// 'approve', 'approved', 'approves' and 'approving' all become 'approv'; 'joining' -> 'join'
+function stem(w) {
+  let s = w;
+  if (s.length > 5 && s.endsWith('ing')) s = s.slice(0, -3);
+  else if (s.length > 4 && s.endsWith('ed')) s = s.slice(0, -2);
+  else if (s.length > 3 && s.endsWith('s') && !s.endsWith('ss')) s = s.slice(0, -1);
+  if (s.length > 4 && s.endsWith('e')) s = s.slice(0, -1);
+  return s;
+}
+
 // 'How do I JOIN Organizations?' -> ['join', 'organization']
 function words(text) {
   return String(text ?? '').toLowerCase()
     .replace(/[^a-z0-9ñ]+/g, ' ')
     .split(' ')
     .filter((w) => w.length > 1 && !STOPWORDS.has(w))
-    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+    .map((w) => stem(SYNONYMS[w] || w));
+}
+
+// The entries DAGI should prefer after it answered contextId (C113): that entry's follow-ups first,
+// then the entry itself, its parent and its other follow-ups. Map of id -> bonus points.
+function contextBonus(contextId, entries) {
+  const bonus = new Map();
+  const ctx = contextId ? entries.find((e) => e.id === contextId) : null;
+  if (!ctx) return bonus;
+  for (const e of entries) {
+    if (e.parent_id === ctx.id) bonus.set(e.id, 3);
+    else if (e.id === ctx.id || e.id === ctx.parent_id || (ctx.parent_id && e.parent_id === ctx.parent_id)) bonus.set(e.id, 1);
+  }
+  return bonus;
+}
+
+// The follow-up questions SASO linked to an entry, in the order they were written
+function followUpsOf(entryId, entries) {
+  return entries.filter((e) => e.parent_id === entryId).sort((a, b) => a.id - b.id);
 }
 
 // Scores every entry against the question:
 //   +2 for each question word found in the entry's keywords, +1 for each found in its title,
-//   +3 for each multi-word keyword (e.g. "field trip") that appears whole in the question.
+//   +3 for each multi-word keyword (e.g. "field trip") that appears whole in the question,
+//   C113: + a bonus when the entry follows on from DAGI's last answer (contextId), only if a word matched.
 // Returns { best, related, score } where best is null when the top score is below MIN_SCORE.
-function match(question, entries) {
+function match(question, entries, contextId = null) {
   const asked = [...new Set(words(question))];
   const askedText = ` ${words(question).join(' ')} `;
+  const bonus = contextBonus(contextId, entries);
   const scored = entries.map((e) => {
     const keywordList = String(e.keywords || '').split(',').map((k) => words(k).join(' ')).filter(Boolean);
     const keywordWords = new Set(keywordList.flatMap((k) => k.split(' ')));
@@ -44,6 +86,7 @@ function match(question, entries) {
     for (const phrase of keywordList) {
       if (phrase.includes(' ') && askedText.includes(` ${phrase} `)) score += 3;
     }
+    if (score > 0 && bonus.has(e.id)) score += bonus.get(e.id);
     return { entry: e, score };
   }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.entry.id - b.entry.id);
 
@@ -60,7 +103,7 @@ function steps(entry) {
 }
 
 // ---------- dagi_faqs ----------
-const FAQ_COLUMNS = 'id, kind, question, answer, keywords, link, updated_at';
+const FAQ_COLUMNS = 'id, kind, question, answer, keywords, link, parent_id, updated_at';
 
 async function listEntries() {
   const [rows] = await pool.query(`SELECT ${FAQ_COLUMNS} FROM dagi_faqs ORDER BY kind, id`);
@@ -74,16 +117,16 @@ async function findEntry(id) {
 
 async function createEntry(e, userId) {
   const [result] = await pool.query(
-    'INSERT INTO dagi_faqs (kind, question, answer, keywords, link, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
-    [e.kind, e.question, e.answer, e.keywords, e.link || null, userId]
+    'INSERT INTO dagi_faqs (kind, question, answer, keywords, link, parent_id, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [e.kind, e.question, e.answer, e.keywords, e.link || null, e.parent_id || null, userId]
   );
   return result.insertId;
 }
 
 async function updateEntry(id, e, userId) {
   const [result] = await pool.query(
-    'UPDATE dagi_faqs SET kind = ?, question = ?, answer = ?, keywords = ?, link = ?, updated_by = ? WHERE id = ?',
-    [e.kind, e.question, e.answer, e.keywords, e.link || null, userId, id]
+    'UPDATE dagi_faqs SET kind = ?, question = ?, answer = ?, keywords = ?, link = ?, parent_id = ?, updated_by = ? WHERE id = ?',
+    [e.kind, e.question, e.answer, e.keywords, e.link || null, e.parent_id || null, userId, id]
   );
   return result.affectedRows;
 }
@@ -138,25 +181,10 @@ async function answerQuestion(id, reply, staffId) {
   return result.affectedRows;
 }
 
-// ---------- dagi_ai_usage (C97): the monthly cost of AI answers ----------
-async function aiSpentThisMonth() {
-  const [rows] = await pool.query("SELECT cost_pesos FROM dagi_ai_usage WHERE month = DATE_FORMAT(CURDATE(), '%Y-%m')");
-  return rows.length > 0 ? Number(rows[0].cost_pesos) : 0;
-}
-
-async function aiAnswersThisMonth() {
-  const [rows] = await pool.query("SELECT answers FROM dagi_ai_usage WHERE month = DATE_FORMAT(CURDATE(), '%Y-%m')");
-  return rows.length > 0 ? rows[0].answers : 0;
-}
-
-async function addAiUsage(inputTokens, outputTokens, costPesos) {
-  await pool.query(
-    `INSERT INTO dagi_ai_usage (month, answers, input_tokens, output_tokens, cost_pesos)
-     VALUES (DATE_FORMAT(CURDATE(), '%Y-%m'), 1, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE answers = answers + 1, input_tokens = input_tokens + VALUES(input_tokens),
-       output_tokens = output_tokens + VALUES(output_tokens), cost_pesos = cost_pesos + VALUES(cost_pesos)`,
-    [inputTokens, outputTokens, costPesos]
-  );
+// For the superadmin's System page: how many entries, how many are follow-ups, how many questions wait
+async function summary() {
+  const [[row]] = await pool.query('SELECT COUNT(*) AS entries, COUNT(parent_id) AS followUps FROM dagi_faqs');
+  return { entries: Number(row.entries), followUps: Number(row.followUps), open: Number(await countOpen()) };
 }
 
 async function countOpen() {
@@ -165,8 +193,7 @@ async function countOpen() {
 }
 
 module.exports = {
-  KINDS, MIN_SCORE, words, match, steps,
+  KINDS, MIN_SCORE, words, stem, match, steps, followUpsOf,
   listEntries, findEntry, createEntry, updateEntry, removeEntry,
-  createQuestion, listForUser, listQuestions, findQuestion, answerQuestion, countOpen,
-  aiSpentThisMonth, aiAnswersThisMonth, addAiUsage
+  createQuestion, listForUser, listQuestions, findQuestion, answerQuestion, countOpen, summary
 };

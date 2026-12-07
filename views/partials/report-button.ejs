@@ -1,0 +1,23 @@
+<%#
+  C112: "Report" on a photo, video or file, for logged-in users. A pop-up asks why, then POST /reports.
+  Usage: include('report-button', { file: '/uploads/events/123.jpg', label: 'this photo' })
+  The first report tells the system administrator; the file is hidden after reports from 3 different people.
+%>
+<% if (locals.currentUser && /^\/uploads\//.test(file)) { %>
+  <details class="confirm report-button">
+    <summary class="link-button report-link">Report<span class="visually-hidden"> <%= label %></span></summary>
+    <form method="post" action="/reports" class="confirm-box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="file" value="<%= file %>">
+      <input type="hidden" name="back" value="<%= locals.currentPath || '/' %>">
+      <fieldset class="report-reasons">
+        <legend>Why is <%= label %> not fit for the school website?</legend>
+        <% [['sexual', 'Sexual or nude'], ['violent', 'Violent or gory'], ['hateful', 'Hateful'], ['other', 'Something else']].forEach(([value, text], i) => { %>
+          <label><input type="radio" name="reason" value="<%= value %>"<% if (i === 0) { %> required<% } %>> <%= text %></label>
+        <% }) %>
+      </fieldset>
+      <p class="hint">The system administrator checks every report. Your name is not shown to the person who uploaded it.</p>
+      <button type="submit" class="btn btn-danger btn-sm">Send report</button>
+    </form>
+  </details>
+<% } %>

@@ -40,7 +40,7 @@ describe('asking DAGI', () => {
     expect(res.headers.location).toBe('/orgs#dagi');
     const page = (await v.get('/orgs')).text;
     expect(page).toContain('<details class="dagi-fab" id="dagi" open>');
-    expect(page).toContain('The organization&#39;s President approves your request');
+    expect(page).toContain('The organization&#39;s President (or Governor) approves your request');
     // The panel opens only once; the answer stays in the session conversation
     expect((await v.get('/orgs')).text).not.toContain('id="dagi" open');
   });
@@ -53,7 +53,7 @@ describe('asking DAGI', () => {
     await post(v, '/dagi/ask', { question: 'where is the canteen', back: '/dagi' });
     page = (await v.get('/dagi')).text;
     expect(page).toContain('not sure about that one');
-    expect(page).toContain('Ask SASO staff instead');
+    expect(page).toContain('ask it in other words');
   });
 
   it('an empty or too long question is 422; the FAQ page and one entry are public', async () => {
@@ -123,5 +123,56 @@ describe('managing the FAQ (SASO staff only)', () => {
     expect((await (await login('student')).get('/saso/dagi')).status).toBe(403);
     expect((await post(await login('sscPresident'), '/saso/dagi/faqs', { kind: 'faq', question: 'Hacked?', answer: 'Hacked.' })).status).toBe(403);
     expect((await request(app).get('/saso/dagi')).status).toBe(303);
+  });
+});
+
+describe('C113: follow-up questions (no AI)', () => {
+  const entries = [
+    { id: 1, kind: 'faq', question: 'How do I join an organization?', keywords: 'join, member', parent_id: null },
+    { id: 2, kind: 'faq', question: 'How long does it take before my membership is approved?', keywords: 'how long, wait, pending, approved', parent_id: 1 },
+    { id: 3, kind: 'faq', question: 'How do I borrow an item?', keywords: 'borrow, item', parent_id: null },
+    { id: 4, kind: 'faq', question: 'How long can I keep a borrowed item?', keywords: 'how long, keep, return', parent_id: 3 }
+  ];
+  it('a short follow-up is matched to the follow-ups of the last answer', () => {
+    expect(dagiModel.match('how long does it take?', entries, 1).best.id).toBe(2);
+    expect(dagiModel.match('how long does it take?', entries, 3).best.id).toBe(4);
+    expect(dagiModel.followUpsOf(1, entries).map((e) => e.id)).toEqual([2]);
+  });
+  it('word endings, Filipino and short forms match the same word', () => {
+    expect(dagiModel.words('approved approving approves')).toEqual(['approv', 'approv', 'approv']);
+    expect(dagiModel.words('humiram ng projector')).toContain('borrow');
+    expect(dagiModel.words('pfp')).toEqual(['photo']);
+  });
+
+  it('an answer offers its follow-ups as buttons; a button answers exactly that entry', async () => {
+    const v = await visitor();
+    await post(v, '/dagi/ask', { question: 'How do I join an organization?', back: '/dagi' });
+    const page = (await v.get('/dagi')).text;
+    expect(page).toContain('You might also ask:');
+    const followUp = await one("SELECT id FROM dagi_faqs WHERE question = 'How long does it take before my membership is approved?'");
+    expect(page).toContain(`name="entry" value="${followUp.id}"`);
+    await post(v, '/dagi/ask', { entry: String(followUp.id), back: '/dagi' });
+    expect((await v.get('/dagi')).text).toContain('There is no fixed waiting time');
+  });
+
+  it('remembers the last answer: "can I cancel it?" after borrowing gets the borrowing answer', async () => {
+    const v = await visitor();
+    await post(v, '/dagi/ask', { question: 'how do i borrow a projector', back: '/dagi' });
+    await post(v, '/dagi/ask', { question: 'can I cancel it?', back: '/dagi' });
+    const page = (await v.get('/dagi')).text;
+    expect(page).toContain('while it is still pending');
+  });
+
+  it('SASO staff link a follow-up; a loop or an unknown entry is refused (422)', async () => {
+    const staff = await login('sasoModerator');
+    const parent = await one("SELECT id FROM dagi_faqs WHERE question = 'How do I join an organization?'");
+    const child = await one("SELECT id FROM dagi_faqs WHERE question = 'Can I join more than one organization?'");
+    expect((await staff.get('/saso/dagi/faqs/new')).text).toContain('Follow-up of');
+    expect((await post(staff, '/saso/dagi/faqs', { kind: 'faq', question: 'Do officers pay dues too?', answer: 'Yes, like every member.', keywords: 'officer, dues', link: '', parent_id: '999999' })).status).toBe(422);
+    expect((await post(staff, '/saso/dagi/faqs', { kind: 'faq', question: 'Do officers pay dues too?', answer: 'Yes, like every member.', keywords: 'officer, dues', link: '', parent_id: String(parent.id) })).status).toBe(303);
+    expect((await one("SELECT parent_id FROM dagi_faqs WHERE question = 'Do officers pay dues too?'")).parent_id).toBe(parent.id);
+    // The parent cannot become a follow-up of its own follow-up
+    const p = await one('SELECT kind, question, answer, keywords FROM dagi_faqs WHERE id = ?', [parent.id]);
+    expect((await post(staff, `/saso/dagi/faqs/${parent.id}`, { ...p, link: '', parent_id: String(child.id) })).status).toBe(422);
   });
 });

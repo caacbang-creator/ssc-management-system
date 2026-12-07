@@ -51,6 +51,34 @@
     <% } %>
   </section>
 
+  <%# C112: the profile picture. Every account may have one; anyone logged in can report it (C113). %>
+  <section class="card section-gap" id="photo" aria-labelledby="photo-title">
+    <h2 id="photo-title">Profile picture</h2>
+    <div class="avatar-row">
+      <%- include('../partials/avatar', { person: currentUser, cls: 'avatar-large' }) %>
+      <p class="muted">Shown beside your name across DAGITAB, to everyone. JPG, PNG or WebP, up to 5 MB.
+        Keep it fit for school: anyone can report a picture, and the system administrator removes one that breaks the rules.</p>
+    </div>
+    <%- include('../partials/form-errors', { errors: locals.photoErrors || [] }) %>
+    <form method="post" action="/settings/photo" enctype="multipart/form-data" class="avatar-form">
+      <%# The token comes first: multer reads the fields in order and checks it before keeping the file %>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-field">
+        <label for="photo-file"><%= currentUser.photo_path ? 'Choose a new picture' : 'Choose a picture' %></label>
+        <input type="file" id="photo-file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-secondary">Upload picture</button>
+      </div>
+    </form>
+    <% if (currentUser.photo_path) { %>
+      <form method="post" action="/settings/photo/remove" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="link-button">Remove my picture (show my initials)</button>
+      </form>
+    <% } %>
+  </section>
+
   <section class="card section-gap" aria-labelledby="more-title">
     <h2 id="more-title">More settings</h2>
     <div class="action-row">

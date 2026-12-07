@@ -64,7 +64,7 @@
             <%# C93e: the account menu (a <details>, opens without JavaScript): profile, settings, log out %>
             <details class="account-menu">
               <summary>
-                <span class="account-initials" aria-hidden="true"><%= (user.first_name[0] + user.last_name[0]).toUpperCase() %></span>
+                <%- include('avatar', { person: user, cls: 'account-initials' }) %>
                 Account<span class="visually-hidden"> menu of <%= user.first_name %> <%= user.last_name %></span>
               </summary>
               <div class="account-panel">

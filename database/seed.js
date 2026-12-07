@@ -1,6 +1,7 @@
 // Resets the database and fills it with FAKE demo data.
 // Usage: npm run db:reset   (WARNING: deletes all existing data)
 const path = require('path');
+const { addMissing: addDagiFaq } = require('./dagi-faq');
 const fs = require('fs');
 const crypto = require('crypto');   // built into Node (not a package): random office code
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
@@ -1039,73 +1040,8 @@ async function main() {
       [ccsConcern.insertId]
     );
 
-    // ---------- DAGI, the help assistant (C90): starter FAQ and tutorials SASO staff can edit ----------
-    // Tutorials: one step per line ("\n" between steps).
-    const dagiEntries = [
-      ['faq', 'How do I join an organization?',
-        'Open Organizations, choose the organization, and press "Join". You can also ask for an officer position there. The organization\'s President approves your request. Councils and college clubs accept only students of their college.',
-        'join, member, membership, apply, sali, sumali, organization, org, club, council', '/orgs'],
-      ['faq', 'Why can I not join an organization of another college?',
-        'College councils and college clubs are only for students of that college (for example, CCS students cannot join a CTHBM club). The SSC is open to every student. Check that your college and program are correct in Settings.',
-        'college, department, cannot, restriction, ccs, cthbm, ctde, program', '/settings'],
-      ['faq', 'How do I register for an event?',
-        'Open the event and press "Save my spot". Registration is open while the event is published, the date has not passed, and there is space. If it is full you can join the waitlist.',
-        'register, event, activity, spot, slot, join, waitlist, attend', '/events'],
-      ['faq', 'What do I need for an off-campus activity or field trip?',
-        'Before you can register for an off-campus, overnight, outreach or field-trip activity, upload two documents on the event page: your parent\'s or guardian\'s signed permit and a medical certificate. Each one can be for that activity only or for the whole semester.',
-        'parent, permit, consent, medical, certificate, med cert, field trip, off-campus, overnight, outreach, waiver', '/events'],
-      ['faq', 'How do I send a concern and follow it up?',
-        'Log in, open Concerns, and fill in the form. You may send it anonymously. You get a reference number (like C-2026-0001); use "Track a concern" with that number to see its status and the response.',
-        'concern, complaint, report, problem, track, reference, anonymous, reklamo', '/concerns'],
-      ['faq', 'I forgot my password. What do I do?',
-        'On the log-in page, choose "Forgot password", enter your school e-mail, and follow the link sent to your inbox. The link works once and for a short time.',
-        'password, forgot, reset, login, log in, account, cannot log in', '/forgot-password'],
-      ['faq', 'How do I change my college, program, year or section?',
-        'Open Settings from your account menu and update your school details. These decide which organizations you can join.',
-        'settings, profile, program, year, section, college, update, change', '/settings'],
-      ['faq', 'Which documents does an activity proposal need?',
-        'Every activity needs the Permission to Conduct form, the adviser\'s signed endorsement, the proposal, the budget, the list of participants, the program, house rules and the Responsibility Acceptance Slip. Off-campus activities also need the CMO 63 form; overnight, outreach and field trips also need the syllabus. SASO approves only when every document is uploaded.',
-        'proposal, documents, requirements, activity, permit to conduct, adviser, cmo, syllabus, approval', '/manage/events'],
-      ['faq', 'How many days before the activity should we send the proposal?',
-        'The Student Handbook asks for at least 5 days for on-campus activities, 10 days for off-campus and overnight activities, and 15 days for outreach and field trips. A late proposal is still accepted, but SASO sees that it was filed late.',
-        'deadline, days, before, late, filing, how early, proposal, submit', '/manage/events'],
-      ['faq', 'Can we hold an activity during exams?',
-        'No. Activities cannot be held during major examinations or in the week before them. The event form refuses those dates; see the Calendar for the exam weeks SASO entered.',
-        'exam, exams, midterm, midterms, finals, blackout, during, event during, activity during, schedule, date, not allowed', '/calendar'],
-      ['faq', 'Why can our organization not send a proposal to SASO?',
-        'Only organizations accredited for this school year can send activity proposals to SASO. The President should finish and send the accreditation first (Manage > Accreditation).',
-        'accredited, accreditation, not accredited, cannot send, proposal, blocked, saso', '/manage/accreditation'],
-      ['faq', 'What happens after an off-campus activity?',
-        'Within 5 days, file the post-activity report (what happened and how many attended). The President also files a short safety report: "no incident", or what happened and what was done.',
-        'after, report, post-activity, accomplishment, safety, incident, completed', '/manage/events'],
-      ['tutorial', 'Tutorial: accreditation step by step',
-        'The President opens Manage > Accreditation and starts this school year\'s application.\nEvery officer uploads the required documents (PDF, JPG or PNG).\nThe President checks the list and presses "Send to SASO".\nSASO staff review it; if something is missing it comes back with remarks.\nFix it, send it again, and wait for the SASO head\'s approval.',
-        'accreditation, accredited, accredit, get accredited, how to, steps, tutorial, documents, renew, guide', '/manage/accreditation'],
-      ['tutorial', 'Tutorial: from activity proposal to approval',
-        'The PRO or President creates the activity in Manage > Events and picks the kind of activity.\nOfficers upload every required document on the activity page.\nThe PRO submits it; the VP for Internal Affairs or the President approves it and sends it to SASO.\nSASO staff review it; the SASO head approves it, and it is published.\nAfter the activity, file the post-activity report (and the safety report for off-campus activities).',
-        'proposal, activity, event, how to, steps, tutorial, approval, guide, create', '/manage/events'],
-      ['tutorial', 'Tutorial: joining a field trip',
-        'Open the field trip in Events.\nUnder "Before you register", upload your parent\'s signed permit.\nUpload your medical certificate.\nPress "Save my spot".\nCome on the day and enter the attendance code the officers show.',
-        'field trip, how to, steps, tutorial, register, permit, medical, join', '/events'],
-      ['tutorial', 'Tutorial: creating your account',
-        'Press "Register" at the top of the page.\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nYour request to join your college council is sent for you (you may ask for an officer position), then finish and log in.',
-        'register, account, sign up, create account, new student, how to, tutorial', '/register']
-    ];
-    // C93: elections
-    dagiEntries.push(
-      ['faq', 'How do I vote in my organization\'s election?',
-        'Open your Dashboard: an open election shows "Vote now". Choose one candidate (or Abstain) for each position, tick the box and press "Cast my vote". Only active members vote, once. The election appears when voting starts. Your ballot is secret: only the number of votes is kept. The count is valid when at least 50% + 1 of the members vote.',
-        'vote, voting, election, ballot, candidate, elect, officers, poll', '/elections'],
-      ['tutorial', 'Tutorial: running an officer election (President or Governor)',
-        'Students file their candidacy with SASO.\nThe SASO head creates the election and sets the voting dates (about three weeks before the school year ends). You see nothing until the SASO head hands it to your council; you get a notification.\nOpen Elections in your officer menu (President or Secretary) and enter each candidate SASO approved, with their student number.\nWait for the SASO head to name the 3 COMELEC members.\nThe SASO head checks it and publishes it (until then nobody else sees it); members see it when voting starts.\nAfter voting ends (valid with 50% + 1 turnout), the COMELEC certifies the count and the SASO head proclaims the winners.\nThe winners take office when SASO starts the new school year, after graduation.',
-        'election, run, candidates, ballot, how to, tutorial, governor, president, proclaim', '/manage/elections']
-    );
-    for (const [kind, question, answer, keywords, link] of dagiEntries) {
-      await conn.query(
-        'INSERT INTO dagi_faqs (kind, question, answer, keywords, link, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
-        [kind, question, answer, keywords, link, ids.sasoModerator]
-      );
-    }
+    // ---------- DAGI, the help assistant (C90, C113): starter FAQ, follow-ups and tutorials SASO staff can edit ----------
+    await addDagiFaq(conn, ids.sasoModerator);
 
     // C98: the demo accounts see the DAGITAB story page on their first login. The automated tests log in
     // hundreds of times and check where login normally lands, so there every account counts as welcomed

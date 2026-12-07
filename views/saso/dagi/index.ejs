@@ -13,16 +13,6 @@
     <a class="btn btn-primary" href="/saso/dagi/faqs/new">New FAQ or tutorial</a>
   </div>
 
-  <%# C97: the AI's monthly cost against the limit in .env %>
-  <p class="dagi-ai-usage card">
-    <% if (ai.on) { %>
-      <strong>AI answers:</strong> <%= ai.answers %> this month, ₱<%= ai.spent.toFixed(2) %> of ₱<%= ai.cap.toFixed(2) %> used.
-      <% if (ai.spent >= ai.cap) { %><span class="pill pill-pending">Limit reached</span> DAGI uses word matching until next month.<% } %>
-    <% } else { %>
-      <strong>AI answers are off.</strong> DAGI uses word matching. To turn the AI on, the administrator puts an Anthropic API key in the server's settings.
-    <% } %>
-  </p>
-
   <nav class="filter-links" aria-label="DAGI sections">
     <a href="/saso/dagi?tab=open"<% if (tab === 'open') { %> aria-current="page"<% } %>>Waiting (<%= openCount %>)</a>
     <a href="/saso/dagi?tab=answered"<% if (tab === 'answered') { %> aria-current="page"<% } %>>Answered</a>
@@ -40,7 +30,9 @@
           <tbody>
             <% entries.forEach((e) => { %>
               <tr>
-                <td><a href="/dagi/entries/<%= e.id %>"><%= e.question %></a></td>
+                <td><a href="/dagi/entries/<%= e.id %>"><%= e.question %></a>
+                  <% const parent = e.parent_id ? entries.find((p) => p.id === e.parent_id) : null; %>
+                  <% if (parent) { %><span class="meta">Follow-up of: <%= parent.question %></span><% } %></td>
                 <td><%= e.kind === 'tutorial' ? 'Tutorial' : 'FAQ' %></td>
                 <td class="muted"><%= e.keywords %></td>
                 <td><%= formatDate(e.updated_at) %></td>

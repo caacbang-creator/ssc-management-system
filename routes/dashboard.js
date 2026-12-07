@@ -18,6 +18,11 @@ const collegeModel = require('../models/collegeModel');
 const electionModel = require('../models/electionModel');   // C93
 const invitationModel = require('../models/invitationModel');   // C105
 const { notify } = require('../notify');
+const { singlePhotoUpload, isRealImage, removeFiles, removeUploadedPhoto } = require('../middleware/upload');   // C112
+
+// C112: one profile picture per account, in public/uploads/avatars/ (C13 rules: JPG/PNG/WebP, 5 MB, real
+// image bytes, a server-chosen name). Login is checked before multer reads the form (app.js: /settings).
+const avatarUpload = singlePhotoUpload('avatars');
 
 const router = express.Router();
 
@@ -291,11 +296,51 @@ router.get('/profile/data', async (req, res, next) => {
 // ---------- Change password (FR-ACC-01) ----------
 // ---------- Settings (C75, C106): a student edits their own NAME; school details are shown, not edited ----------
 // Only their own row (id = req.user.id); the student number and e-mail never change here.
-function renderSettings(res, status, old, errors) {
+function renderSettings(res, status, old, errors, photoErrors = []) {
   return res.status(status).render('dashboard/settings', {
-    title: 'Settings', old, errors, colleges: collegeModel.COLLEGES, yearLevels: collegeModel.YEAR_LEVELS
+    title: 'Settings', old, errors, photoErrors, colleges: collegeModel.COLLEGES, yearLevels: collegeModel.YEAR_LEVELS
   });
 }
+
+// What the Settings form shows for this user (their saved name)
+function savedName(user) {
+  return { firstName: user.first_name, lastName: user.last_name };
+}
+
+// C112: upload or replace the profile picture. Every account may have one. C113: anyone logged in may report
+// it; after 3 different reports it shows "Under review" until the superadmin decides.
+router.post('/settings/photo', avatarUpload, async (req, res, next) => {
+  try {
+    let problem = null;
+    if (req.uploadError) problem = req.uploadError;
+    else if (req.skippedFiles) problem = 'The photo must be a JPG, PNG or WebP image.';
+    else if (!req.file) problem = 'Choose a photo to upload.';
+    else if (!isRealImage(req.file.path)) problem = 'That file is not a real JPG, PNG or WebP image.';
+    if (problem) {
+      removeFiles([req.file]);
+      return renderSettings(res, 422, savedName(req.user), [], [problem]);
+    }
+    const previous = await userModel.setPhoto(req.user.id, `/uploads/avatars/${req.file.filename}`);
+    if (previous) removeUploadedPhoto(previous);
+    await auditModel.record(req, 'profile.photo', { targetType: 'user', targetId: req.user.id });
+    req.session.flash = { type: 'success', message: 'Profile picture updated.' };
+    res.redirect(303, '/settings#photo');
+  } catch (err) {
+    removeFiles([req.file]);
+    next(err);
+  }
+});
+
+router.post('/settings/photo/remove', async (req, res, next) => {
+  try {
+    const previous = await userModel.setPhoto(req.user.id, null);
+    if (previous) removeUploadedPhoto(previous);
+    req.session.flash = { type: 'success', message: previous ? 'Profile picture removed. Your initials show instead.' : 'You have no profile picture.' };
+    res.redirect(303, '/settings#photo');
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/settings', (req, res) => {
   const u = req.user;

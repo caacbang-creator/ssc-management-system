@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Under review">
+  <rect width="400" height="300" fill="#E2E8F0"/>
+  <g fill="none" stroke="#334155" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" transform="translate(170 85)">
+    <path d="M30 0 58 12v22c0 18-12 32-28 38C14 66 2 52 2 34V12z"/>
+    <path d="M18 34l8 8 16-16"/>
+  </g>
+  <text x="200" y="210" text-anchor="middle" font-family="system-ui, sans-serif" font-size="26" font-weight="700" fill="#334155">Under review</text>
+  <text x="200" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" fill="#334155">This file is hidden while it is checked.</text>
+</svg>
