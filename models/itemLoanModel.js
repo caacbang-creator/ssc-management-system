@@ -1,6 +1,6 @@
 // All SQL for the item_loans table: the Property Custodian's borrowing log (C19).
 // A loan is "out" while returned_at IS NULL. Nothing about availability is stored:
-// units out = SUM(quantity) of the item's open loans.
+// units out = SUM(quantity) of the item's open loans. C111: each list is one organization's (items.org_id).
 const pool = require('../db');
 
 const LOAN_COLUMNS = `
@@ -21,11 +21,12 @@ const LOAN_JOINS = `
   LEFT JOIN users tb ON tb.id = l.returned_by`;
 
 // Everything that is out right now, overdue first
-async function listOpen() {
+async function listOpen(orgId) {
   const [rows] = await pool.query(
     `SELECT ${LOAN_COLUMNS} ${LOAN_JOINS}
-     WHERE l.returned_at IS NULL
-     ORDER BY overdue DESC, l.due_date ASC`
+     WHERE l.returned_at IS NULL AND i.org_id = ?
+     ORDER BY overdue DESC, l.due_date ASC`,
+    [orgId]
   );
   return rows;
 }
@@ -42,7 +43,7 @@ async function listForItem(itemId) {
 }
 
 // Approved Item Borrowing requests that have not been handed over yet
-async function listReadyToRelease() {
+async function listReadyToRelease(orgId) {
   const [rows] = await pool.query(
     `SELECT t.id, t.reference_no, t.quantity, t.preferred_date, t.return_date, t.purpose,
             i.id AS item_id, i.name AS item_name, i.status AS item_status,
@@ -51,13 +52,15 @@ async function listReadyToRelease() {
      JOIN items i ON i.id = t.item_id
      JOIN users u ON u.id = t.user_id
      LEFT JOIN item_loans l ON l.transaction_id = t.id
-     WHERE t.type = 'item_borrowing' AND t.status = 'approved' AND l.id IS NULL
-     ORDER BY t.preferred_date ASC`
+     WHERE t.type = 'item_borrowing' AND t.status = 'approved' AND l.id IS NULL AND i.org_id = ?
+     ORDER BY t.preferred_date ASC`,
+    [orgId]
   );
   return rows;
 }
 
-// Records a handover. loan: { itemId, borrowerId, transactionId (or null), quantity, dueDate, notes, releasedBy }
+// Records a handover. loan: { orgId, itemId, borrowerId, transactionId (or null), quantity, dueDate, notes, releasedBy }
+// An item of another organization than loan.orgId is 'not_found' (C111).
 // Returns 'ok', 'not_found', 'unavailable', 'not_enough' or 'not_ready'.
 // The item row is locked (FOR UPDATE), so two handovers at the same moment cannot
 // lend out more units than exist.
@@ -66,8 +69,8 @@ async function release(loan) {
   try {
     await conn.beginTransaction();
     const [items] = await conn.query(
-      'SELECT id, quantity, status FROM items WHERE id = ? FOR UPDATE',
-      [loan.itemId]
+      'SELECT id, quantity, status FROM items WHERE id = ? AND org_id = ? FOR UPDATE',
+      [loan.itemId, loan.orgId]
     );
     if (items.length === 0) {
       await conn.rollback();
@@ -117,13 +120,14 @@ async function release(loan) {
 // Records the return. condition: 'good', 'damaged' or 'lost'. A request-based loan also
 // completes its request (approved -> completed) in the same transaction.
 // Returns false when the loan does not exist or was already returned.
-async function markReturned(loanId, condition, note, returnedBy) {
+async function markReturned(loanId, orgId, condition, note, returnedBy) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
     const [loans] = await conn.query(
-      'SELECT transaction_id FROM item_loans WHERE id = ? AND returned_at IS NULL FOR UPDATE',
-      [loanId]
+      `SELECT l.transaction_id FROM item_loans l JOIN items i ON i.id = l.item_id
+       WHERE l.id = ? AND i.org_id = ? AND l.returned_at IS NULL FOR UPDATE`,
+      [loanId, orgId]
     );
     if (loans.length === 0) {
       await conn.rollback();

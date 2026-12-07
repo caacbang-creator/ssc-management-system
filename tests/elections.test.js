@@ -161,7 +161,7 @@ describe('C93d: the SASO head creates the election and hands it to the council; 
     expect((await joshua.get('/manage/elections')).text).toContain('Add an approved candidate');
     expect((await post(joshua, `/manage/elections/${election.id}/candidates`, { position: 'president', studentNo: '2025-10009' })).status).toBe(422);   // not a member
     expect((await post(joshua, `/manage/elections/${election.id}/candidates`, { position: 'chairperson', studentNo: joshuaNo })).status).toBe(422);
-    expect((await post(joshua, `/manage/elections/${election.id}/candidates`, { position: 'property_custodian', studentNo: joshuaNo })).status).toBe(422);   // SSC only
+    // (C111: a student council may have a Property Custodian, so that position is no longer refused here)
     expect((await post(joshua, `/manage/elections/${election.id}/candidates`, { position: 'president', studentNo: joshuaNo, platform: 'Fake platform.' })).status).toBe(303);
     expect((await post(joshua, `/manage/elections/${election.id}/candidates`, { position: 'secretary', studentNo: joshuaNo })).status).toBe(422);
     // Handed over but not published: still hidden from SASO staff and members (Joshua is a member too)

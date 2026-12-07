@@ -140,8 +140,13 @@ router.get('/dashboard', async (req, res, next) => {
       const counts = await dashboardModel.getOrgCounts(req.org.id, req.app.locals.schoolYearOf());
       tasks = tasks.concat(toTasks(ORG_TASKS[req.org.position], counts));
     }
+    // C111: a student council's own borrowing work (its Custodian, PRO, VP Internal and President)
+    if (req.org && req.org.id !== organizationModel.SSC_ORG_ID && req.org.category === 'student_government' && SSC_TASKS[req.org.position]) {
+      const counts = await dashboardModel.getSscServiceCounts(req.org.id);
+      tasks = tasks.concat(toTasks(SSC_TASKS[req.org.position], counts).filter((task) => !tasks.some((x) => x.href === task.href)));
+    }
     if (SSC_TASKS[req.sscPosition]) {
-      const counts = await dashboardModel.getSscServiceCounts();
+      const counts = await dashboardModel.getSscServiceCounts(organizationModel.SSC_ORG_ID);
       // A task with the same link is listed once (e.g. a President of the SSC)
       tasks = tasks.concat(toTasks(SSC_TASKS[req.sscPosition], counts).filter((task) => !tasks.some((x) => x.href === task.href)));
     }

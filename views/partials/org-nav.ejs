@@ -17,6 +17,9 @@
   orgLinks.push({ href: `/concerns/new?org=${org.id}`, label: 'Send a concern' });
   if (org.id === SSC_ORG_ID) {
     orgLinks.push({ href: '/transactions', base: '/transactions', label: 'Services', also: '/items' });
+  } else if (org.category === 'student_government') {
+    // C111: every student council lends items to its own members
+    orgLinks.push({ href: '/items' + q, base: '/items', label: 'Borrow items' });
   }
   const under = (base) => base && (path === base || path.startsWith(base + '/'));
   const current = (l) => l.exact ? path === l.href : under(l.base) || under(l.also);

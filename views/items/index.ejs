@@ -7,18 +7,34 @@
 %>
 
 <main id="main" class="container">
-  <a class="back-link" href="/transactions"><span aria-hidden="true">&larr;</span> Services</a>
+  <% const isSsc = org.id === SSC_ORG_ID; %>
+  <% if (isSsc) { %>
+    <a class="back-link" href="/transactions"><span aria-hidden="true">&larr;</span> Services</a>
+  <% } else { %>
+    <a class="back-link" href="/orgs/<%= org.id %>"><span aria-hidden="true">&larr;</span> <%= org.acronym %></a>
+  <% } %>
 
   <div class="page-heading">
     <div>
-      <p class="eyebrow">Services &middot; Item borrowing</p>
+      <p class="eyebrow"><%= org.acronym %> &middot; Item borrowing</p>
       <h1>Things you can borrow</h1>
-      <p class="page-lead">Choose an item and send a request. Pick it up from the Property Custodian at the SSC office once it's approved.</p>
+      <p class="page-lead">Choose an item and send a request. Pick it up from the Property Custodian at the <%= org.acronym %> office once it's approved.</p>
     </div>
-    <% if (['property_custodian', 'president'].includes(sscPosition)) { %>
+    <% if (canManage) { %>
       <a class="btn btn-secondary" href="/manage/items">Manage items</a>
     <% } %>
   </div>
+
+  <%# C111: who may borrow, in words (the server checks it again on the form) %>
+  <% if (!isSsc) { %>
+    <p class="meta borrow-who">
+      <% if (canBorrow) { %>
+        You are a member of <%= org.acronym %>, so you can borrow its items.
+      <% } else { %>
+        Only active members of <%= org.acronym %> can borrow these items. Every student can borrow from the <a href="/items">SSC</a>.
+      <% } %>
+    </p>
+  <% } %>
 
   <ol class="steps-bar" aria-label="Steps">
     <li class="current" aria-current="step"><span>1</span> Choose an item</li>
@@ -51,8 +67,10 @@
                 <span class="meta"><%= inOffice %> of <%= i.quantity %> in the office</span>
               <% } %>
             </p>
-            <% if (i.status === 'available') { %>
+            <% if (i.status === 'available' && canBorrow) { %>
               <a class="btn btn-secondary btn-sm catalog-action" href="/transactions/new/borrow?item=<%= i.id %>">Borrow <span class="visually-hidden"><%= i.name %></span> <span class="arrow" aria-hidden="true">&rarr;</span></a>
+            <% } else if (i.status === 'available') { %>
+              <span class="btn btn-secondary btn-sm catalog-action is-disabled" aria-hidden="true">Members only</span>
             <% } else { %>
               <span class="btn btn-secondary btn-sm catalog-action is-disabled" aria-hidden="true">Can't be borrowed</span>
             <% } %>

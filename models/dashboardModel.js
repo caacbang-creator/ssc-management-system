@@ -43,18 +43,22 @@ async function getOrgCounts(orgId, schoolYear) {
   return rows[0];
 }
 
-// Work waiting in the SSC campus services (C29): requests and item loans (concerns are per council, C52)
-async function getSscServiceCounts() {
+// Work waiting in ONE lending organization's services (C29, C111): requests and item loans of the SSC or of a
+// student council. Concerns are per council (C52) and counted above.
+async function getSscServiceCounts(orgId) {
   const [rows] = await pool.query(
     `SELECT
-       (SELECT COUNT(*) FROM transactions WHERE status = 'pending') AS transactions_pending,
-       (SELECT COUNT(*) FROM transactions WHERE status = 'under_review') AS transactions_under_review,
-       (SELECT COUNT(*) FROM transactions WHERE status = 'approved') AS transactions_approved,
+       (SELECT COUNT(*) FROM transactions WHERE org_id = ? AND status = 'pending') AS transactions_pending,
+       (SELECT COUNT(*) FROM transactions WHERE org_id = ? AND status = 'under_review') AS transactions_under_review,
+       (SELECT COUNT(*) FROM transactions WHERE org_id = ? AND status = 'approved') AS transactions_approved,
        (SELECT COUNT(*) FROM transactions t
-        WHERE t.type = 'item_borrowing' AND t.status = 'approved'
+        WHERE t.org_id = ? AND t.type = 'item_borrowing' AND t.status = 'approved'
           AND NOT EXISTS (SELECT 1 FROM item_loans l WHERE l.transaction_id = t.id)) AS loans_to_release,
-       (SELECT COUNT(*) FROM item_loans WHERE returned_at IS NULL) AS loans_out,
-       (SELECT COUNT(*) FROM item_loans WHERE returned_at IS NULL AND due_date < CURDATE()) AS loans_overdue`
+       (SELECT COUNT(*) FROM item_loans l JOIN items i ON i.id = l.item_id
+        WHERE i.org_id = ? AND l.returned_at IS NULL) AS loans_out,
+       (SELECT COUNT(*) FROM item_loans l JOIN items i ON i.id = l.item_id
+        WHERE i.org_id = ? AND l.returned_at IS NULL AND l.due_date < CURDATE()) AS loans_overdue`,
+    [orgId, orgId, orgId, orgId, orgId, orgId]
   );
   return rows[0];
 }
