@@ -42,7 +42,7 @@ describe('suspending an organization (C66)', () => {
     const before = await count();
     expect(before).toBe(0);
     const res = await post(await login('liza'), `/orgs/${ccs.id}/join`);
-    expect(res.status).toBe(303);
+    expect(res.status).toBe(404);   // C105: there is no join request any more
     expect(await count()).toBe(before);
   });
   it('its officers can look but not create or send (403 with the reason)', async () => {

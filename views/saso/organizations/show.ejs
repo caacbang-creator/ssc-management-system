@@ -101,8 +101,8 @@
       </section>
     </div>
 
-    <% if (isAdmin) { %>
-      <aside class="split-aside" aria-label="SASO head actions">
+    <aside class="split-aside" aria-label="SASO actions">
+      <% if (isAdmin) { %>
         <div class="card">
           <h2>Status</h2>
           <form method="post" action="/saso/organizations/<%= org.id %>/status">
@@ -165,28 +165,48 @@
           </div>
         <% } %>
 
+      <% } %>
+
+        <%# C105: SASO (head or staff) INVITES the head or an officer; the student accepts or declines from a notification.
+            Nothing changes before they accept. The current head stays until the invited student accepts. %>
         <div class="card section-gap">
           <% const headTitle = positionTitle('president', org); const currentHead = members.find((m) => m.position === 'president'); %>
           <h2 id="president-title"><%= headTitle %> <%= schoolYear %></h2>
-          <%# C79: who holds it now, or that there is none %>
           <% if (currentHead) { %>
             <p>Now: <strong><%= currentHead.first_name %> <%= currentHead.last_name %></strong> (<%= currentHead.student_no %>)</p>
           <% } else { %>
-            <p><span class="doc-tag doc-tag-missing">None yet</span> Without a <%= headTitle %>, nobody can approve members or send the accreditation.</p>
+            <p><span class="doc-tag doc-tag-missing">None yet</span> Without a <%= headTitle %>, nobody can confirm members or send the accreditation.</p>
           <% } %>
           <%- include('../../partials/form-errors') %>
-          <form method="post" action="/saso/organizations/<%= org.id %>/president" novalidate>
+          <form method="post" action="/saso/organizations/<%= org.id %>/invite" novalidate>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="form-field">
               <label for="studentNo">Student number</label>
               <input type="text" id="studentNo" name="studentNo" value="<%= oldStudentNo %>" maxlength="20" aria-describedby="sn-hint" required>
-              <p class="hint" id="sn-hint">The student must have an account<% if (org.college) { %> and be a <%= org.college %> student<% } %>. The current <%= headTitle %> (if any) becomes a member.</p>
             </div>
-            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Assign <%= headTitle %></button>
+            <div class="form-field">
+              <label for="invitePosition">Invite as</label>
+              <select id="invitePosition" name="position">
+                <% invitePositions.forEach((p) => { %>
+                  <option value="<%= p %>"<% if (p === (locals.oldPosition || 'president')) { %> selected<% } %>><%= positionTitle(p, org) %></option>
+                <% }) %>
+              </select>
+              <p class="hint" id="sn-hint">The student must have an account<% if (org.college) { %> and be a <%= org.college %> student<% } %>.
+                They get a notification and become <%= headTitle %> (or the officer) only when they accept; a current <%= headTitle %> then becomes a member.</p>
+            </div>
+            <button type="submit" class="btn <%= nomination ? 'btn-secondary' : 'btn-primary' %>">Send invitation</button>
           </form>
+          <% if (invitations.length > 0) { %>
+            <h3 class="section-gap-sm">Waiting for an answer</h3>
+            <ul class="plain-list">
+              <% invitations.forEach((i) => { %>
+                <li><%= i.first_name %> <%= i.last_name %> (<%= i.student_no %>) as <%= positionTitle(i.position, org) %>
+                  <span class="meta">&middot; sent <%= formatDate(i.created_at) %><% if (!i.from_saso) { %> by the <%= headTitle %><% } %></span></li>
+              <% }) %>
+            </ul>
+          <% } %>
         </div>
       </aside>
-    <% } %>
   </div>
 </main>
 

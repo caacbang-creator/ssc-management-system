@@ -52,40 +52,15 @@ async function listForUser(userId, schoolYear) {
   return rows;
 }
 
-// A student asks to join, as a member or asking for an officer position (C74; the route checks it
-// against requestablePositions). UNIQUE (org_id, user_id, school_year) refuses a second request:
-// the route catches ER_DUP_ENTRY.
-async function requestJoin(orgId, userId, schoolYear, requestedPosition = null) {
-  const [result] = await pool.query(
-    `INSERT INTO org_members (org_id, user_id, school_year, position, requested_position, status)
-     VALUES (?, ?, ?, 'member', ?, 'pending')`,
-    [orgId, userId, schoolYear, requestedPosition]
-  );
-  return result.insertId;
-}
-
-// C93e: signing up makes the student an ACTIVE member of their college council at once (no approval),
-// and so of the SSC too. An officer position they asked for stays on the row as requested_position:
-// the council's President decides it on the Members page.
-async function joinAtSignUp(orgId, userId, schoolYear, requestedPosition = null) {
+// C105: signing up places the student in their college council as PENDING: its President (Governor) confirms
+// they really are from that department (decide). Confirming also makes them an SSC member (alsoJoinSsc in decide).
+// Officer positions are never asked for: they come only by invitation (models/invitationModel.js).
+async function joinAtSignUp(orgId, userId, schoolYear) {
   await pool.query(
-    `INSERT INTO org_members (org_id, user_id, school_year, position, requested_position, status, decided_at)
-     VALUES (?, ?, ?, 'member', ?, 'active', NOW())`,
-    [orgId, userId, schoolYear, requestedPosition]
+    `INSERT INTO org_members (org_id, user_id, school_year, position, status)
+     VALUES (?, ?, ?, 'member', 'pending')`,
+    [orgId, userId, schoolYear]
   );
-  await alsoJoinSsc(pool, orgId, [userId], schoolYear, null);
-}
-
-// C93e: an ACTIVE plain member (e.g. of the SSC through their council) asks for an officer position.
-// Only when no request is open; the President decides it on the Members page (setPosition clears it).
-async function askPosition(orgId, userId, schoolYear, requestedPosition) {
-  const [result] = await pool.query(
-    `UPDATE org_members SET requested_position = ?
-     WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'active' AND position = 'member'
-       AND requested_position IS NULL`,
-    [requestedPosition, orgId, userId, schoolYear]
-  );
-  return result.affectedRows;
 }
 
 // C93e: every active member of a student council (each college council and the Buhi Campus council) is
@@ -109,7 +84,7 @@ async function alsoJoinSsc(db, orgId, userIds, schoolYear, deciderId) {
 async function listForOrg(orgId, schoolYear) {
   const [rows] = await pool.query(
     `SELECT m.id, m.user_id, m.position, m.requested_position, m.status, m.created_at, m.decided_at,
-            u.student_no, u.first_name, u.last_name
+            u.student_no, u.first_name, u.last_name, u.college, u.program, u.year_level, u.section
      FROM org_members m
      JOIN users u ON u.id = m.user_id
      WHERE m.org_id = ? AND m.school_year = ?
@@ -211,53 +186,70 @@ async function carryOver(orgId, fromYear, toYear, deciderId) {
   return result.affectedRows;
 }
 
-// Bulk invite (C50): the President adds students by student number as active members of THIS
-// organization for this school year. Only active student accounts are found. A student who asked to
-// join (pending) is approved by this; an active or rejected row of this year is left as it is.
-// Returns { added: [{ studentNo, userId }], already: [student_no], notFound: [student_no] }.
-async function addByStudentNumbers(orgId, studentNos, schoolYear, deciderId) {
-  const [found] = await pool.query(
-    "SELECT id, student_no, college FROM users WHERE student_no IN (?) AND role = 'student' AND is_active = 1",
-    [studentNos]
-  );
-  // C75: an organization tied to a college adds only that college's students
-  const [[org]] = await pool.query('SELECT college FROM organizations WHERE id = ?', [orgId]);
-  const byNo = new Map(found.map((u) => [u.student_no.toUpperCase(), u]));
-  const result = { added: [], already: [], notFound: [], otherCollege: [] };
-  for (const no of studentNos) {
-    const user = byNo.get(no.toUpperCase());
+// C106: SASO (head or staff) or the superadmin changes a student's school details, in ONE transaction.
+// When the DEPARTMENT changes, the college rule (C75) follows: this year's plain memberships and open invitations
+// of organizations tied to another college end, and the student waits (pending) in the new department's council
+// for its Governor. Refused while they hold an officer position in such an organization (replace them first).
+// Returns { ok: true, council } (the new council's acronym, or null) or { refusal }.
+async function changeSchoolDetails(userId, d, schoolYear) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[user]] = await conn.query("SELECT college FROM users WHERE id = ? AND role = 'student' FOR UPDATE", [userId]);
     if (!user) {
-      result.notFound.push(no);
-      continue;
+      await conn.rollback();
+      return null;
     }
-    if (org && org.college && user.college !== org.college) {
-      result.otherCollege.push(user.student_no);
-      continue;
-    }
-    let added = false;
-    try {
-      // No row this year yet: a new active member. UNIQUE (org, user, year) refuses a second row.
-      await pool.query(
-        `INSERT INTO org_members (org_id, user_id, school_year, position, status, decided_by, decided_at)
-         VALUES (?, ?, ?, 'member', 'active', ?, NOW())`,
-        [orgId, user.id, schoolYear, deciderId]
+    let council = null;
+    if (user.college !== d.college) {
+      const [[officer]] = await conn.query(
+        `SELECT o.acronym FROM org_members m JOIN organizations o ON o.id = m.org_id
+         WHERE m.user_id = ? AND m.school_year = ? AND m.status = 'active' AND m.position <> 'member'
+           AND o.college IS NOT NULL AND o.college <> ? LIMIT 1`,
+        [userId, schoolYear, d.college]
       );
-      added = true;
-    } catch (err) {
-      if (err.code !== 'ER_DUP_ENTRY') throw err;
-      // A row exists: approve it only if it is a pending request (the current status is in the WHERE)
-      const [upd] = await pool.query(
-        `UPDATE org_members SET status = 'active', decided_by = ?, decided_at = NOW()
-         WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'pending'`,
-        [deciderId, orgId, user.id, schoolYear]
+      if (officer) {
+        await conn.rollback();
+        return { refusal: `This student is an officer of ${officer.acronym} this school year. Replace them there before changing their department.` };
+      }
+      await conn.query(
+        `DELETE m FROM org_members m JOIN organizations o ON o.id = m.org_id
+         WHERE m.user_id = ? AND m.school_year = ? AND m.status IN ('pending', 'active')
+           AND o.college IS NOT NULL AND o.college <> ?`,
+        [userId, schoolYear, d.college]
       );
-      added = upd.affectedRows === 1;
+      await conn.query(
+        `UPDATE org_invitations i JOIN organizations o ON o.id = i.org_id
+         SET i.status = 'cancelled', i.decided_at = NOW()
+         WHERE i.user_id = ? AND i.status = 'pending' AND o.college IS NOT NULL AND o.college <> ?`,
+        [userId, d.college]
+      );
+      const [[row]] = await conn.query(
+        `SELECT id, acronym FROM organizations
+         WHERE category = 'student_government' AND college = ? AND status IN ('active', 'probation') ORDER BY id LIMIT 1`,
+        [d.college]
+      );
+      if (row) {
+        // INSERT IGNORE: a row they already have there this year stays as it is
+        await conn.query(
+          "INSERT IGNORE INTO org_members (org_id, user_id, school_year, position, status) VALUES (?, ?, ?, 'member', 'pending')",
+          [row.id, userId, schoolYear]
+        );
+        council = row.acronym;
+      }
     }
-    if (added) result.added.push({ studentNo: user.student_no, userId: user.id });
-    else result.already.push(user.student_no);
+    await conn.query(
+      "UPDATE users SET college = ?, program = ?, year_level = ?, section = ? WHERE id = ? AND role = 'student'",
+      [d.college, d.program, d.yearLevel, d.section, userId]
+    );
+    await conn.commit();
+    return { ok: true, council };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
   }
-  await alsoJoinSsc(pool, orgId, result.added.map((a) => a.userId), schoolYear, deciderId);
-  return result;
 }
 
 // C80: the "New school year" checklist. For every organization that is not inactive, for ONE school
@@ -412,14 +404,13 @@ async function findSscOfficer(userId) {
 
 module.exports = {
   joinAtSignUp,
-  askPosition,
+  changeSchoolDetails,
   alsoJoinSsc,
   writeOfficers,
   setPresident,
   setOfficers,
   listOfficersForYear,
   listAllOfficersForYear,
-  addByStudentNumbers,
   listYearOverview,
   SSC_POSITION_SQL,
   OFFICER_POSITIONS,
@@ -427,7 +418,6 @@ module.exports = {
   POSITIONS,
   schoolYearOf,
   listForUser,
-  requestJoin,
   listForOrg,
   findInOrg,
   decide,

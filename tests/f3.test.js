@@ -55,7 +55,12 @@ describe('SASO forms (FR-FRM-01)', () => {
     const res = await head.post('/saso/forms').field('_csrf', head.csrf).field('title', 'Activity Proposal Form')
       .attach('file', pdf, { filename: 'proposal.pdf', contentType: 'application/pdf' });
     expect(res.status).toBe(303);
-    expect((await request(app).get('/forms')).text).toContain('Activity Proposal Form');
+    const page = (await request(app).get('/forms')).text;
+    expect(page).toContain('Activity Proposal Form');
+    // C104: a card with the file size, a Download button and a search box
+    expect(page).toMatch(/PDF &middot; \d+ KB/);
+    expect(page).toContain('Download<span class="visually-hidden"> Activity Proposal Form</span>');
+    expect(page).toContain('data-live-filter="#form-list > li"');
   });
   it('a fake PDF (wrong first bytes) is refused and not kept', async () => {
     const head = await login('sasoAdmin');

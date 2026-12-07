@@ -35,6 +35,8 @@
           <input type="text" id="studentNo" name="studentNo" value="<%= old.studentNo %>" maxlength="20" aria-describedby="studentNo-hint" required>
           <p class="hint" id="studentNo-hint">4 to 20 letters, digits or dashes.</p>
         </div>
+        <%# C106: only SASO and the superadmin change a student's school details %>
+        <%- include('../partials/academic-fields', { old }) %>
       <% } %>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save changes</button>

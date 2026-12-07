@@ -32,10 +32,21 @@ const good = (email, extra = {}) => (nonce) => ({
 });
 
 describe('C103: Continue with Google', () => {
-  it('the button shows only when Google sign-in is set up', async () => {
-    expect((await request(app).get('/login')).text).not.toContain('href="/auth/google"');
+  it('the button shows only when Google sign-in is set up, below the e-mail form', async () => {
+    // a developer's .env may hold real keys: hide them for this check
+    const saved = [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET];
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    try {
+      expect((await request(app).get('/login')).text).not.toContain('href="/auth/google"');
+    } finally {
+      if (saved[0] !== undefined) process.env.GOOGLE_CLIENT_ID = saved[0];
+      if (saved[1] !== undefined) process.env.GOOGLE_CLIENT_SECRET = saved[1];
+    }
     googleSignIn.setExchangeForTests(async () => null);
-    expect((await request(app).get('/login')).text).toContain('Continue with Google');
+    const login = (await request(app).get('/login')).text;
+    expect(login).toContain('Continue with Google');
+    expect(login.indexOf('href="/auth/google"')).toBeGreaterThan(login.indexOf('</form>'));   // C103a
     expect((await request(app).get('/register')).text).toContain('Sign up with Google');
   });
 

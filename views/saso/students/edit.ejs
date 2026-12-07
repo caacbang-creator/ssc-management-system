@@ -1,0 +1,28 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%# C106: SASO corrects one student's school details. A new department moves their council membership (pending). %>
+<main id="main" class="container form-page">
+  <a class="back-link" href="/saso/students?q=<%= encodeURIComponent(student.student_no || '') %>"><span aria-hidden="true">&larr;</span> Students</a>
+  <section class="card">
+    <p class="eyebrow">SASO &middot; Student</p>
+    <h1><%= student.first_name %> <%= student.last_name %></h1>
+    <dl class="details">
+      <dt>Student number</dt><dd><%= student.student_no %></dd>
+      <dt>E-mail</dt><dd><%= student.email %></dd>
+    </dl>
+    <%- include('../../partials/form-errors') %>
+    <form method="post" action="/saso/students/<%= student.id %>" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <%- include('../../partials/academic-fields', { old }) %>
+      <p class="hint">Changing the <strong>department</strong> ends this year's membership in the old college's
+        organizations and places the student in the new department's council, waiting for its Governor. Not allowed
+        while they are an officer of an old-college organization. The student is notified.</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save school details</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<%- include('../../partials/foot') %>

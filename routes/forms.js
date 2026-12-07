@@ -1,15 +1,29 @@
 // SASO's blank forms (FR-FRM-01).
 //   publicForms: GET /forms, the list anyone can download from (blank templates hold no personal data)
 //   saso:        /saso/forms, mounted with requireRole('saso_admin') BEFORE multer runs (C13)
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const formModel = require('../models/formModel');
 const auditModel = require('../models/auditModel');
 const { pdfUpload, isRealPdf, removeFiles } = require('../middleware/upload');
 
+// File size for the download button ("PDF · 120 KB"); a missing file shows no size instead of failing the page
+async function fileSize(filePath) {
+  if (!/^\/uploads\/forms\/[\w.-]+\.pdf$/.test(String(filePath))) return null;
+  try {
+    const { size } = await fs.promises.stat(path.join(__dirname, '..', 'public', filePath));
+    return size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`;
+  } catch (err) {
+    return null;
+  }
+}
+
 const publicForms = express.Router();
 publicForms.get('/', async (req, res, next) => {
   try {
     const forms = await formModel.listActive();
+    for (const f of forms) f.size = await fileSize(f.file_path);
     res.render('forms/index', { title: 'Forms', forms });
   } catch (err) {
     next(err);

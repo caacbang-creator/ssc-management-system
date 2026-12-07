@@ -1,0 +1,47 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/nav') %>
+
+<%# C106: SASO finds a student to correct their school details (students cannot change them after signing up) %>
+<main id="main" class="container">
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SASO</p>
+      <h1>Students</h1>
+      <p class="page-lead">Correct a student's department, program, year level or section. Students cannot change these
+        themselves after signing up, because the department decides their college council.</p>
+    </div>
+  </div>
+
+  <form method="get" action="/saso/students" class="card section-gap-sm">
+    <label for="q">Student number or name</label>
+    <div class="join-form-row">
+      <input type="search" id="q" name="q" value="<%= q %>" maxlength="60" autocomplete="off" aria-describedby="q-hint">
+      <button type="submit" class="btn btn-primary">Search</button>
+    </div>
+    <p class="hint" id="q-hint">At least 2 characters.</p>
+  </form>
+
+  <% if (q.length >= 2) { %>
+    <% if (students.length === 0) { %>
+      <div class="card empty-state section-gap"><p>No student matches "<%= q %>".</p></div>
+    <% } else { %>
+      <div class="card table-wrap section-gap">
+        <table>
+          <thead><tr><th scope="col">Name</th><th scope="col">Student number</th><th scope="col">School details</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <% students.forEach((s) => { %>
+              <tr>
+                <td><strong><%= s.last_name %>, <%= s.first_name %></strong></td>
+                <td><%= s.student_no %></td>
+                <td><% if (s.program) { %><%= s.program %> <%= s.year_level %>-<%= s.section %> <span class="meta">(<%= s.college %>)</span><% } else { %><span class="muted">Not set</span><% } %></td>
+                <td><a class="btn btn-secondary btn-sm" href="/saso/students/<%= s.id %>">Edit<span class="visually-hidden"> <%= s.first_name %> <%= s.last_name %></span></a></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</main>
+
+<%- include('../../partials/foot') %>

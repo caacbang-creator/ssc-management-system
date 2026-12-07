@@ -29,53 +29,38 @@
     </div>
     <div class="org-hero-action">
 
-    <%# Join: students only; the server checks again (requireLogin, role, UNIQUE per school year) %>
-    <% if (membership) { %>
+    <%# C105: no join form. The student's membership, or an open invitation with Accept / Decline (the server checks
+        again that it is theirs, open, for this year and this department), or how membership works here. %>
+    <% if (invitation) { %>
+      <div class="card org-membership org-invite">
+        <p class="org-invite-title"><strong><%= invitation.from_saso ? 'SASO' : `The ${positionTitle('president', org)} of ${org.acronym}` %></strong>
+          invites you to be <strong><%= invitation.position === 'member' ? 'a member' : positionTitle(invitation.position, org) %></strong> of <%= org.acronym %>.</p>
+        <div class="action-row">
+          <form method="post" action="/my-organizations/invitations/<%= invitation.id %>/accept" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-primary btn-sm">Accept</button>
+          </form>
+          <form method="post" action="/my-organizations/invitations/<%= invitation.id %>/decline" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-secondary btn-sm">Decline</button>
+          </form>
+        </div>
+      </div>
+    <% } else if (membership) { %>
       <p class="card org-membership">
         Your membership this school year:
         <%- include('../partials/status-pill', { status: membership.status }) %>
         <% if (membership.status === 'active') { %> &middot; <%= positionTitle(membership.position, org) %><% } %>
-        <% if (['active', 'pending'].includes(membership.status) && membership.requested_position) { %> &middot; asked to be <%= positionTitle(membership.requested_position, org) %><% } %>
+        <% if (membership.status === 'pending') { %><br><span class="hint">The <%= positionTitle('president', org) %> of <%= org.acronym %> will confirm that you are from <%= org.college || 'this campus' %>.</span><% } %>
       </p>
-      <%# C93e: a plain member (e.g. of the SSC through their council) may still ask for an officer position %>
-      <% if (membership.status === 'active' && membership.position === 'member' && !membership.requested_position && joinPositions.length > 0) { %>
-        <form method="post" action="/orgs/<%= org.id %>/join" class="join-form">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <label for="joinAs">Ask for an officer position</label>
-          <div class="join-form-row">
-            <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
-              <% joinPositions.forEach((p) => { %>
-                <option value="<%= p %>"><%= positionTitle(p, org) %></option>
-              <% }) %>
-            </select>
-            <button type="submit" class="btn btn-secondary">Ask</button>
-          </div>
-          <p class="hint" id="joinAs-hint">The <%= positionTitle('president', org) %> of <%= org.acronym %> decides.</p>
-        </form>
-      <% } %>
     <% } else if (org.status === 'suspended') { %>
       <p class="card org-membership">Not taking new members while suspended.</p>
-    <% } else if (!currentUser) { %>
-      <a class="btn btn-primary" href="/login">Log in to join</a>
-    <% } else if (currentUser.role === 'student' && joinRefusal) { %>
-      <%# C75: an organization of another college %>
-      <p class="card org-membership"><%= joinRefusal %><% if (!currentUser.college) { %> <a href="/settings">Open Settings</a><% } %></p>
-    <% } else if (currentUser.role === 'student') { %>
-      <%# C74: join as a member, or ask for an officer position; this organization's President decides %>
-      <form method="post" action="/orgs/<%= org.id %>/join" class="join-form">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label for="joinAs">Join as</label>
-        <div class="join-form-row">
-          <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
-            <option value="member">Member</option>
-            <% joinPositions.forEach((p) => { %>
-              <option value="<%= p %>"><%= positionTitle(p, org) %> (officer)</option>
-            <% }) %>
-          </select>
-          <button type="submit" class="btn btn-primary">Ask to join</button>
-        </div>
-        <p class="hint" id="joinAs-hint">The <%= positionTitle('president', org) %> of <%= org.acronym %> approves it.</p>
-      </form>
+    <% } else if (org.id === SSC_ORG_ID) { %>
+      <p class="card org-membership org-join-note">Every student confirmed by their college council is an SSC member. SSC officers are invited.</p>
+    <% } else if (org.college) { %>
+      <p class="card org-membership org-join-note"><%= org.college %> students join when they sign up; the <%= positionTitle('president', org) %> confirms them. Officers are invited.</p>
+    <% } else { %>
+      <p class="card org-membership org-join-note">Membership is by invitation: the <%= positionTitle('president', org) %> of <%= org.acronym %> or SASO invites members and officers.</p>
     <% } %>
     </div>
   </header>

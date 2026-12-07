@@ -6,7 +6,10 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { schoolYearOf } = require('../models/orgMemberModel');
 const userModel = require('../models/userModel');
+const { notify } = require('../notify');
 const auditModel = require('../models/auditModel');
+const collegeModel = require('../models/collegeModel');
+const { schoolDetailsFrom, saveSchoolDetails } = require('./sasoStudents');   // C106: the same rules as SASO
 const { destroyUserSessions, countByUser } = require('../models/sessionModel');
 const { passwordProblems } = require('../passwordRules');   // C92 item 5
 
@@ -132,6 +135,7 @@ function tableLabel(table) {
 async function renderEdit(res, status, target, old, errors) {
   const blockers = await userModel.deleteBlockers(target.id);
   return res.status(status).render('admin/edit-account', {
+    colleges: collegeModel.COLLEGES, yearLevels: collegeModel.YEAR_LEVELS,   // C106: a student's school details
     title: `Edit ${target.first_name} ${target.last_name}`,
     target,
     old,
@@ -147,6 +151,10 @@ router.get('/accounts/:id/edit', async (req, res, next) => {
     const target = await findTarget(id);
     if (!target) return notFound(res);
     const old = { firstName: target.first_name, lastName: target.last_name, email: target.email, studentNo: target.student_no || '' };
+    if (target.role === 'student') {   // C106
+      const s = await userModel.findStudentForSaso(id);
+      Object.assign(old, { college: s.college || '', program: s.program || '', yearLevel: s.year_level ? String(s.year_level) : '', section: s.section || '' });
+    }
     await renderEdit(res, 200, target, old, []);
   } catch (err) {
     next(err);
@@ -164,7 +172,8 @@ router.post('/accounts/:id', async (req, res, next) => {
       lastName: String(req.body.lastName ?? '').trim(),
       email: String(req.body.email ?? '').trim().toLowerCase(),
       // An office account never has a student number, whatever the form sends
-      studentNo: isStudent ? String(req.body.studentNo ?? '').trim() : ''
+      studentNo: isStudent ? String(req.body.studentNo ?? '').trim() : '',
+      ...(isStudent ? schoolDetailsFrom(req.body) : {})   // C106
     };
     const errors = [];
     if (old.firstName === '' || old.firstName.length > 60) errors.push('First name is required (up to 60 characters).');
@@ -180,8 +189,18 @@ router.post('/accounts/:id', async (req, res, next) => {
       if (others.some((u) => u.email === old.email)) errors.push('Another account already uses this e-mail.');
       if (isStudent && others.some((u) => u.student_no === old.studentNo)) errors.push('Another account already uses this student number.');
     }
+    // C106: only when a school field is filled in (an old account with none can still have its name fixed)
+    const withSchool = isStudent && Boolean(old.college || old.program || old.yearLevel || old.section);
+    if (withSchool) errors.push(...collegeModel.validateAcademic(old));
     if (errors.length > 0) return renderEdit(res, 422, target, old, errors);
 
+    // C106: school details first (it may be refused: an officer of an old-college organization), then the account
+    let schoolNote = '';
+    if (withSchool) {
+      const school = await saveSchoolDetails(req, await userModel.findStudentForSaso(id), old);
+      if (school.errors) return renderEdit(res, 422, target, old, school.errors);
+      if (school.message !== 'Nothing was changed.') schoolNote = ` ${school.message}`;
+    }
     await userModel.updateAccount(id, { ...old, studentNo: isStudent ? old.studentNo : null });
     // Which fields changed, never their values (data minimisation in the log)
     const changed = [
@@ -196,6 +215,7 @@ router.post('/accounts/:id', async (req, res, next) => {
         ? `Saved ${old.firstName} ${old.lastName}'s account (${changed.join(', ')}).${changed.includes('e-mail') ? ' The new e-mail is confirmed by their next sign-in code.' : ''}`
         : 'Nothing was changed.'
     };
+    if (schoolNote) req.session.flash.message = (changed.length ? req.session.flash.message : '') + schoolNote;
     res.redirect(303, '/admin/accounts');
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
@@ -291,6 +311,34 @@ router.post('/accounts/:id/allow-login', async (req, res, next) => {
     req.session.flash = {
       type: 'success',
       message: `${target.first_name} ${target.last_name} can sign in once without a code in the next ${BYPASS_MINUTES} minutes. Tell them in person or by phone.`
+    };
+    res.redirect(303, backUrl);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C107: turn two-step sign-in off for one account (the person cannot get the e-mailed code for a while).
+// Not for your own account. The person is told by notification and e-mail and can turn it on again in
+// My profile.
+router.post('/accounts/:id/two-step-off', async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const target = await findTarget(id);
+    if (!target) return notFound(res);
+    const back = String(req.body.q ?? '').trim().slice(0, 80);
+    const backUrl = back ? `/admin/accounts?q=${encodeURIComponent(back)}` : '/admin/accounts';
+    if (target.id === req.user.id || (await userModel.disableTwoFactor(id)) === 0) {
+      req.session.flash = { type: 'error', message: 'Not changed: two-step sign-in is already off for that account, or it is your own.' };
+      return res.redirect(303, backUrl);
+    }
+    await auditModel.record(req, 'auth.two_step_off', { targetType: 'user', targetId: id });
+    await notify(id, 'The system administrator turned off two-step sign-in for your account. You now sign in with your password only.',
+      '/profile#security', ['You can turn it on again in My profile, under "Sign-in and security".',
+        'If you did not ask for this, contact the SASO office.']);
+    req.session.flash = {
+      type: 'success',
+      message: `Two-step sign-in is now off for ${target.first_name} ${target.last_name}. They were told by notification and e-mail.`
     };
     res.redirect(303, backUrl);
   } catch (err) {

@@ -5,20 +5,20 @@ const { pool, visitor, login, post, one, resetDatabase, completeEventDocuments }
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
 
-describe('membership (C28)', () => {
-  it('a student asks to join; a second request the same year is refused by UNIQUE', async () => {
+describe('membership (C28, C105)', () => {
+  it('students cannot ask to join any more: the route is gone (404), and nothing is written', async () => {
     const agent = await login('student');
-    expect((await post(agent, '/orgs/1/join')).status).toBe(303);
-    await post(agent, '/orgs/1/join');
-    const rows = await one("SELECT COUNT(*) AS n FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = 1 AND u.email = 'aisha.mamalinta@my.cspc.edu.ph'");
-    expect(Number(rows.n)).toBe(1);
+    const before = await one("SELECT COUNT(*) AS n FROM org_members m JOIN users u ON u.id = m.user_id WHERE u.email = 'aisha.mamalinta@my.cspc.edu.ph'");
+    expect((await post(agent, '/orgs/1/join')).status).toBe(404);
+    const after = await one("SELECT COUNT(*) AS n FROM org_members m JOIN users u ON u.id = m.user_id WHERE u.email = 'aisha.mamalinta@my.cspc.edu.ph'");
+    expect(Number(after.n)).toBe(Number(before.n));
   });
-  it('SASO accounts cannot join an organization (403)', async () => {
-    expect((await post(await login('sasoModerator'), '/orgs/1/join')).status).toBe(403);
+  it('SASO accounts cannot accept an invitation (403)', async () => {
+    expect((await post(await login('sasoModerator'), '/my-organizations/invitations/1/accept')).status).toBe(403);
   });
-  it('the President approves once; approving again is a 404', async () => {
-    const request = await one("SELECT id FROM org_members WHERE org_id = 1 AND status = 'pending' ORDER BY id LIMIT 1");
-    const agent = await login('sscPresident');
+  it('the Governor confirms a signed-up student once; confirming again is a 404', async () => {
+    const request = await one("SELECT m.id FROM org_members m JOIN organizations o ON o.id = m.org_id WHERE o.acronym = 'CCS-CSC' AND m.status = 'pending' ORDER BY m.id LIMIT 1");
+    const agent = await login('ccsPresident');
     expect((await post(agent, `/manage/members/${request.id}/approve`)).status).toBe(303);
     expect((await post(agent, `/manage/members/${request.id}/approve`)).status).toBe(404);
   });

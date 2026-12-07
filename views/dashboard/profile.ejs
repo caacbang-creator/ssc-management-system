@@ -62,7 +62,7 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit" class="btn btn-secondary btn-sm">Turn on two-step sign-in</button>
       </form>
-      <p class="hint">Only if you can open the mailbox of <%= u.email %>. It cannot be turned off again.</p>
+      <p class="hint">Only if you can open the mailbox of <%= u.email %>. Only the system administrator can turn it off again.</p>
     <% } %>
     <p class="muted">When a browser you have not used before signs in, we tell you by notification and e-mail.</p>
     <% if (devices.length === 0) { %>

@@ -363,3 +363,96 @@ describe('the code never reaches the logs', () => {
     expect((await request(app).get('/login')).status).toBe(200);
   });
 });
+
+// C107: "Stay signed in for 30 days" on the login page, and the superadmin's "Turn off two-step"
+describe('C107: stay signed in', () => {
+  // Days until the ssc.sid cookie set by this response expires
+  function sessionDays(res) {
+    const cookie = (res.headers['set-cookie'] || []).find((c) => c.startsWith('ssc.sid='));
+    const expires = /Expires=([^;]+)/i.exec(cookie || '');
+    return expires ? (new Date(expires[1]).getTime() - Date.now()) / (24 * 60 * 60 * 1000) : null;
+  }
+
+  it('the login page offers the checkbox, with a warning for shared computers', async () => {
+    const page = (await request(app).get('/login')).text;
+    expect(page).toContain('name="remember" value="yes"');
+    expect(page).toContain('Stay signed in for 30 days');
+    expect(page).toContain('shared or library computer');
+  });
+
+  it('unticked: the session lasts 2 hours; ticked: 30 days (password-only account)', async () => {
+    await pool.query('UPDATE users SET two_factor = 0 WHERE email = ?', [ACCOUNTS.student]);
+    const plain = await passwordStep(ACCOUNTS.student);
+    expect(plain.res.headers.location).toBe('/dashboard');
+    expect(sessionDays(plain.res)).toBeLessThan(0.1);                       // about 2 hours
+
+    const agent = await visitor();
+    const res = await agent.post('/login').type('form')
+      .send({ email: ACCOUNTS.student, password: PASSWORD, remember: 'yes', _csrf: agent.csrf });
+    expect(res.headers.location).toBe('/dashboard');
+    expect(sessionDays(res)).toBeGreaterThan(29);
+    // rolling: the next page keeps the 30 days (not back to 2 hours), and the stored session matches
+    const next = await agent.get('/dashboard');
+    expect(next.status).toBe(200);
+    expect(sessionDays(next)).toBeGreaterThan(29);
+    const sid = decodeURIComponent(/ssc\.sid=([^;]+)/.exec(next.headers['set-cookie'].find((c) => c.startsWith('ssc.sid=')))[1]);
+    const row = await one('SELECT expires FROM sessions WHERE session_id = ?', [sid.slice(2).split('.')[0]]);
+    expect((Number(row.expires) - Date.now()) / 86400000).toBeGreaterThan(29);
+  });
+
+  it('the choice is kept through the e-mailed code step', async () => {
+    await pool.query('UPDATE users SET two_factor = 1 WHERE email = ?', [ACCOUNTS.liza]);
+    const agent = await visitor();
+    const step1 = await agent.post('/login').type('form')
+      .send({ email: ACCOUNTS.liza, password: PASSWORD, remember: 'yes', _csrf: agent.csrf });
+    expect(step1.headers.location).toBe('/login/code');
+    const res = await enterCode(agent, ACCOUNTS.liza);
+    expect(res.headers.location).toBe('/dashboard');
+    expect(sessionDays(res)).toBeGreaterThan(29);
+  });
+
+  it('a wrong password keeps the tick on the re-shown form', async () => {
+    const agent = await visitor();
+    const res = await agent.post('/login').type('form')
+      .send({ email: ACCOUNTS.comelec, password: 'not-the-password', remember: 'yes', _csrf: agent.csrf });
+    expect(res.status).toBe(401);
+    expect(res.text).toMatch(/name="remember" value="yes"[^>]*checked/);
+  });
+});
+
+describe('C107: the superadmin turns two-step off', () => {
+  it('a student or the SASO head cannot (403); the superadmin can, and the person is told; audited', async () => {
+    await pool.query('UPDATE users SET two_factor = 1, login_bypass_until = NULL WHERE email = ?', [ACCOUNTS.custodian]);
+    const target = await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.custodian]);
+    expect((await post(await login('student'), `/admin/accounts/${target.id}/two-step-off`)).status).toBe(403);
+    expect((await post(await login('sasoAdmin'), `/admin/accounts/${target.id}/two-step-off`)).status).toBe(403);
+
+    const admin = await login('superadmin');
+    expect((await admin.get('/admin/accounts?q=Ronquillo')).text).toContain(`/admin/accounts/${target.id}/two-step-off`);
+    const res = await post(admin, `/admin/accounts/${target.id}/two-step-off`);
+    expect(res.status).toBe(303);
+    expect((await one('SELECT two_factor FROM users WHERE id = ?', [target.id])).two_factor).toBe(0);
+    expect(Number((await one("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'auth.two_step_off' AND target_id = ?", [target.id])).n)).toBe(1);
+    expect(Number((await one("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND message LIKE 'The system administrator turned off two-step%'", [target.id])).n)).toBe(1);
+    // the button is gone now that it is off; the password alone signs in
+    expect((await admin.get('/admin/accounts?q=Ronquillo')).text).not.toContain(`/admin/accounts/${target.id}/two-step-off`);
+    expect((await passwordStep(ACCOUNTS.custodian)).res.headers.location).toBe('/dashboard');
+    // a second try changes nothing
+    await post(admin, `/admin/accounts/${target.id}/two-step-off`);
+    expect(Number((await one("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'auth.two_step_off' AND target_id = ?", [target.id])).n)).toBe(1);
+  });
+
+  it('an unknown account is 404; not for your own account', async () => {
+    const admin = await login('superadmin');
+    expect((await post(admin, '/admin/accounts/999999/two-step-off')).status).toBe(404);
+    const me = await one('SELECT id FROM users WHERE email = ?', [ACCOUNTS.superadmin]);
+    await pool.query('UPDATE users SET two_factor = 1 WHERE id = ?', [me.id]);
+    await post(admin, `/admin/accounts/${me.id}/two-step-off`);
+    expect((await one('SELECT two_factor FROM users WHERE id = ?', [me.id])).two_factor).toBe(1);
+  });
+
+  it('My profile says the system administrator can turn it off', async () => {
+    await pool.query('UPDATE users SET two_factor = 0 WHERE email = ?', [ACCOUNTS.student]);
+    expect((await (await login('student')).get('/profile')).text).toContain('Only the system administrator can turn it off again');
+  });
+});

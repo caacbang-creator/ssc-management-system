@@ -7018,8 +7018,7 @@ a:hover > .logo-img { filter: drop-shadow(0 0 10px rgba(242, 183, 5, 0.75)); tra
 .side-nav a { transition: background-color var(--speed), color var(--speed), transform var(--speed); }
 .side-nav a:hover { transform: translateX(4px); }
 
-/* 14. Confirm boxes (delete, lock, close a year) open with a short drop */
-details.confirm[open] > .confirm-box { animation: c83-drop 0.25s ease-out backwards; }
+/* 14. (C108: confirm boxes open at once, without a drop, at the team's request) */
 
 /* 15. Fields: a soft gold halo while typing */
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
@@ -7139,7 +7138,6 @@ details.confirm[open] > summary::before {
   background: rgba(2, 5, 31, 0.6);
   backdrop-filter: blur(3px);
   cursor: default;
-  animation: c84-fade 0.2s ease-out backwards;
 }
 details.confirm[open] > .confirm-box {
   position: fixed;
@@ -7160,7 +7158,6 @@ details.confirm[open] > .confirm-box {
   text-align: left;
   white-space: normal;
   transform: translate(-50%, -50%);
-  animation: c84-modal 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.15) backwards;
 }
 details.confirm[open] > .confirm-box::before {
   content: "Please confirm";
@@ -7180,11 +7177,28 @@ details.confirm[open] > .confirm-box::after {
 }
 details.confirm[open] > .confirm-box p { font-size: var(--text-base); margin-bottom: 1rem; }
 details.confirm[open] > .confirm-box .btn { min-height: 2.5rem; }
-@keyframes c84-fade { from { opacity: 0; } }
-@keyframes c84-modal {
-  from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+/* C108: the × in the top corner (added by public/js/app.js; without the script, click outside or press the button again) */
+.confirm-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--speed), color var(--speed);
 }
+.confirm-close:hover { background: var(--tint-strong); color: var(--ink); }
+.confirm-close:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--navy); }
+details.confirm[open] > .confirm-box:has(.confirm-close)::before { padding-right: 2.5rem; }
 
 /* ---------- Long forms in steps, with progress (registration) ----------
    Browsers without :has() simply show every step, one after another. */
@@ -7379,7 +7393,8 @@ main#main > *:has(details.confirm[open]),
 main#main .card:has(details.confirm[open]),
 main#main .table-wrap:has(details.confirm[open]),
 main#main .section-heading:has(details.confirm[open]),
-tbody tr:has(details.confirm[open]) { animation: none; transform: none; }
+tbody tr:has(details.confirm[open]),
+.no-replay { animation: none; transform: none; }   /* C108: set by app.js so closing the pop-up does not replay them */
 
 /* =====================================================================
    C85: with the small script (public/js/app.js). Without it nothing here shows.
@@ -8167,15 +8182,8 @@ html:has(.story) { scroll-snap-type: y proximity; scroll-padding-top: 64px; }   
   animation: go-glow 2.4s ease-out infinite;
 }
 
-/* Dots: jump to a scene */
-.scene-dots { position: fixed; right: 1rem; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 0.6rem; }
-.scene-dots a {
-  display: block; width: 12px; height: 12px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25); border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px rgba(4, 10, 61, 0.6);
-  transition: transform var(--speed), background var(--speed);
-}
-.scene-dots a:hover, .scene-dots a:focus-visible { background: #F2C14E; transform: scale(1.35); }
-@media (max-width: 640px) { .scene-dots { display: none; } .scene-copy { text-align: center; } .scene-copy .scene-text { margin-left: auto; margin-right: auto; } }
+/* (C107: the scene dots on the right were removed at the team's request) */
+@media (max-width: 640px) { .scene-copy { text-align: center; } .scene-copy .scene-text { margin-left: auto; margin-right: auto; } }
 
 /* ---------- Motion that follows the scroll ---------- */
 @supports (animation-timeline: view()) {
@@ -8271,10 +8279,9 @@ html:has(.story) { scroll-snap-type: y proximity; scroll-padding-top: 64px; }   
   .story *, .story *::before, .story *::after, main#main > .story-progress { animation: none !important; }
   main#main > .story-progress { display: none; }
   .bubble-typing { display: none !important; }
-  .scene-dots a { transition: none; }
 }
 @media print {
-  .story-progress, .scene-dots, .story-skip, .scene-word, .open-aurora, .open-stars, .end-rays, .bubble-typing { display: none; }
+  .story-progress, .story-skip, .scene-word, .open-aurora, .open-stars, .end-rays, .bubble-typing { display: none; }
   .scene { min-height: 0; }
 }
 
@@ -8706,3 +8713,242 @@ main#main > .home-hero {
   flex: 1;
   border-top: 1px solid var(--line);
 }
+
+/* ---------- C104: SASO forms page (public) ---------- */
+.forms-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.forms-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.forms-steps strong {
+  display: block;
+  color: var(--heading);
+}
+
+.forms-steps span:not(.icon-tile) {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.forms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.forms-toolbar .section-heading {
+  margin: 0;
+}
+
+.forms-search {
+  flex: 0 1 320px;
+  margin: 0;
+}
+
+.count-badge {
+  display: inline-block;
+  min-width: 1.6rem;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  color: var(--gold-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.forms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 0;
+  transition: transform var(--speed) ease, box-shadow var(--speed) ease, border-color var(--speed) ease;
+}
+
+.form-card:hover,
+.form-card:focus-within {
+  border-color: var(--gold-soft);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.form-card[hidden],
+#form-none[hidden] {
+  display: none;
+}
+
+.form-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+/* A small "document" tile: page outline with the word PDF under it (a word, not colour alone) */
+.file-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 60px;
+  border-radius: 10px;
+  background: #FEE2E2;
+  color: #991B1B;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.file-badge svg {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 0.1rem;
+}
+
+.form-card-text {
+  min-width: 0;
+}
+
+.form-card-text h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--heading);
+  overflow-wrap: anywhere;
+}
+
+.form-card-text p {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.form-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: auto 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.form-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.form-card-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.forms-help {
+  margin-top: 2rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-card { transition: none; }
+  .form-card:hover,
+  .form-card:focus-within { transform: none; }
+}
+
+/* ---------- C105: membership by invitation ---------- */
+.council-steps {
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+}
+
+.council-steps li + li {
+  margin-top: 0.4rem;
+}
+
+.org-join-note {
+  max-width: 22rem;
+  font-size: var(--text-sm);
+}
+
+/* An open invitation on the organization page: a gold edge so it stands out from the plain membership note */
+.org-invite {
+  max-width: 24rem;
+  border-left: 4px solid var(--gold);
+}
+
+.org-invite-title {
+  margin: 0 0 0.75rem;
+}
+
+.invite-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invite-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+  border-left: 4px solid var(--gold);
+}
+
+.invite-text {
+  margin: 0;
+}
+
+.invite-card .meta {
+  margin: 0.25rem 0 0;
+}
+
+.invite-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 1rem;
+}
+
+@media (min-width: 700px) {
+  .invite-form-grid {
+    grid-template-columns: 2fr 1fr;
+    align-items: start;
+  }
+}
+
+/* C107: the "Stay signed in" hint sits under its checkbox */
+.remember-hint { margin: -0.5rem 0 1rem; }

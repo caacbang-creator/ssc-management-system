@@ -16,7 +16,7 @@ describe('toasts (C84)', () => {
   it('an error message is an alert toast without the timer', async () => {
     const agent = await login('member');
     await agent.get('/dashboard');   // uses up the login message
-    await post(agent, '/orgs/1/join', { joinAs: 'president' });
+    await post(agent, '/events/999999/cancel');   // no registration to cancel: an error message (C105: the join route is gone)
     const text = (await agent.get('/orgs/1')).text;
     expect(text).toContain('class="toast toast-error" role="alert"');
     expect(text).not.toContain('toast-timer');
@@ -50,5 +50,22 @@ describe('the intro after logging in (C82, C84)', () => {
   it('logging in (a new session) does not play the intro again', async () => {
     const agent = await login('member');
     expect((await agent.get('/dashboard')).text).not.toContain('class="intro"');
+  });
+});
+
+// C108: pop-ups get an × and open without animation; closing one does not replay the row's entrance animation
+describe('C108: confirm pop-ups', () => {
+  it('the script adds a labelled × and marks the pop-up\'s surroundings so they do not animate again', async () => {
+    const js = (await request(app).get('/js/app.js')).text;
+    expect(js).toContain("close.className = 'confirm-close'");
+    expect(js).toContain("setAttribute('aria-label', 'Close')");
+    expect(js).toContain("classList.add('no-replay')");
+  });
+
+  it('the stylesheet has no open animation on the pop-up any more', async () => {
+    const css = (await request(app).get('/css/style.css')).text;
+    expect(css).not.toContain('c84-modal');
+    expect(css).not.toMatch(/details\.confirm\[open\] > \.confirm-box \{ animation/);
+    expect(css).toMatch(/\.no-replay \{ animation: none; transform: none; \}/);
   });
 });

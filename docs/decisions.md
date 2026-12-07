@@ -2343,3 +2343,115 @@ students; a new account must still enter the e-mailed code (two-factor on regist
   Credentials → OAuth client ID (Web application) → authorised redirect URI `SITE_URL/auth/google/callback`.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+### C103a — Google button below the e-mail form
+- **Decision (team, after seeing the page):** the "Continue with Google" / "Sign up with Google" button moves from
+  the top of the log-in and registration cards to the bottom, under an "or" line. The CSPC e-mail and password form
+  is the main way in; Google is the alternative.
+- **Live setup used:** app published ("In production", External); redirect URI `https://dagitab.online/auth/google/callback`.
+
+## C104 — SASO forms page redesign
+- **Decision (team):** the public `/forms` page becomes a grid of cards: a "PDF" file tile, the title and
+  description, the size and the date added, a **Download** button and an "Open in a new tab" link. Above them, a
+  three-step strip (Download → Fill in → Submit at the SASO office), and a live search box (C85 `app.js`; the page
+  still works without JavaScript). The file size is read from disk on the server; a missing file just shows no size.
+- No new package, no schema change.
+
+## C105 — Membership by sign-up and Governor confirmation; officers and clubs only by invitation
+
+**Date:** 2026-12-07. Decided by the team (replaces the join requests of C74 and the "active at once" of C93e).
+
+- **Sign-up:** the student is placed in the council of the department they chose as **pending**. Its Governor sees the
+  student's program, year and section on the Members page and **confirms** (or rejects) them. Confirming makes them a
+  member of the council **and of the SSC**. Until then they use only student features. The Governor is notified.
+  The form no longer has "Join as": officer positions are never asked for.
+- **No join requests anywhere:** the "Ask to join" form and `POST /orgs/:id/join` are removed (404). The organization
+  page says how membership works there.
+- **Invitations (`org_invitations`):** SASO (head **or staff**) invites a student as the head (President / Governor) or
+  an officer, from the SASO organization page (`POST /saso/organizations/:id/invite`, replaces `/president`). An
+  organization's President invites members (clubs, up to 100 at once) or one officer at a time from Members
+  (`POST /manage/members/invite`, replaces `/bulk`); choosing an officer position for a member also sends an invitation.
+  Taking a position back (Member) stays direct.
+- **The student decides:** a notification ("SASO would like to invite you as Governor of CCS-CSC … accept or decline?")
+  links to **My organizations → Invitations**, also shown on the organization page. Accept / Decline are POST forms.
+  Accepting runs in one transaction with the invitation row locked (`FOR UPDATE`), re-checks the year, the
+  organization's status and the college rule (C75), then writes the membership (a new head: the old one becomes a
+  member). Whoever sent it is notified either way. One open invitation per student, organization and year
+  (`UNIQUE (org_id, user_id, school_year, open_key)`, where `open_key` is 1 only while pending).
+- **Still direct (already decided by others):** election results (C93), SASO entering elected officers (C81), the
+  handover the SASO head approves (C51), carrying members over to a new year.
+- **Existing members:** stay active; only new sign-ups wait for the Governor.
+- **Account delete (C102):** being invited is not "use"; erasing an account cancels its open invitations.
+- **Live database:** run once:
+  ```sql
+  CREATE TABLE org_invitations (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    org_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    school_year CHAR(9) NOT NULL,
+    position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor') NOT NULL,
+    invited_by INT UNSIGNED NOT NULL,
+    from_saso TINYINT(1) NOT NULL DEFAULT 0,
+    status ENUM('pending', 'accepted', 'declined', 'cancelled') NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    decided_at DATETIME NULL,
+    open_key TINYINT AS (IF(status = 'pending', 1, NULL)) STORED,
+    UNIQUE KEY uq_org_invitations_open (org_id, user_id, school_year, open_key),
+    INDEX idx_org_invitations_user (user_id, status),
+    CONSTRAINT chk_org_invitations_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT fk_org_invitations_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_org_invitations_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_org_invitations_by FOREIGN KEY (invited_by) REFERENCES users (id) ON DELETE RESTRICT
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  ```
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C106 — Only SASO and the superadmin change a student's school details
+
+**Date:** 2026-12-07. Decided by the team (changes C75's Settings).
+
+- **Students:** Settings changes the **name only**. Department, program, year level and section are shown as text
+  with "ask the SASO office to correct it". School fields sent to `POST /settings` are ignored.
+- **SASO head and staff:** new **Students** page (`/saso/students`, sidebar → Organizations): search by student number
+  or name, then edit the four fields (`POST /saso/students/:id`). Office accounts are not found (404); students 403.
+- **Superadmin:** the same four fields on Edit account for student accounts (only checked when one is filled in, so an
+  old account without them can still have its name fixed). This is an account correction, not an organization
+  decision, so it does not break C32.
+- **A new department** (one transaction, `orgMemberModel.changeSchoolDetails`): this year's plain memberships and open
+  invitations of organizations tied to another college end, and the student waits (pending) in the new department's
+  council for its Governor (C105). **Refused** while the student is an officer of an organization of the old college.
+  The SSC membership stays. The student is notified; the audit log records which fields changed, never the values.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C107 — Stay signed in, superadmin turns two-step off, no scene dots
+
+**Date:** 2026-12-07. Decided by the team.
+
+- **Stay signed in:** the login page has a "Stay signed in for 30 days" checkbox (unticked by default, with a warning
+  for shared computers). Unticked: as before, 2 hours without activity signs you out. Ticked: that one session gets
+  `cookie.maxAge` = 30 days, set after `regenerate()` in `completeLogin`; `rolling` keeps counting from the last request,
+  and the MySQL store copies the cookie's expiry, so the stored session lasts as long as the cookie. The choice is kept
+  in `pendingLogin` through the e-mailed code step. Logout, a password change and "sign out of all devices" still end it.
+- **Turn off two-step (superadmin only):** Accounts → "Turn off two-step" (asks once more) on accounts that have it on,
+  never your own (`POST /admin/accounts/:id/two-step-off`). Any unused "sign in once without a code" allowance is
+  cleared too. The person is notified (in the app and by e-mail), it is audit-logged as `auth.two_step_off`, and they
+  can turn it on again from My profile. My profile no longer says "it cannot be turned off again"; students still
+  cannot turn it off themselves. Use it when someone has lost access to their mailbox, after checking who they are.
+- **Welcome story page:** the column of scene dots on the right was removed (markup and CSS); scrolling is unchanged.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C108 — Pop-ups: an × to close, and no blink
+
+**Date:** 2026-12-07. Decided by the team.
+
+- Every confirm pop-up (delete, lock, two-step, close a year…) gets an **×** button in its top corner ("Close" for
+  screen readers). It is added by `public/js/app.js`; without the script, a click outside or Esc closes it as before.
+- **No blink:** the pop-up no longer fades, drops or zooms in. The real cause of the blink was the row or card
+  behind it: its entrance animation was switched off while the pop-up was open (so the fixed pop-up is not trapped)
+  and came back on when it closed, so it played again. The script now marks those elements `no-replay` the first time
+  a pop-up opens in them, so their animation stays off.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
