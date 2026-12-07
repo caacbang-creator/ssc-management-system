@@ -42,17 +42,14 @@
 
       <section class="step-panel" aria-labelledby="g-council-title">
         <h2 class="step-title" id="g-council-title">Your college council</h2>
-        <p>You become a member of the student council of the department you chose, and of the Supreme Student Council (SSC).</p>
-        <div class="form-field">
-          <label for="joinAs">Join as</label>
-          <select id="joinAs" name="joinAs" aria-describedby="joinAs-hint">
-            <option value="member">Member</option>
-            <% (locals.officerChoices || []).forEach((p) => { %>
-              <option value="<%= p %>"<% if (p === old.joinAs) { %> selected<% } %>><%= positionTitle(p) %> (officer)</option>
-            <% }) %>
-          </select>
-          <p class="hint" id="joinAs-hint">An officer position is only a request: the council's Governor decides it.</p>
-        </div>
+        <p>You join the student council of the department you chose.</p>
+        <ul class="council-steps">
+          <li>Your account works as soon as you confirm your e-mail.</li>
+          <li>The Governor of your council checks that you are from that department, then you are a member of the council
+            and of the Supreme Student Council (SSC).</li>
+          <li>Officer positions and clubs are <strong>by invitation</strong>: when an organization or SASO invites you,
+            you get a notification to accept or decline.</li>
+        </ul>
       </section>
 
       <section class="step-panel" aria-labelledby="g-privacy-title">

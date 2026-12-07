@@ -55,7 +55,7 @@
   // SASO staff: one long list split by task (C88b). The head has a few extra tools in the same groups.
   const sasoGroups = (isHead) => [
     ['Reviews', [['Activity proposals', '/saso/reviews/events', 'calendar'], ['Post-activity reports', '/saso/activity-reports', 'clipboard'], ['Financial reports', '/saso/reviews/financial-reports', 'money'], ['Budget proposals', '/saso/budgets', 'money'], ['Safety reports', '/saso/safety-reports', 'shield'], ['DAGI questions', '/saso/dagi', 'chat']]],
-    ['Organizations', [['Organizations', '/saso/organizations', 'users'], ['Elections', '/saso/elections', 'ballot'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Compliance', '/saso/compliance', 'shield'], ['Violations', '/saso/violations', 'shield'], ['Memos', '/saso/memos', 'megaphone']]],
+    ['Organizations', [['Organizations', '/saso/organizations', 'users'], ['Students', '/saso/students', 'users'], ['Elections', '/saso/elections', 'ballot'], ['Accreditation', '/saso/accreditations', 'file'], ['Accreditation tracker', '/saso/tracker', 'clipboard'], ['Compliance', '/saso/compliance', 'shield'], ['Violations', '/saso/violations', 'shield'], ['Memos', '/saso/memos', 'megaphone']]],
     ['Reports', [['Statistics', '/saso/statistics', 'check'], ['Ranking', '/saso/statistics/ranking', 'target'], ['Semester report', '/saso/report', 'file'], ...(isHead ? [['Decisions log', '/saso/audit', 'clipboard']] : [])]],
     ['School year', [['New school year', '/saso/new-year', 'calendar'], ['Exam periods', '/saso/exams', 'calendar'], ...(isHead ? [['Venues', '/saso/venues', 'building'], ['Forms', '/saso/forms', 'file']] : []), ['Archive', '/saso/archive', 'box']]]
   ];

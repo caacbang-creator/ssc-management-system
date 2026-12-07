@@ -40,7 +40,24 @@
       });
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-modal', 'true');
-      const first = focusables(box)[0];
+      // C108: the entrance animations around the pop-up stay off for good. The CSS turns them off while it
+      // is open; without this they would play again when it closes, and the row or card would blink.
+      let el = details.parentElement;
+      while (el && el.id !== 'main') {
+        if (el.matches('main#main > *, .card, .table-wrap, .section-heading, tbody tr')) el.classList.add('no-replay');
+        el = el.parentElement;
+      }
+      // C108: an × to close it (a click outside and Esc still work)
+      if (!box.querySelector('.confirm-close')) {
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'confirm-close';
+        close.setAttribute('aria-label', 'Close');
+        close.textContent = '×';
+        close.addEventListener('click', () => { details.open = false; });
+        box.prepend(close);
+      }
+      const first = focusables(box).find((item) => !item.classList.contains('confirm-close')) || focusables(box)[0];
       if (first) first.focus();
     } else {
       details.querySelector('summary').focus();

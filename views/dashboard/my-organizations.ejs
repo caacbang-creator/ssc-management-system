@@ -6,14 +6,45 @@
     <div>
       <p class="eyebrow">School year <%= schoolYearOf().replace('-', '–') %></p>
       <h1>My organizations</h1>
-      <p class="page-lead">Every organization you belong to or asked to join, with its latest news.</p>
+      <p class="page-lead">Your organizations this school year, with their latest news, and invitations waiting for your answer.</p>
     </div>
     <a class="btn btn-primary" href="/orgs">Find an organization <span class="arrow" aria-hidden="true">&rarr;</span></a>
   </div>
 
+  <%# C105: invitations from SASO or an organization's President; nothing changes until the student accepts %>
+  <% if (invitations.length > 0) { %>
+    <section class="section-gap-sm" id="invitations" aria-labelledby="invitations-title">
+      <h2 class="section-heading" id="invitations-title">Invitations <span class="count-badge"><%= invitations.length %></span></h2>
+      <ul class="invite-list">
+        <% invitations.forEach((inv) => { %>
+          <li class="card invite-card">
+            <div>
+              <p class="invite-text">
+                <strong><%= inv.from_saso ? 'SASO' : `${inv.by_first_name} ${inv.by_last_name}, ${positionTitle('president', inv)} of ${inv.org_acronym},` %></strong>
+                invites you to be <strong><%= inv.position === 'member' ? 'a member' : positionTitle(inv.position, inv) %></strong>
+                of <a href="/orgs/<%= inv.org_id %>"><%= inv.org_name %></a> for <%= inv.school_year %>.
+              </p>
+              <p class="meta">Sent <%= formatDate(inv.created_at) %>. Would you like to accept or decline?</p>
+            </div>
+            <div class="action-row">
+              <form method="post" action="/my-organizations/invitations/<%= inv.id %>/accept" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-secondary btn-sm">Accept<span class="visually-hidden"> the invitation from <%= inv.org_acronym %></span></button>
+              </form>
+              <form method="post" action="/my-organizations/invitations/<%= inv.id %>/decline" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger btn-sm">Decline<span class="visually-hidden"> the invitation from <%= inv.org_acronym %></span></button>
+              </form>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
   <% if (organizations.length === 0) { %>
     <div class="card empty-state">
-      <p>You have not joined an organization this school year. Every student is still part of the Supreme Student Council.</p>
+      <p>You are not in an organization this school year yet. Organizations and SASO invite their members and officers: invitations appear here and in your notifications.</p>
       <a class="btn btn-secondary" href="/orgs/<%= SSC_ORG_ID %>">Open the SSC</a>
     </div>
   <% } else { %>
@@ -32,7 +63,7 @@
           </div>
 
           <% if (membership.status === 'pending') { %>
-            <p class="muted">The organization's President will review your request.</p>
+            <p class="muted">The <%= positionTitle('president', org) %> will confirm that you are from <%= org.college || 'this campus' %>. Then you are a member, and of the SSC too.</p>
           <% } else if (membership.status === 'rejected') { %>
             <p class="muted">Your request was not approved this school year.</p>
           <% } else if (news.length === 0) { %>

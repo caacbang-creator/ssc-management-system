@@ -123,18 +123,6 @@ async function setCollege(id, college) {
   return result.affectedRows;
 }
 
-// A student's memberships this school year in organizations tied to ANOTHER college than the one
-// given (C75): a department change is refused while there is one.
-async function countOtherCollegeMemberships(userId, college, schoolYear) {
-  const [rows] = await pool.query(
-    `SELECT COUNT(*) AS n FROM org_members m JOIN organizations o ON o.id = m.org_id
-     WHERE m.user_id = ? AND m.school_year = ? AND m.status IN ('pending', 'active')
-       AND o.college IS NOT NULL AND o.college <> ?`,
-    [userId, schoolYear, college]
-  );
-  return rows[0].n;
-}
-
 // ---------- The organization's own profile (its President, CLAUDE.md §4a) ----------
 // Only the description and the adviser: the name, acronym, category and status are SASO's.
 async function updateProfile(orgId, profile) {
@@ -184,7 +172,6 @@ async function storyNumbers() {
 module.exports = {
   storyNumbers,
   setCollege,
-  countOtherCollegeMemberships,
   listAll,
   nameOrAcronymTaken,
   create,

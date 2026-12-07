@@ -63,6 +63,16 @@ async function enableTwoFactor(id) {
   return result.affectedRows;
 }
 
+// C107: the system administrator turns two-step off (e.g. the person lost access to their mailbox).
+// Any unused "sign in once without a code" allowance goes too, since it no longer means anything.
+async function disableTwoFactor(id) {
+  const [result] = await pool.query(
+    'UPDATE users SET two_factor = 0, login_bypass_until = NULL WHERE id = ? AND two_factor = 1 AND deleted_at IS NULL',
+    [id]
+  );
+  return result.affectedRows;
+}
+
 // Used once: 1 when the allowance was still valid (and is now cleared), 0 otherwise
 async function useLoginBypass(id) {
   const [result] = await pool.query(
@@ -92,15 +102,37 @@ async function create(user) {
   return result.insertId;
 }
 
-// Settings (C75): a student changes their own name and school details. Only id = ? (their own row);
-// the student number, e-mail and role are never changed here.
-async function updateSettings(userId, s) {
+// Settings (C75, C106): a student changes their own NAME only. Only id = ? (their own row). School details are
+// set at sign-up and changed only by SASO or the superadmin (orgMemberModel.changeSchoolDetails).
+async function updateName(userId, firstName, lastName) {
   const [result] = await pool.query(
-    `UPDATE users SET first_name = ?, last_name = ?, college = ?, program = ?, year_level = ?, section = ?
-     WHERE id = ? AND role = 'student'`,
-    [s.firstName, s.lastName, s.college, s.program, s.yearLevel, s.section, userId]
+    "UPDATE users SET first_name = ?, last_name = ? WHERE id = ? AND role = 'student'",
+    [firstName, lastName, userId]
   );
   return result.affectedRows;
+}
+
+// C106: one student account for SASO's Students page (only students, never office accounts or erased ones)
+async function findStudentForSaso(id) {
+  const [rows] = await pool.query(
+    `SELECT id, student_no, first_name, last_name, email, college, program, year_level, section, is_active
+     FROM users WHERE id = ? AND role = 'student' AND deleted_at IS NULL`,
+    [id]
+  );
+  return rows[0] || null;
+}
+
+// C106: SASO's Students page search: by student number or name (up to 20)
+async function searchStudents(text) {
+  const like = `%${text}%`;
+  const [rows] = await pool.query(
+    `SELECT id, student_no, first_name, last_name, college, program, year_level, section
+     FROM users WHERE role = 'student' AND deleted_at IS NULL
+       AND (student_no LIKE ? OR CONCAT(first_name, ' ', last_name) LIKE ?)
+     ORDER BY last_name, first_name LIMIT 20`,
+    [like, like]
+  );
+  return rows;
 }
 
 // Walk-in loans: the custodian finds the borrower by student number (C19)
@@ -308,6 +340,8 @@ async function deleteBlockers(id, conn = pool) {
   const blockers = [];
   for (const { t, c } of refs) {
     if (DELETE_WITH_ACCOUNT.includes(t)) continue;
+    // C105: being INVITED is not use (the rows go with the account: ON DELETE CASCADE); sending one is
+    if (t === 'org_invitations' && c === 'user_id') continue;
     let sql = `SELECT COUNT(*) AS n FROM \`${t}\` WHERE \`${c}\` = ?`;
     // Every student is placed in their councils at registration (C93e): a plain membership is not "use"
     if (t === 'org_members' && c === 'user_id') sql += " AND NOT (position = 'member' AND requested_position IS NULL)";
@@ -358,6 +392,7 @@ async function deleteAccount(id, { unusableHash, schoolYear }) {
         await conn.query(`DELETE FROM ${table} WHERE user_id = ?`, [id]);
       }
       await conn.query("DELETE FROM org_members WHERE user_id = ? AND school_year = ? AND status IN ('pending', 'active')", [id, schoolYear]);
+      await conn.query("UPDATE org_invitations SET status = 'cancelled', decided_at = NOW() WHERE user_id = ? AND status = 'pending'", [id]);
     }
     await conn.commit();
     return unused ? 'deleted' : 'erased';
@@ -376,7 +411,9 @@ module.exports = {
   deleteAccount,
   markWelcomed,
   listSasoStaffIds,
-  updateSettings,
+  updateName,
+  findStudentForSaso,
+  searchStudents,
   listStudents,
   SYSTEM_ROLES,
   SASO_ROLES,
@@ -399,6 +436,7 @@ module.exports = {
   allowLoginWithoutCode,
   useLoginBypass,
   enableTwoFactor,
+  disableTwoFactor,
   findDuplicate,
   create
 };

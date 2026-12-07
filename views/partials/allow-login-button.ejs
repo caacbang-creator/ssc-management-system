@@ -19,4 +19,15 @@
       </form>
     </details>
   <% } %>
+  <%# C107: turn two-step off (the person can turn it on again in My profile) %>
+  <details class="confirm">
+    <summary class="btn btn-secondary btn-sm">Turn off two-step<span class="visually-hidden"> for <%= u.first_name %> <%= u.last_name %></span></summary>
+    <form method="post" action="/admin/accounts/<%= u.id %>/two-step-off" class="confirm-box">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="q" value="<%= q %>">
+      <p><%= u.first_name %> will sign in with the password only, without the e-mailed code. Check who is asking first.
+        They are told by notification and e-mail, and can turn it on again in My profile.</p>
+      <button type="submit" class="btn btn-danger btn-sm">Yes, turn it off</button>
+    </form>
+  </details>
 <% } %>

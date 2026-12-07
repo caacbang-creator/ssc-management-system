@@ -44,13 +44,13 @@ function redirectIfLoggedIn(req, res, next) {
 }
 
 // ---------- Register ----------
-// C93, C93e: registering makes the student an active member of their college council (CCS -> CCS-CSC)
-// and of the SSC, with no approval. An officer position they ask for (C74) waits for the council's President. The councils are listed on the form so the
-// student sees where the request goes. Other organizations are joined later from Organizations.
+// C105: registering places the student in the council of the department they chose (CCS -> CCS-CSC) as
+// PENDING; its Governor confirms they are from that department, which also makes them an SSC member. Nobody asks
+// for an officer position or to join a club: those come only by invitation. The councils are listed on the form
+// so the student sees which council will confirm them.
 async function orgChoices(req, res, next) {
   try {
     res.locals.councils = await organizationModel.listCollegeCouncils();
-    res.locals.officerChoices = ['vp_internal', 'secretary', 'treasurer', 'auditor', 'pro'];
     res.locals.colleges = collegeModel.COLLEGES;   // C75
     res.locals.yearLevels = collegeModel.YEAR_LEVELS;
     next();
@@ -69,7 +69,6 @@ const registerLimit = rateLimit('register', 30, 60);
 router.post('/register', redirectIfLoggedIn, registerLimit, orgChoices, async (req, res, next) => {
   try {
     const old = {
-      joinAs: String(req.body.joinAs ?? '').trim() || 'member',
       college: String(req.body.college ?? '').trim(),
       program: String(req.body.program ?? '').trim(),
       yearLevel: String(req.body.yearLevel ?? '').trim(),
@@ -125,16 +124,8 @@ function signUpChecks(res, old) {
   }
   errors.push(...collegeModel.validateAcademic(old));   // C75
   // C93: the organization is NOT chosen in the form: it is the council of the department chosen above
-  // (no id is trusted from the form). The position must be one that council has (allow-list, never
-  // 'president', C74).
+  // (no id is trusted from the form)
   const joinOrg = res.locals.councils.find((c) => c.college === old.college) || null;
-  if (old.joinAs !== 'member') {
-    if (!joinOrg) {
-      if (collegeModel.isCollege(old.college)) errors.push('Your college council is not taking requests now. Join as a member later.');
-    } else if (!orgMemberModel.requestablePositions(joinOrg.id).includes(old.joinAs)) {
-      errors.push('Choose a position from the list.');
-    }
-  }
   return { errors, joinOrg };
 }
 
@@ -161,10 +152,8 @@ async function createStudent(req, res, old, passwordHash, joinOrg, renderErrors)
       yearLevel: Number(old.yearLevel),
       section: old.section
     });
-    // C93e: a member of the council (and so of the SSC) at once; an officer request waits for its President
-    if (joinOrg) {
-      await orgMemberModel.joinAtSignUp(joinOrg.id, userId, req.app.locals.schoolYearOf(), old.joinAs === 'member' ? null : old.joinAs);
-    }
+    // C105: a PENDING member of the council until its Governor confirms the department
+    if (joinOrg) await orgMemberModel.joinAtSignUp(joinOrg.id, userId, req.app.locals.schoolYearOf());
   } catch (err) {
     // Two sign-ups at the same moment: the UNIQUE key is the final check
     if (err.code === 'ER_DUP_ENTRY') return renderErrors(['That student number or e-mail is already registered.']);
@@ -173,9 +162,16 @@ async function createStudent(req, res, old, passwordHash, joinOrg, renderErrors)
 
   // C92 item 1: confirm the e-mail now. The same code page as signing in; the first right code proves
   // the mailbox is theirs and logs them in.
+  const head = joinOrg ? req.app.locals.positionTitle('president', joinOrg) : '';
   const welcome = joinOrg
-    ? `E-mail confirmed. Welcome! You are now a member of ${joinOrg.acronym}, your college council, and of the SSC.${old.joinAs === 'member' ? '' : ` Your request to be ${req.app.locals.positionTitle(old.joinAs, joinOrg)} waits for its ${req.app.locals.positionTitle('president', joinOrg)}.`}`
-    : 'E-mail confirmed. Welcome! Join your organizations from the Organizations page.';
+    ? `E-mail confirmed. Welcome! The ${head} of ${joinOrg.acronym} will confirm that you are from ${old.college}; then you are a member of ${joinOrg.acronym} and of the SSC.`
+    : 'E-mail confirmed. Welcome! Organizations invite their members and officers; invitations appear in your notifications.';
+  if (joinOrg) {
+    // Tell the council's Governor that someone waits for confirmation
+    for (const p of await orgMemberModel.listPresidents([joinOrg.id], req.app.locals.schoolYearOf())) {
+      await notify(p.user_id, `${old.firstName} ${old.lastName} (${old.program} ${old.yearLevel}-${old.section}) signed up and waits for you to confirm they are a ${joinOrg.acronym} member.`, '/manage/members');
+    }
+  }
   const newUser = { id: userId, email: old.email, first_name: old.firstName };
   await startPending(req, newUser, '/dashboard', welcome);
   if (!(await sendCode(req, newUser))) {
@@ -224,12 +220,12 @@ function regenerate(req) {
 }
 
 // A new session that remembers only who is signing in (and the light/dark choice, C54)
-async function startPending(req, user, returnTo, welcome) {
+async function startPending(req, user, returnTo, welcome, remember = false) {
   const theme = req.session.theme;
   await regenerate(req);
   if (theme) req.session.theme = theme;
   req.session.introShown = true;   // C82
-  req.session.pendingLogin = { userId: user.id, email: user.email, returnTo, welcome, resends: 0 };
+  req.session.pendingLogin = { userId: user.id, email: user.email, returnTo, welcome, resends: 0, remember };
 }
 
 // Makes a code, keeps only its HMAC in the session and e-mails it. Returns false when the mail server
@@ -255,13 +251,18 @@ async function sendCode(req, user) {
 }
 
 // Step 2 done (or skipped by the administrator): the person is now logged in
-async function completeLogin(req, res, user, returnTo, message) {
+// C107: remember = "Stay signed in for 30 days" was ticked
+const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+async function completeLogin(req, res, user, returnTo, message, remember = false) {
   const theme = req.session.theme;
   const deviceMatch = DEVICE_PATTERN.exec(req.headers.cookie || '');
   const deviceId = deviceMatch ? deviceMatch[1] : crypto.randomBytes(32).toString('hex');
   // New session id again: the one used during step 2 is thrown away (session fixation)
   await regenerate(req);
   req.session.userId = user.id;
+  // C107: a longer life for THIS session only. The cookie and the stored session both get 30 days;
+  // rolling (app.js) keeps counting from the last request, so 30 days without a visit signs out.
+  if (remember) req.session.cookie.maxAge = REMEMBER_MS;
   if (theme) req.session.theme = theme;   // a display preference only, not a secret
   req.session.introShown = true;          // C82: the DAGITAB intro does not play again after logging in
   req.session.passwordConfirmedAt = Date.now();   // C92 item 3: signing in counts as entering the password
@@ -295,7 +296,8 @@ router.get('/login', redirectIfLoggedIn, (req, res) => {
 
 router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
   try {
-    const old = { email: String(req.body.email ?? '').trim().toLowerCase() };
+    // C107: "Stay signed in for 30 days" (a checkbox; anything but "yes" means no)
+    const old = { email: String(req.body.email ?? '').trim().toLowerCase(), remember: req.body.remember === 'yes' };
     const password = String(req.body.password ?? '');
 
     if (old.email === '' || password === '') {
@@ -345,7 +347,7 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
     // C92a: this account signs in with the password only (a demo account; new accounts always need the code)
     if (!user.two_factor) {
       loginLimiter.succeed(req, old.email);
-      return await completeLogin(req, res, user, returnTo, 'You are now logged in.');
+      return await completeLogin(req, res, user, returnTo, 'You are now logged in.', old.remember);
     }
 
     // C92: the administrator allowed this account ONE sign-in without the code (e-mail was failing).
@@ -353,10 +355,10 @@ router.post('/login', redirectIfLoggedIn, async (req, res, next) => {
     if (user.can_skip_code && (await userModel.useLoginBypass(user.id)) === 1) {
       loginLimiter.succeed(req, old.email);
       await auditModel.record({ user, ip: req.ip }, 'auth.code_skipped', { targetType: 'user', targetId: user.id });
-      return await completeLogin(req, res, user, returnTo, 'You are now logged in (without a code this once).');
+      return await completeLogin(req, res, user, returnTo, 'You are now logged in (without a code this once).', old.remember);
     }
 
-    await startPending(req, user, returnTo, 'You are now logged in.');
+    await startPending(req, user, returnTo, 'You are now logged in.', old.remember);
     if (!(await sendCode(req, user))) {
       delete req.session.pendingLogin;
       await auditModel.record(req, 'auth.code_not_sent', { targetType: 'user', targetId: user.id });
@@ -442,7 +444,7 @@ function renderGoogleSignup(res, status, google, old, errors) {
 router.get('/register/google', redirectIfLoggedIn, orgChoices, (req, res) => {
   const google = googleSignup(req);
   if (!google) return googleError(req, res, 'Please start again with "Continue with Google".', '/register');
-  renderGoogleSignup(res, 200, google, { firstName: google.firstName, lastName: google.lastName, joinAs: 'member' }, []);
+  renderGoogleSignup(res, 200, google, { firstName: google.firstName, lastName: google.lastName }, []);
 });
 
 router.post('/register/google', redirectIfLoggedIn, registerLimit, orgChoices, async (req, res, next) => {
@@ -450,7 +452,6 @@ router.post('/register/google', redirectIfLoggedIn, registerLimit, orgChoices, a
     const google = googleSignup(req);
     if (!google) return googleError(req, res, 'Please start again with "Continue with Google".', '/register');
     const old = {
-      joinAs: String(req.body.joinAs ?? '').trim() || 'member',
       college: String(req.body.college ?? '').trim(),
       program: String(req.body.program ?? '').trim(),
       yearLevel: String(req.body.yearLevel ?? '').trim(),
@@ -523,7 +524,7 @@ router.post('/login/code', redirectIfLoggedIn, async (req, res, next) => {
     if (!user || !user.is_active) return startAgain(req, res, 'Please log in again.');
     await userModel.markEmailVerified(user.id);   // C92 item 1: the mailbox is theirs
     loginLimiter.succeed(req, p.email);
-    await completeLogin(req, res, user, p.returnTo, p.welcome);
+    await completeLogin(req, res, user, p.returnTo, p.welcome, p.remember === true);
   } catch (err) {
     next(err);
   }

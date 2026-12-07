@@ -16,6 +16,8 @@ const deviceModel = require('../models/deviceModel');           // C92 item 4
 const { passwordProblems } = require('../passwordRules');      // C92 item 5
 const collegeModel = require('../models/collegeModel');
 const electionModel = require('../models/electionModel');   // C93
+const invitationModel = require('../models/invitationModel');   // C105
+const { notify } = require('../notify');
 
 const router = express.Router();
 
@@ -48,7 +50,7 @@ const ORG_TASKS = {
     ['Documents waiting for the President', 'documents_pending', '/manage/documents?status=pending']
   ],
   president: [
-    ['Membership requests', 'members_pending', '/manage/members'],
+    ['Students to confirm', 'members_pending', '/manage/members'],
     ['Memos from SASO to acknowledge', 'memos_unacknowledged', '/manage/memos'],
     ['Financial reports to send to SASO', 'financial_pending', '/manage/financial-reports?status=pending'],
     ['Resolutions to publish', 'resolutions_pending', '/manage/resolutions?status=pending'],
@@ -194,7 +196,55 @@ router.get('/my-organizations', async (req, res, next) => {
       const news = m.status === 'active' ? (await announcementModel.listPublished(org.id, { limit: 2, viewer: viewerOf(req) })) : [];
       organizations.push({ org, membership: m, news });
     }
-    res.render('dashboard/my-organizations', { title: 'My organizations', organizations });
+    // C105: invitations waiting for this student's answer (only their own: user_id = ? in the SQL)
+    const invitations = req.user.role === 'student'
+      ? await invitationModel.listOpenForUser(req.user.id, req.app.locals.schoolYearOf()) : [];
+    res.render('dashboard/my-organizations', { title: 'My organizations', organizations, invitations });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Invitations (C105): the student accepts or declines ----------
+// The invitation is found with id AND user_id = the logged-in student, so someone else's is a 404.
+function invitationId(value) {
+  return /^[1-9]d*$/.test(String(value)) ? Number(value) : null;
+}
+
+router.post('/my-organizations/invitations/:id/accept', async (req, res, next) => {
+  try {
+    if (req.user.role !== 'student') return res.status(403).render('errors/403', { title: 'Access denied' });
+    const id = invitationId(req.params.id);
+    const result = id ? await invitationModel.accept(id, req.user.id, req.app.locals.schoolYearOf()) : null;
+    if (!result) return res.status(404).render('errors/404', { title: 'Page not found' });
+    if (result.refusal) {
+      req.session.flash = { type: 'error', message: result.refusal };
+      return res.redirect(303, '/my-organizations');
+    }
+    const inv = result.invitation;
+    const title = inv.position === 'member' ? 'a member' : req.app.locals.positionTitle(inv.position, inv);
+    await auditModel.record(req, 'org.invitation.accept', { targetType: 'org_invitation', targetId: id, orgId: inv.org_id, details: inv.position });
+    await notify(inv.invited_by, `${req.user.first_name} ${req.user.last_name} accepted your invitation and is now ${title} of ${inv.org_acronym}.`,
+      inv.from_saso ? `/saso/organizations/${inv.org_id}` : '/manage/members');
+    req.session.flash = { type: 'success', message: `You are now ${title} of ${inv.org_acronym}.` };
+    res.redirect(303, '/my-organizations');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/my-organizations/invitations/:id/decline', async (req, res, next) => {
+  try {
+    if (req.user.role !== 'student') return res.status(403).render('errors/403', { title: 'Access denied' });
+    const id = invitationId(req.params.id);
+    const inv = id ? await invitationModel.decline(id, req.user.id) : null;
+    if (!inv) return res.status(404).render('errors/404', { title: 'Page not found' });
+    const title = inv.position === 'member' ? 'a member' : req.app.locals.positionTitle(inv.position, inv);
+    await auditModel.record(req, 'org.invitation.decline', { targetType: 'org_invitation', targetId: id, orgId: inv.org_id, details: inv.position });
+    await notify(inv.invited_by, `${req.user.first_name} ${req.user.last_name} declined your invitation to be ${title} of ${inv.org_acronym}.`,
+      inv.from_saso ? `/saso/organizations/${inv.org_id}` : '/manage/members');
+    req.session.flash = { type: 'success', message: `You declined the invitation from ${inv.org_acronym}.` };
+    res.redirect(303, '/my-organizations');
   } catch (err) {
     next(err);
   }
@@ -234,7 +284,7 @@ router.get('/profile/data', async (req, res, next) => {
 });
 
 // ---------- Change password (FR-ACC-01) ----------
-// ---------- Settings (C75): a student edits their own name and school details ----------
+// ---------- Settings (C75, C106): a student edits their own NAME; school details are shown, not edited ----------
 // Only their own row (id = req.user.id); the student number and e-mail never change here.
 function renderSettings(res, status, old, errors) {
   return res.status(status).render('dashboard/settings', {
@@ -254,27 +304,18 @@ router.post('/settings', async (req, res, next) => {
   try {
     // Office accounts have no school details; their names are managed by the superadmin
     if (req.user.role !== 'student') return res.status(403).render('errors/403', { title: 'Access denied' });
+    // C106: only the name is read from the form. Department, program, year level and section are changed by SASO
+    // or the superadmin, so a student cannot move to another college's organizations by themselves.
     const old = {
       firstName: String(req.body.firstName ?? '').trim(),
-      lastName: String(req.body.lastName ?? '').trim(),
-      college: String(req.body.college ?? '').trim(),
-      program: String(req.body.program ?? '').trim(),
-      yearLevel: String(req.body.yearLevel ?? '').trim(),
-      section: String(req.body.section ?? '').trim().toUpperCase()
+      lastName: String(req.body.lastName ?? '').trim()
     };
     const errors = [];
     if (old.firstName === '' || old.firstName.length > 60) errors.push('First name is required (up to 60 characters).');
     if (old.lastName === '' || old.lastName.length > 60) errors.push('Last name is required (up to 60 characters).');
-    errors.push(...collegeModel.validateAcademic(old));
-    // A new department is refused while the student belongs to (or waits for) another college's
-    // organization this school year, so the college rule cannot be gone around by switching (C75)
-    if (errors.length === 0 && old.college !== req.user.college &&
-        await organizationModel.countOtherCollegeMemberships(req.user.id, old.college, req.app.locals.schoolYearOf()) > 0) {
-      errors.push('You belong to (or asked to join) an organization of your current college this school year. Leave it, or ask its President, before changing your department.');
-    }
     if (errors.length > 0) return renderSettings(res, 422, old, errors);
 
-    await userModel.updateSettings(req.user.id, { ...old, yearLevel: Number(old.yearLevel) });
+    await userModel.updateName(req.user.id, old.firstName, old.lastName);
     await auditModel.record(req, 'user.settings', { targetType: 'user', targetId: req.user.id });
     req.session.flash = { type: 'success', message: 'Your settings are saved.' };
     res.redirect(303, '/settings');

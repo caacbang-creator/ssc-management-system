@@ -4,6 +4,7 @@
 const express = require('express');
 const organizationModel = require('../models/organizationModel');
 const orgMemberModel = require('../models/orgMemberModel');
+const invitationModel = require('../models/invitationModel');   // C105
 const accreditationModel = require('../models/accreditationModel');
 const userModel = require('../models/userModel');
 const eventModel = require('../models/eventModel');
@@ -115,7 +116,9 @@ router.get('/:id', async (req, res, next) => {
       colleges: collegeModel.COLLEGES,   // C75
       nomination,
       title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents, notes, oldNote: '',
-      statuses: organizationModel.STATUSES, oldStudentNo: '', errors: []
+      statuses: organizationModel.STATUSES, oldStudentNo: '', errors: [],
+      invitations: await invitationModel.listOpenForOrg(id, schoolYear),   // C105
+      invitePositions: ['president', ...orgMemberModel.requestablePositions(id)]
     });
   } catch (err) {
     next(err);
@@ -185,36 +188,50 @@ router.post('/:id/college', adminOnly, async (req, res, next) => {
   }
 });
 
-// Assign or replace the President for this school year, found by student number
-router.post('/:id/president', adminOnly, async (req, res, next) => {
+// C105: SASO (head or staff) invites a student, found by student number, to be the head (President / Governor)
+// or an officer of this organization for this school year. Nothing changes until the student accepts
+// (models/invitationModel.js accept: the current head becomes a member then).
+router.post('/:id/invite', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     const org = id ? await organizationModel.findById(id) : null;
     if (!org) return notFound(res);
     const studentNo = String(req.body.studentNo ?? '').trim();
-    const student = /^[A-Za-z0-9-]{4,20}$/.test(studentNo) ? await userModel.findByStudentNo(studentNo) : null;
-    const head = req.app.locals.positionTitle('president', org);   // 'Governor' for a college council (C71)
-    // C75: a college organization's head must be a student of that college
+    const position = String(req.body.position ?? '').trim() || 'president';
+    const positions = ['president', ...orgMemberModel.requestablePositions(id)];
+    const student = /^[A-Za-z0-9-]{4,20}$/.test(studentNo) ? await invitationModel.findStudent(studentNo) : null;
+    const schoolYear = req.app.locals.schoolYearOf();
+    const title = req.app.locals.positionTitle(position, org);   // 'Governor' for a college council (C71)
     let refusal = null;
-    if (!student) refusal = 'No active student account has that student number. The student must register first.';
-    else if (org.college && student.college !== org.college) {
-      refusal = `The ${head} of ${org.acronym} must be a ${org.college} student (this student's department: ${student.college || 'not set'}).`;
+    if (!positions.includes(position)) refusal = 'Choose a position from the list.';   // allow-list
+    else if (!student) refusal = 'No active student account has that student number. The student must register first.';
+    else if (org.college && student.college !== org.college) {   // C75
+      refusal = `The ${title} of ${org.acronym} must be a ${org.college} student (this student's department: ${student.college || 'not set'}).`;
+    } else {
+      const current = (await orgMemberModel.listForOrg(id, schoolYear)).find((m) => m.user_id === student.id && m.status === 'active');
+      if (current && current.position === position) refusal = `${student.first_name} ${student.last_name} is already the ${title}.`;
     }
+    const inviteId = refusal ? null : await invitationModel.create({ orgId: id, userId: student.id, schoolYear, position, invitedBy: req.user.id, fromSaso: true });
+    if (!refusal && !inviteId) refusal = `${student.first_name} ${student.last_name} already has an open invitation from ${org.acronym}. They must answer it first.`;
     if (refusal) {
-      const schoolYear = req.app.locals.schoolYearOf();
       return res.status(422).render('saso/organizations/show', {
         nomination: await nominationModel.findPendingForOrg(id),
         title: org.acronym, org, schoolYear, rosterYear: schoolYear, years: [schoolYear], statuses: organizationModel.STATUSES,
         members: (await orgMemberModel.listForOrg(id, schoolYear)).filter((m) => m.status === 'active'),
         accreditations: await accreditationModel.listForOrg(id),
+        completedEvents: (await eventModel.listCompleted(id)).slice(0, 10),
+        notes: await noteModel.listForOrg(id), oldNote: '',
         colleges: collegeModel.COLLEGES,
         oldStudentNo: studentNo,
+        oldPosition: position,
+        invitations: await invitationModel.listOpenForOrg(id, schoolYear),
+        invitePositions: positions,
         errors: [refusal]
       });
     }
-    await orgMemberModel.assignPresident(id, student.id, req.app.locals.schoolYearOf(), req.user.id);
-    await auditModel.record(req, 'saso.org.president', { targetType: 'user', targetId: student.id, orgId: id, details: `${head} of ${org.acronym}` });
-    req.session.flash = { type: 'success', message: `${student.first_name} ${student.last_name} is now the ${head} of ${org.acronym}.` };
+    await notify(student.id, `SASO would like to invite you as ${title} of ${org.acronym} for ${schoolYear}. Would you like to accept or decline?`, '/my-organizations#invitations');
+    await auditModel.record(req, 'saso.org.invite', { targetType: 'user', targetId: student.id, orgId: id, details: `${title} of ${org.acronym}` });
+    req.session.flash = { type: 'success', message: `Invitation sent. ${student.first_name} ${student.last_name} becomes ${title} of ${org.acronym} when they accept.` };
     res.redirect(303, `/saso/organizations/${id}`);
   } catch (err) {
     next(err);

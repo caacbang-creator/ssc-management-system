@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">President only · <%= activeOrg.acronym %> · School year <%= schoolYear %></p>
       <h1><%= activeOrg.acronym %> members</h1>
-      <p class="page-lead">Approve join requests and give positions. The President's position is assigned by the SASO head.</p>
+      <p class="page-lead">Confirm students who signed up for <%= activeOrg.acronym %>, and invite members and officers: an invited student accepts or declines. SASO invites the <%= positionTitle('president', activeOrg) %>.</p>
     </div>
   </div>
 
@@ -74,25 +74,57 @@
     </section>
   <% } %>
 
-  <%# Bulk invite (C50): only for the current school year %>
+  <%# Invite (C50, C105): only for the current school year. Nobody is added until they accept. %>
   <% if (isCurrent) { %>
-    <details class="card section-gap"<% if (bulk.errors.length) { %> open<% } %>>
-      <summary><strong>Add many members at once</strong></summary>
-      <form method="post" action="/manage/members/bulk" class="section-gap-sm" novalidate>
+    <section class="card section-gap" aria-labelledby="invite-title">
+      <h2 id="invite-title">Invite students</h2>
+      <form method="post" action="/manage/members/invite" class="section-gap-sm" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <% if (bulk.errors.length) { %>
-          <div class="alert alert-error" role="alert">
-            <ul><% bulk.errors.forEach((e) => { %><li><%= e %></li><% }) %></ul>
+        <%- include('../../partials/form-errors', { errors: bulk.errors }) %>
+        <div class="invite-form-grid">
+          <div class="form-field">
+            <label for="studentNos">Student numbers</label>
+            <textarea id="studentNos" name="studentNos" rows="3" maxlength="4000" aria-describedby="studentNos-hint"><%= bulk.studentNos %></textarea>
+            <p class="hint" id="studentNos-hint">One per line (or separated by commas), up to 100 for members; one for an officer position. They must already have an account.</p>
           </div>
-        <% } %>
-        <div class="form-field">
-          <label for="studentNos">Student numbers</label>
-          <textarea id="studentNos" name="studentNos" rows="5" maxlength="4000" aria-describedby="studentNos-hint"><%= bulk.studentNos %></textarea>
-          <p class="hint" id="studentNos-hint">One per line (or separated by commas), up to 100. They must already have an account. Each one added is told by notification.</p>
+          <div class="form-field">
+            <label for="invitePosition">Invite as</label>
+            <select id="invitePosition" name="position">
+              <% positions.forEach((p) => { %>
+                <option value="<%= p %>"<% if (p === (bulk.position || 'member')) { %> selected<% } %>><%= positionTitle(p, activeOrg) %></option>
+              <% }) %>
+            </select>
+          </div>
         </div>
-        <button type="submit" class="btn btn-secondary">Add as members</button>
+        <button type="submit" class="btn btn-secondary">Send invitations</button>
       </form>
-    </details>
+
+      <% if (invitations.length > 0) { %>
+        <h3 class="section-gap">Waiting for an answer</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Student</th><th scope="col">Invited as</th><th scope="col">Sent</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <% invitations.forEach((i) => { %>
+                <tr>
+                  <td><strong><%= i.first_name %> <%= i.last_name %></strong> <span class="meta"><%= i.student_no %></span></td>
+                  <td><%= positionTitle(i.position, activeOrg) %><% if (i.from_saso) { %> <span class="meta">(by SASO)</span><% } %></td>
+                  <td><%= formatDate(i.created_at) %></td>
+                  <td>
+                    <% if (!i.from_saso) { %>
+                      <form method="post" action="/manage/members/invitations/<%= i.id %>/cancel" class="inline-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-secondary btn-sm">Cancel<span class="visually-hidden"> the invitation to <%= i.first_name %> <%= i.last_name %></span></button>
+                      </form>
+                    <% } else { %><span class="muted">—</span><% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
   <% } %>
 
   <% if (members.length === 0) { %>
@@ -100,12 +132,14 @@
       <p>No members or requests for this school year yet.</p>
     </div>
   <% } else { %>
+    <% if (isCurrent) { %><p class="hint">Choosing an officer position and Save sends that member an invitation; choosing Member takes a position back at once.</p><% } %>
     <div class="card table-wrap">
       <table class="members-table">
         <thead>
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Student number</th>
+            <th scope="col">Program</th>
             <th scope="col">Status</th>
             <th scope="col">Position</th>
             <th scope="col">Actions</th>
@@ -116,6 +150,8 @@
             <tr>
               <td><strong><%= m.first_name %> <%= m.last_name %></strong></td>
               <td><%= m.student_no || '—' %></td>
+              <%# C105: the Governor checks the department before confirming a student who signed up %>
+              <td><% if (m.program) { %><%= m.program %> <%= m.year_level %>-<%= m.section %> <span class="meta">(<%= m.college %>)</span><% } else { %>—<% } %></td>
               <td><%- include('../../partials/status-pill', { status: m.status }) %></td>
               <td>
                 <% if (isCurrent && m.status === 'active' && m.position !== 'president') { %>
@@ -129,22 +165,8 @@
                     </select>
                     <button type="submit" class="btn btn-secondary btn-sm">Save</button>
                   </form>
-                  <% if (m.requested_position && m.position === 'member') { %>
-                    <%# C93e: choose it and Save to approve; Save as Member declines it %>
-                    <p class="meta table-note">Asked to be <%= positionTitle(m.requested_position, activeOrg) %>: choose it and Save, or Save as Member to decline</p>
-                  <% } %>
                 <% } else if (m.status === 'pending') { %>
-                  <%# C74: the position this request is approved as; the student's own request is preselected.
-                       The select belongs to the Approve form in the Actions column (HTML form attribute). %>
-                  <label for="approve-as-<%= m.id %>" class="visually-hidden">Approve <%= m.first_name %> <%= m.last_name %> as</label>
-                  <select id="approve-as-<%= m.id %>" name="position" form="approve-<%= m.id %>" class="table-select">
-                    <% positions.forEach((p) => { %>
-                      <option value="<%= p %>"<% if (p === (m.requested_position || 'member')) { %> selected<% } %>><%= positionTitle(p, activeOrg) %></option>
-                    <% }) %>
-                  </select>
-                  <% if (m.requested_position) { %>
-                    <p class="meta table-note">Asked to be <%= positionTitle(m.requested_position, activeOrg) %></p>
-                  <% } %>
+                  <span class="muted">Member, once you confirm</span>
                 <% } else { %>
                   <%= positionTitle(m.position, activeOrg) %>
                 <% } %>
@@ -155,11 +177,11 @@
                 <% } else if (m.status === 'pending') { %>
                   <form method="post" action="/manage/members/<%= m.id %>/approve" class="inline-form" id="approve-<%= m.id %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-secondary btn-sm">Approve<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></button>
+                    <button type="submit" class="btn btn-secondary btn-sm">Confirm<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></button>
                   </form>
                   <form method="post" action="/manage/members/<%= m.id %>/reject" class="inline-form">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Reject<span class="visually-hidden"> <%= m.first_name %> <%= m.last_name %></span></button>
                   </form>
                 <% } else if (m.position !== 'president') { %>
                   <details class="confirm">

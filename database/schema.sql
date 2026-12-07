@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS election_candidates;
 DROP TABLE IF EXISTS elections;
 DROP TABLE IF EXISTS user_devices;
 DROP TABLE IF EXISTS site_notice;
+DROP TABLE IF EXISTS org_invitations;
 DROP TABLE IF EXISTS dagi_ai_usage;
 DROP TABLE IF EXISTS dagi_questions;
 DROP TABLE IF EXISTS dagi_faqs;
@@ -1405,4 +1406,31 @@ CREATE TABLE site_notice (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT chk_site_notice_one CHECK (id = 1),
   CONSTRAINT fk_site_notice_user FOREIGN KEY (set_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------
+-- org_invitations (C105): nobody asks to join or to be an officer any more. SASO (a President) or an
+-- organization's President (members and officers) INVITES a student; the student accepts or declines from a
+-- notification. Accepting writes the org_members row (one transaction). One open invitation per student, organization
+-- and school year is checked by the route inside a transaction (open_key below makes it a database rule too).
+-- ---------------------------------------------------------------
+CREATE TABLE org_invitations (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  org_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,             -- the student invited
+  school_year CHAR(9) NOT NULL,
+  position ENUM('member', 'president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor') NOT NULL,
+  invited_by INT UNSIGNED NOT NULL,
+  from_saso TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = sent by SASO, 0 = by the organization's President
+  status ENUM('pending', 'accepted', 'declined', 'cancelled') NOT NULL DEFAULT 'pending',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decided_at DATETIME NULL,
+  -- 1 while pending, NULL after: UNIQUE allows many NULLs, so only ONE pending invitation per org, student and year
+  open_key TINYINT AS (IF(status = 'pending', 1, NULL)) STORED,
+  UNIQUE KEY uq_org_invitations_open (org_id, user_id, school_year, open_key),
+  INDEX idx_org_invitations_user (user_id, status),
+  CONSTRAINT chk_org_invitations_year CHECK (school_year REGEXP '^[0-9]{4}-[0-9]{4}$'),
+  CONSTRAINT fk_org_invitations_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
+  CONSTRAINT fk_org_invitations_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_org_invitations_by FOREIGN KEY (invited_by) REFERENCES users (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -28,11 +28,11 @@ const isoDaysFromToday = (n) => {
 // Ends the demo election's voting (as if the last day had passed)
 const endVoting = (id) => pool.query('UPDATE elections SET voting_starts = ?, voting_ends = ? WHERE id = ?', [isoDaysFromToday(-5), isoDaysFromToday(-1), id]);
 
-describe('C93e: registering makes the student a member of the college council and of the SSC', () => {
+describe('C93e, C105: registering places the student in the college council; confirming adds the SSC', () => {
   const student = {
     studentNo: '2026-93001', firstName: 'Lorna', lastName: 'Baylon', email: 'lorna.baylon@my.cspc.edu.ph',
     password: 'mango river lamp 7', confirmPassword: 'mango river lamp 7', consent: 'yes',
-    college: 'CEA', program: 'BSCE', yearLevel: '1', section: '1B', joinAs: 'member'
+    college: 'CEA', program: 'BSCE', yearLevel: '1', section: '1B'
   };
   const memberships = async (email) => (await pool.query(
     `SELECT o.acronym, m.status, m.position, m.requested_position, m.school_year FROM org_members m
@@ -45,23 +45,21 @@ describe('C93e: registering makes the student a member of the college council an
     expect(text).not.toContain('name="orgId"');
   });
 
-  it('a CEA student is an ACTIVE member of the SSC and of CEA-SC at once, nothing else', async () => {
+  it('a CEA student is a PENDING member of CEA-SC only (C105), until its Governor confirms', async () => {
     expect((await post(await visitor(), '/register', student)).status).toBe(303);
     expect(await memberships(student.email)).toEqual([
-      { acronym: 'SSC', status: 'active', position: 'member', requested_position: null, school_year: CURRENT },
-      { acronym: 'CEA-SC', status: 'active', position: 'member', requested_position: null, school_year: CURRENT }
+      { acronym: 'CEA-SC', status: 'pending', position: 'member', requested_position: null, school_year: CURRENT }
     ]);
   });
 
-  it('an officer position is only a request: an active member, the position waits for the council President', async () => {
+  it('an officer position sent with the form is ignored: positions come only by invitation (C105)', async () => {
     const asker = { ...student, studentNo: '2026-93002', firstName: 'Noel', email: 'noel.baylon@my.cspc.edu.ph', joinAs: 'secretary' };
     expect((await post(await visitor(), '/register', asker)).status).toBe(303);
     const rows = await memberships(asker.email);
-    expect(rows.find((r) => r.acronym === 'CEA-SC')).toMatchObject({ status: 'active', position: 'member', requested_position: 'secretary' });
-    expect(rows.find((r) => r.acronym === 'SSC')).toMatchObject({ status: 'active', position: 'member' });
+    expect(rows).toEqual([{ acronym: 'CEA-SC', status: 'pending', position: 'member', requested_position: null, school_year: CURRENT }]);
   });
 
-  it('a council President approving a join request (e.g. Buhi) also makes the student an SSC member', async () => {
+  it('a council President confirming a member (e.g. Buhi) also makes the student an SSC member', async () => {
     const buhi = await orgId('BUHI-SC');
     const ssc = await orgId('SSC');
     const { id: userId } = await one("SELECT id FROM users WHERE email = 'lorna.baylon@my.cspc.edu.ph'");

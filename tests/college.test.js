@@ -34,59 +34,101 @@ describe('registration asks for the school details (C75)', () => {
     const other = { studentNo: '2026-88009', firstName: 'Bert', lastName: 'Lagdameo', email: 'bert.lagdameo@my.cspc.edu.ph' };
     expect((await post(await visitor(), '/register', student({ ...other, orgId: String(await orgId('CTHBM-CSC')) }))).status).toBe(303);
     expect(await memberRow('CTHBM-CSC', other.email)).toBeUndefined();
-    expect((await memberRow('CCS-CSC', other.email)).status).toBe('active');   // C93e: a member at once
+    expect((await memberRow('CCS-CSC', other.email)).status).toBe('pending');   // C105: its Governor confirms
   });
   it('valid: the details are saved', async () => {
     expect((await post(await visitor(), '/register', student())).status).toBe(303);
     const row = await one("SELECT college, program, year_level, section FROM users WHERE email = 'ana.villareal@my.cspc.edu.ph'");
     expect(row).toEqual({ college: 'CCS', program: 'BSIT', year_level: 1, section: '1A' });
-    expect((await memberRow('CCS-CSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('active');   // C93e
-    expect((await memberRow('SSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('active');
+    expect((await memberRow('CCS-CSC', 'ana.villareal@my.cspc.edu.ph')).status).toBe('pending');   // C105: the Governor confirms
+    expect(await memberRow('SSC', 'ana.villareal@my.cspc.edu.ph')).toBeUndefined();
   });
 });
 
 describe('college organizations take only their own students (C75)', () => {
-  it('a CTHBM student sees why on the CCS-CSC page, and a typed POST is refused', async () => {
+  it('a CTHBM student sees how CCS-CSC takes members (no join form), and a typed POST is 404 (C105)', async () => {
     const rj = await login('sscTreasurer');   // CTHBM in the seed
     const page = (await rj.get(`/orgs/${await orgId('CCS-CSC')}`)).text;
-    expect(page).toContain('takes only students of the College of Computer Studies');
+    expect(page).toContain('CCS students join when they sign up');
     expect(page).not.toContain('Ask to join');
-    await post(rj, `/orgs/${await orgId('CCS-CSC')}/join`, { joinAs: 'member' });
+    expect((await post(rj, `/orgs/${await orgId('CCS-CSC')}/join`, { joinAs: 'member' })).status).toBe(404);
     expect(await memberRow('CCS-CSC', 'rjsernal@my.cspc.edu.ph')).toBeUndefined();
   });
-  it('the same student can join their own college council and the SSC', async () => {
-    const rj = await login('sscTreasurer');
-    await post(rj, `/orgs/${await orgId('CTHBM-CSC')}/join`, { joinAs: 'member' });
-    expect((await memberRow('CTHBM-CSC', 'rjsernal@my.cspc.edu.ph')).status).toBe('pending');
-  });
-  it('bulk add by the CCS President skips a student of another college', async () => {
-    const res = await post(await login('ccsPresident'), '/manage/members/bulk', { studentNos: '2024-10005' });
+  it('an invitation by the CCS President skips a student of another college', async () => {
+    const res = await post(await login('ccsPresident'), '/manage/members/invite', { studentNos: '2024-10005' });
     expect(res.status).toBe(303);
     expect(await memberRow('CCS-CSC', 'rjsernal@my.cspc.edu.ph')).toBeUndefined();
+    expect(await one("SELECT i.id FROM org_invitations i JOIN users u ON u.id = i.user_id WHERE u.email = 'rjsernal@my.cspc.edu.ph'")).toBeUndefined();
   });
 });
 
-describe('Settings (C75)', () => {
-  const settings = (extra) => ({ firstName: 'Rj Patrick', lastName: 'Sernal', college: 'CTHBM', program: 'BSBA-FM', yearLevel: '3', section: '3A', ...extra });
-  it('a student updates year level and section', async () => {
-    const rj = await login('sscTreasurer');
-    expect((await rj.get('/settings')).status).toBe(200);
-    expect((await post(rj, '/settings', settings())).status).toBe(303);
-    expect(await one("SELECT year_level, section FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'")).toEqual({ year_level: 3, section: '3A' });
+describe('Settings (C75, C106): a student changes only their name', () => {
+  const settings = (extra) => ({ firstName: 'Rj Patrick', lastName: 'Sernal', college: 'CCS', program: 'BSIT', yearLevel: '4', section: '4Z', ...extra });
+  it('the page shows the school details as text, with no fields to change them', async () => {
+    const text = (await (await login('sscTreasurer')).get('/settings')).text;
+    expect(text).toContain('Ask the SASO office to correct it');
+    expect(text).not.toContain('name="college"');
+    expect(text).not.toContain('name="program"');
   });
-  it('a program of another college: 422', async () => {
-    expect((await post(await login('sscTreasurer'), '/settings', settings({ program: 'BSIT' }))).status).toBe(422);
+  it('the name is saved; school details sent anyway are ignored', async () => {
+    const before = await one("SELECT college, program, year_level, section FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'");
+    expect((await post(await login('sscTreasurer'), '/settings', settings({ firstName: 'Rj' }))).status).toBe(303);
+    expect((await one("SELECT first_name FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'")).first_name).toBe('Rj');
+    expect(await one("SELECT college, program, year_level, section FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'")).toEqual(before);
   });
-  it('changing department while waiting to join CTHBM-CSC is refused (no going around the rule)', async () => {
-    const res = await post(await login('sscTreasurer'), '/settings', settings({ college: 'CCS', program: 'BSIT' }));
-    expect(res.status).toBe(422);
-    expect((await one("SELECT college FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'")).college).toBe('CTHBM');
+  it('an empty name is 422', async () => {
+    expect((await post(await login('sscTreasurer'), '/settings', settings({ firstName: '' }))).status).toBe(422);
   });
-  it('an office account cannot save school details (403); not logged in goes to /login', async () => {
+  it('an office account cannot save (403); not logged in goes to /login', async () => {
     expect((await post(await login('sasoAdmin'), '/settings', settings())).status).toBe(403);
     const res = await (await visitor()).get('/settings');
     expect(res.status).toBe(303);
     expect(res.headers.location).toBe('/login');
+  });
+});
+
+describe('SASO (head or staff) and the superadmin correct school details (C106)', () => {
+  const rjId = async () => (await one("SELECT id FROM users WHERE email = 'rjsernal@my.cspc.edu.ph'")).id;
+  it('SASO staff find the student; a student is refused (403); an office account is 404', async () => {
+    const staff = await login('sasoModerator');
+    expect((await staff.get('/saso/students?q=Sernal')).text).toContain(`/saso/students/${await rjId()}`);
+    expect((await staff.get(`/saso/students/${await rjId()}`)).status).toBe(200);
+    expect((await (await login('student')).get('/saso/students')).status).toBe(403);
+    const office = await one('SELECT id FROM users WHERE email = ?', ['saso.staff.demo@cspc.edu.ph']);
+    expect((await staff.get(`/saso/students/${office.id}`)).status).toBe(404);
+  });
+  it('a program of another college is 422', async () => {
+    const res = await post(await login('sasoModerator'), `/saso/students/${await rjId()}`, { college: 'CTHBM', program: 'BSIT', yearLevel: '3', section: '3A' });
+    expect(res.status).toBe(422);
+  });
+  it('a new department moves the council membership: the old one ends, the new council waits for its Governor', async () => {
+    await pool.query(
+      "INSERT IGNORE INTO org_members (org_id, user_id, school_year, status) VALUES (?, ?, ?, 'pending')",
+      [await orgId('CTHBM-CSC'), await rjId(), app.locals.schoolYearOf()]);
+    const res = await post(await login('sasoModerator'), `/saso/students/${await rjId()}`, { college: 'CCS', program: 'BSIT', yearLevel: '3', section: '3a' });
+    expect(res.status).toBe(303);
+    expect(await one('SELECT college, program, year_level, section FROM users WHERE id = ?', [await rjId()])).toEqual({ college: 'CCS', program: 'BSIT', year_level: 3, section: '3A' });
+    expect(await memberRow('CTHBM-CSC', 'rjsernal@my.cspc.edu.ph')).toBeUndefined();
+    expect((await memberRow('CCS-CSC', 'rjsernal@my.cspc.edu.ph')).status).toBe('pending');
+    const note = await one('SELECT message FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1', [await rjId()]);
+    expect(note.message).toContain('Your school details were updated by SASO');
+  });
+  it('refused while the student is an officer of an organization of the old college', async () => {
+    const rafael = await one("SELECT id FROM users WHERE email = 'rafael.odicta@my.cspc.edu.ph'");   // CCS-CSC treasurer
+    const res = await post(await login('sasoAdmin'), `/saso/students/${rafael.id}`, { college: 'CAS', program: 'BSMath', yearLevel: '2', section: '2A' });
+    expect(res.status).toBe(422);
+    expect(res.text).toContain('officer of CCS-CSC');
+    expect((await one('SELECT college FROM users WHERE id = ?', [rafael.id])).college).toBe('CCS');
+  });
+  it('the superadmin changes them on Edit account', async () => {
+    const id = await rjId();
+    const u = await one('SELECT first_name, last_name, email, student_no FROM users WHERE id = ?', [id]);
+    const res = await post(await login('superadmin'), `/admin/accounts/${id}`, {
+      firstName: u.first_name, lastName: u.last_name, email: u.email, studentNo: u.student_no,
+      college: 'CCS', program: 'BSIT', yearLevel: '4', section: '4B'
+    });
+    expect(res.status).toBe(303);
+    expect(await one('SELECT year_level, section FROM users WHERE id = ?', [id])).toEqual({ year_level: 4, section: '4B' });
   });
 });
 

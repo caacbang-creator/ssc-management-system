@@ -28,9 +28,12 @@ beforeAll(async () => {
 
 describe('the Auditor position (C69)', () => {
   let reportId;
-  it('the President makes a member the Auditor', async () => {
+  it('the President invites a member as Auditor; they accept (C105)', async () => {
     const row = await one("SELECT id FROM org_members WHERE org_id = ? AND user_id = ? AND school_year = ?", [ccs, paolo, year]);
     expect((await post(await login('ccsPresident'), `/manage/members/${row.id}/position`, { position: 'auditor' })).status).toBe(303);
+    expect((await one('SELECT position FROM org_members WHERE id = ?', [row.id])).position).toBe('member');   // not until they accept
+    const inv = await one("SELECT id FROM org_invitations WHERE org_id = ? AND user_id = ? AND status = 'pending'", [ccs, paolo]);
+    expect((await post(await login('member'), `/my-organizations/invitations/${inv.id}/accept`)).status).toBe(303);
     expect((await one('SELECT position FROM org_members WHERE id = ?', [row.id])).position).toBe('auditor');
     reportId = await pendingReport(ccs, 'Sports Fest Liquidation', mika);
   });

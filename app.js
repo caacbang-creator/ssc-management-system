@@ -13,6 +13,7 @@ const manageMemberRoutes = require('./routes/manageMembers');
 const manageAccreditationRoutes = require('./routes/manageAccreditation');
 const sasoRoutes = require('./routes/saso');
 const sasoOrganizationRoutes = require('./routes/sasoOrganizations');
+const sasoStudentRoutes = require('./routes/sasoStudents');   // C106
 const sasoAccreditationRoutes = require('./routes/sasoAccreditations');
 const sasoTrackerRoutes = require('./routes/sasoTracker');
 const sasoViolationRoutes = require('./routes/sasoViolations');
@@ -429,6 +430,7 @@ app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
 // SASO office (C30, C32): staff and head. Admin-only actions add requireRole('saso_admin') inside.
 const sasoStaff = requireRole('saso_moderator', 'saso_admin');
 app.use('/saso/organizations', sasoStaff, sasoOrganizationRoutes);
+app.use('/saso/students', sasoStaff, sasoStudentRoutes);   // C106: school details
 app.use('/saso/accreditations', sasoStaff, sasoAccreditationRoutes);
 app.use('/saso/tracker', sasoStaff, sasoTrackerRoutes);   // missing / expired documents, deadline (C65)
 app.use('/saso/violations', sasoStaff, sasoViolationRoutes);   // record (staff), lift (head only, inside) (C67)
