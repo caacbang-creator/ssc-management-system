@@ -142,8 +142,9 @@
       <p>Have an idea or a concern for the SSC?</p>
       <a class="btn btn-primary" href="/concerns/new">Tell us <span class="arrow" aria-hidden="true">&rarr;</span></a>
     <% } else { %>
+      <%# C109: membership is by invitation (C105), so this explains how instead of offering a request %>
       <p>Want to take part in <%= publicOrg.acronym %>?</p>
-      <a class="btn btn-primary" href="/orgs/<%= publicOrg.id %>">Ask to join <span class="arrow" aria-hidden="true">&rarr;</span></a>
+      <a class="btn btn-primary" href="/orgs/<%= publicOrg.id %>">How to join <span class="arrow" aria-hidden="true">&rarr;</span></a>
     <% } %>
     </div>
   </div>

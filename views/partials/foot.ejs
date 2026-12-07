@@ -7,7 +7,8 @@
     <div class="container footer-grid">
       <section aria-labelledby="footer-about">
         <div class="footer-brand">
-          <img class="logo-img" src="/img/SSC.png" alt="" width="44" height="56">
+          <%# C110: the DAGITAB mark (the system's), not the SSC's logo %>
+          <img class="logo-img" src="/img/dagitab-logo.png" alt="" width="31" height="44">
           <h2 id="footer-about">CSPC student organizations</h2>
         </div>
         <p>Every recognized student organization of CSPC, overseen by the Student Affairs and Services Office (SASO). The Supreme Student Council runs the campus services.</p>
@@ -16,11 +17,15 @@
       <section aria-labelledby="footer-links">
         <h2 id="footer-links">Quick links</h2>
         <ul class="footer-links">
+          <%# C110: for every student and organization (the SSC's own links are in its menu bar) %>
           <li><a href="/orgs">Find an organization</a></li>
-          <li><a href="/forms">SASO forms</a></li>
           <li><a href="/calendar">Campus calendar</a></li>
           <li><a href="/venues">Venue schedules</a></li>
-          <li><a href="/documents?org=<%= SSC_ORG_ID %>">SSC reports and resolutions</a></li>
+          <% if (locals.currentUser) { %>
+            <li><a href="/my-organizations">My organizations</a></li>
+          <% } else { %>
+            <li><a href="/register">Create your account</a></li>
+          <% } %>
           <li><a href="/concerns/track">Track a concern</a></li>
           <%# Same place on every page (WCAG 3.2.6 consistent help) %>
           <li><a href="/welcome">About DAGITAB</a></li>
@@ -28,6 +33,36 @@
         </ul>
       </section>
 
+      <%# C109: on another organization's pages the contact column is that organization's, not the SSC's %>
+      <% if (locals.publicOrg && publicOrg.id !== SSC_ORG_ID) { %>
+      <section aria-labelledby="footer-contact">
+        <h2 id="footer-contact">Talk to <%= publicOrg.acronym %></h2>
+        <ul class="footer-contact">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>
+            <a href="/officers?org=<%= publicOrg.id %>">Officers of <%= publicOrg.acronym %></a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21V4h11l-1.5 4L15 12H4"/></svg>
+            <a href="/orgs/<%= publicOrg.id %>"><%= publicOrg.name %></a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+            <a href="/concerns/new?org=<%= publicOrg.id %>">Send a concern to <%= publicOrg.acronym %></a>
+          </li>
+          <% if (publicOrg.adviser_name) { %>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            <span>Adviser: <%= publicOrg.adviser_name %></span>
+          </li>
+          <% } %>
+        </ul>
+      </section>
+      <% } else if (locals.publicOrg && publicOrg.id === SSC_ORG_ID) { %>
       <section aria-labelledby="footer-contact">
         <h2 id="footer-contact">Talk to the SSC</h2>
         <ul class="footer-contact">
@@ -48,6 +83,29 @@
           </li>
         </ul>
       </section>
+      <% } else { %>
+      <%# C110: everywhere else the footer speaks for SASO, the office over every organization %>
+      <section aria-labelledby="footer-contact">
+        <h2 id="footer-contact">Talk to SASO</h2>
+        <ul class="footer-contact">
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+            <span><a href="/dagi">Ask DAGI</a> <small>Pass your question on to SASO staff</small></span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+            <a href="/forms">SASO forms</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <span>SASO Office, CSPC, Nabua, Camarines Sur</span>
+          </li>
+        </ul>
+      </section>
+      <% } %>
     </div>
     <div class="footer-bottom">
       <div class="container">
