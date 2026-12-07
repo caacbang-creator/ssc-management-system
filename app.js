@@ -5,7 +5,7 @@ const express = require('express');
 const session = require('express-session');
 const path = require('path');
 const crypto = require('crypto');
-const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, refuseWhenSuspended, requireRecentPassword } = require('./middleware/auth');
+const { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireLendingRole, refuseWhenSuspended, requireRecentPassword } = require('./middleware/auth');
 const { securityHeaders, csrfToken, verifyCsrf } = require('./middleware/security');
 const authRoutes = require('./routes/auth');
 const organizationRoutes = require('./routes/organizations');
@@ -387,7 +387,7 @@ app.use('/orgs', organizationRoutes);  // directory and organization pages; join
 
 // Logged-in pages
 app.use('/transactions', requireLogin, sscOrg, transactionRoutes);
-app.use('/items', requireLogin, sscOrg, itemRoutes);
+app.use('/items', requireLogin, itemRoutes);   // C111: the SSC's or a council's list (?org=), see routes/items.js
 app.use('/office', requireLogin, officeRoutes);   // officers only (requireOfficer inside)
 app.use('/notifications', requireLogin, notificationRoutes);
 app.use('/elections', requireLogin, electionRoutes);   // C93: members of that organization only (inside)
@@ -423,8 +423,9 @@ app.use('/manage/documents', requireOrgRole('secretary', 'president'), manageDoc
 
 // SSC campus services (C29): the position in the SSC counts, whatever organization is active
 app.use('/manage/concerns', requireOrgRole('pro', 'vp_internal', 'president'), manageConcernRoutes);   // own council (C52)
-app.use('/manage/transactions', requireSscRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
-app.use('/manage/items', requireSscRole('property_custodian', 'president'), manageItemRoutes);
+// C111: the SSC's, or the active student council's, items and requests (middleware/auth.js requireLendingRole)
+app.use('/manage/transactions', requireLendingRole('pro', 'vp_internal', 'president'), manageTransactionRoutes);
+app.use('/manage/items', requireLendingRole('property_custodian', 'president'), manageItemRoutes);
 app.use('/manage/duty', requireSscRole('president'), manageDutyRoutes);
 
 // SASO office (C30, C32): staff and head. Admin-only actions add requireRole('saso_admin') inside.

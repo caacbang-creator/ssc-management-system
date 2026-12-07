@@ -1,11 +1,13 @@
 // Property Custodian and President: the items students can borrow, their availability,
 // and the borrowing log (decision C19).
-// Mounted in app.js with requireRole('property_custodian', 'president'), so every route
-// below is already limited to those two roles.
+// Mounted in app.js with requireLendingRole('property_custodian', 'president') (C111): every route below acts
+// for req.lendOrg (the SSC or a student council) and every query names its id, so another organization's
+// item or loan is "not found".
 const express = require('express');
 const itemModel = require('../models/itemModel');
 const itemLoanModel = require('../models/itemLoanModel');
 const userModel = require('../models/userModel');
+const orgMemberModel = require('../models/orgMemberModel');
 const { singlePhotoUpload, isRealImage, removeFiles, removeUploadedPhoto } = require('../middleware/upload');
 
 const router = express.Router();
@@ -47,7 +49,7 @@ const RELEASE_MESSAGES = {
 };
 
 // ---------- Items ----------
-async function validate(body, excludeId) {
+async function validate(orgId, body, excludeId) {
   const old = {
     name: String(body.name ?? '').trim(),
     description: String(body.description ?? '').trim(),
@@ -56,7 +58,7 @@ async function validate(body, excludeId) {
   const errors = [];
   if (old.name === '' || old.name.length > 100) {
     errors.push('Item name is required (up to 100 characters).');
-  } else if (await itemModel.nameExists(old.name, excludeId)) {
+  } else if (await itemModel.nameExists(orgId, old.name, excludeId)) {
     errors.push('An item with that name already exists.');
   }
   if (old.description.length > 255) {
@@ -91,7 +93,7 @@ function checkPhoto(req) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const items = await itemModel.listForCustodian();
+    const items = await itemModel.listForCustodian(req.lendOrg.id);
     res.render('manage/items/index', { title: 'Manage items', items });
   } catch (err) {
     next(err);
@@ -104,7 +106,7 @@ router.get('/new', (req, res) => {
 
 router.post('/', itemPhoto, async (req, res, next) => {
   try {
-    const { old, errors } = await validate(req.body, null);
+    const { old, errors } = await validate(req.lendOrg.id, req.body, null);
     const photoError = checkPhoto(req);
     if (photoError) errors.push(photoError);
     if (errors.length > 0) {
@@ -112,7 +114,7 @@ router.post('/', itemPhoto, async (req, res, next) => {
       return renderForm(res, 422, 'Add item', '/manage/items', errors, old);
     }
     const photoPath = req.file ? `/uploads/items/${req.file.filename}` : null;
-    await itemModel.create(toRecord(old, photoPath));
+    await itemModel.create(req.lendOrg.id, toRecord(old, photoPath));
     req.session.flash = { type: 'success', message: 'Item added.' };
     res.redirect(303, '/manage/items');
   } catch (err) {
@@ -127,8 +129,8 @@ router.post('/', itemPhoto, async (req, res, next) => {
 
 // ---------- Borrowing desk (before '/:id' so 'loans' is not read as an id) ----------
 async function renderDesk(res, status, extra = {}) {
-  const ready = await itemLoanModel.listReadyToRelease();
-  const open = await itemLoanModel.listOpen();
+  const ready = await itemLoanModel.listReadyToRelease(res.locals.lendOrg.id);
+  const open = await itemLoanModel.listOpen(res.locals.lendOrg.id);
   res.status(status).render('manage/items/desk', {
     title: 'Borrowing desk', ready, open, minDate: today(),
     errors: extra.errors || [], errorFor: extra.errorFor || null
@@ -147,7 +149,7 @@ router.get('/loans', async (req, res, next) => {
 router.post('/loans/release/:transactionId', async (req, res, next) => {
   try {
     const transactionId = parseId(req.params.transactionId);
-    const ready = transactionId ? (await itemLoanModel.listReadyToRelease()).find((r) => r.id === transactionId) : null;
+    const ready = transactionId ? (await itemLoanModel.listReadyToRelease(req.lendOrg.id)).find((r) => r.id === transactionId) : null;
     if (!ready) {
       req.session.flash = { type: 'error', message: RELEASE_MESSAGES.not_ready };
       return res.redirect(303, '/manage/items/loans');
@@ -159,7 +161,7 @@ router.post('/loans/release/:transactionId', async (req, res, next) => {
     if (notes.length > 255) errors.push('Notes must be 255 characters or fewer.');
     if (errors.length > 0) return renderDesk(res, 422, { errors, errorFor: `release-${transactionId}` });
 
-    const result = await itemLoanModel.release({
+    const result = await itemLoanModel.release({ orgId: req.lendOrg.id,
       itemId: ready.item_id, borrowerId: ready.borrower_id, transactionId, quantity: ready.quantity,
       dueDate, notes: notes || null, releasedBy: req.user.id
     });
@@ -176,7 +178,7 @@ router.post('/loans/release/:transactionId', async (req, res, next) => {
 
 // ---------- Walk-in loan (no online request) ----------
 async function renderWalkIn(res, status, errors, old) {
-  const items = (await itemModel.listAll()).filter((i) => i.status === 'available');
+  const items = (await itemModel.listAll(res.locals.lendOrg.id)).filter((i) => i.status === 'available');
   res.status(status).render('manage/items/walk-in', {
     title: 'Record a walk-in loan', items, errors, old, minDate: today()
   });
@@ -204,14 +206,18 @@ router.post('/loans', async (req, res, next) => {
     const borrower = /^\d{4}-\d{5}$/.test(old.student_no) ? await userModel.findByStudentNo(old.student_no) : null;
     if (!borrower) errors.push('Enter the student number of a registered user, like 2025-10009.');
     const itemId = parseId(old.item_id);
-    const item = itemId ? await itemModel.findById(itemId) : null;
+    const item = itemId ? await itemModel.findById(itemId, req.lendOrg.id) : null;
     if (!item) errors.push('Choose an item.');
+    // C111: a council lends only to its own active members, also over the counter
+    if (borrower && !(await orgMemberModel.canBorrowFrom(req.lendOrg.id, borrower.id))) {
+      errors.push(`That student is not an active member of ${req.lendOrg.acronym}, so they cannot borrow its items.`);
+    }
     if (!/^[1-9]\d{0,3}$/.test(old.quantity)) errors.push('Quantity must be a whole number from 1 to 9999.');
     if (!isValidDate(old.due_date) || old.due_date < today()) errors.push('Enter a due date that is today or later.');
     if (old.notes.length > 255) errors.push('Notes must be 255 characters or fewer.');
     if (errors.length > 0) return renderWalkIn(res, 422, errors, old);
 
-    const result = await itemLoanModel.release({
+    const result = await itemLoanModel.release({ orgId: req.lendOrg.id,
       itemId, borrowerId: borrower.id, transactionId: null, quantity: Number(old.quantity),
       dueDate: old.due_date, notes: old.notes || null, releasedBy: req.user.id
     });
@@ -238,7 +244,7 @@ router.post('/loans/:loanId/return', async (req, res, next) => {
     if (note.length > 255) errors.push('Notes must be 255 characters or fewer.');
     if (errors.length > 0) return renderDesk(res, 422, { errors, errorFor: `return-${loanId}` });
 
-    const done = await itemLoanModel.markReturned(loanId, condition, note || null, req.user.id);
+    const done = await itemLoanModel.markReturned(loanId, req.lendOrg.id, condition, note || null, req.user.id);
     if (!done) {
       req.session.flash = { type: 'error', message: 'That loan was not found or is already returned.' };
       return res.redirect(303, '/manage/items/loans');
@@ -259,7 +265,7 @@ router.post('/loans/:loanId/return', async (req, res, next) => {
 router.get('/:id/history', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const item = id ? await itemModel.findById(id) : null;
+    const item = id ? await itemModel.findById(id, req.lendOrg.id) : null;
     if (!item) return notFound(res);
     const loans = await itemLoanModel.listForItem(id);
     res.render('manage/items/history', { title: `History: ${item.name}`, item, loans, errors: [], old: {} });
@@ -272,7 +278,7 @@ router.get('/:id/history', async (req, res, next) => {
 router.post('/:id/status', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const item = id ? await itemModel.findById(id) : null;
+    const item = id ? await itemModel.findById(id, req.lendOrg.id) : null;
     if (!item) return notFound(res);
     const status = req.body.status;
     const note = String(req.body.status_note ?? '').trim();
@@ -286,7 +292,7 @@ router.post('/:id/status', async (req, res, next) => {
         title: `History: ${item.name}`, item, loans, errors, old: { status, status_note: note }
       });
     }
-    await itemModel.setStatus(id, status, status === 'available' ? null : note);
+    await itemModel.setStatus(id, req.lendOrg.id, status, status === 'available' ? null : note);
     req.session.flash = {
       type: 'success',
       message: `${item.name} is now ${status === 'available' ? 'available' : 'not available'}.`
@@ -300,7 +306,7 @@ router.post('/:id/status', async (req, res, next) => {
 router.get('/:id/edit', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const item = id ? await itemModel.findById(id) : null;
+    const item = id ? await itemModel.findById(id, req.lendOrg.id) : null;
     if (!item) return notFound(res);
     renderForm(res, 200, 'Edit item', `/manage/items/${id}`, [], { ...item, quantity: String(item.quantity) },
       item.photo_path);
@@ -312,12 +318,12 @@ router.get('/:id/edit', async (req, res, next) => {
 router.post('/:id', itemPhoto, async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
-    const item = id ? await itemModel.findById(id) : null;
+    const item = id ? await itemModel.findById(id, req.lendOrg.id) : null;
     if (!item) {
       removeFiles([req.file]);
       return notFound(res);
     }
-    const { old, errors } = await validate(req.body, id);
+    const { old, errors } = await validate(req.lendOrg.id, req.body, id);
     // The stock cannot drop below the units that are out on loan right now
     if (errors.length === 0 && Number(old.quantity) < Number(item.units_out)) {
       errors.push(`${item.units_out} unit(s) are out on loan, so the quantity cannot be lower than that.`);
@@ -334,7 +340,7 @@ router.post('/:id', itemPhoto, async (req, res, next) => {
     if (req.file) photoPath = `/uploads/items/${req.file.filename}`;
     else if (req.body.remove_photo === '1') photoPath = null;
 
-    const changed = await itemModel.update(id, toRecord(old, photoPath));
+    const changed = await itemModel.update(id, req.lendOrg.id, toRecord(old, photoPath));
     if (changed === 0) {
       removeFiles([req.file]);
       return notFound(res);
@@ -357,10 +363,10 @@ router.post('/:id/delete', async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
-    const before = await itemModel.findById(id);
-    const changed = await itemModel.removeIfUnused(id);
+    const before = await itemModel.findById(id, req.lendOrg.id);
+    const changed = await itemModel.removeIfUnused(id, req.lendOrg.id);
     if (changed === 0) {
-      const item = await itemModel.findById(id);
+      const item = await itemModel.findById(id, req.lendOrg.id);
       if (!item) return notFound(res);
       req.session.flash = {
         type: 'error',

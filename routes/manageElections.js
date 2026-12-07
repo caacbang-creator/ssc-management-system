@@ -35,8 +35,8 @@ function notFound(res) {
 }
 
 // Positions on the ballot: President (Governor) and every officer position this organization has
-function positionsFor(orgId) {
-  return ['president', ...orgMemberModel.requestablePositions(orgId)];
+function positionsFor(org) {
+  return ['president', ...orgMemberModel.requestablePositions(org.id, org.category)];
 }
 
 // C93d: a draft the SASO head has not handed over yet does not exist for the council
@@ -57,7 +57,7 @@ async function renderPage(req, res, status = 200, errors = [], old = {}) {
     election,
     candidates,
     comelec: election ? await electionModel.listComelec(election.id) : [],
-    positions: positionsFor(req.org.id),
+    positions: positionsFor(req.org),
     quorum: election ? electionModel.quorumOf(election.eligible) : 0,
     // Counts only after voting has ended (no early results that could sway the voters)
     results: election && ['closed', 'proclaimed'].includes(election.phase)
@@ -97,7 +97,7 @@ router.post('/:id/candidates', candidatePhoto, async (req, res, next) => {
     };
     const errors = [];
     if (election.status !== 'draft') errors.push('Candidates can be changed only before SASO publishes the election.');
-    if (!positionsFor(req.org.id).includes(old.position)) errors.push('Choose a position from the list.');
+    if (!positionsFor(req.org).includes(old.position)) errors.push('Choose a position from the list.');
     if (old.platform.length > 300) errors.push('Keep the platform to 300 characters or fewer.');
     // The candidate must be an ACTIVE member of this organization this school year, and not on the COMELEC
     const student = STUDENT_NO.test(old.studentNo) ? await userModel.findByStudentNo(old.studentNo) : null;

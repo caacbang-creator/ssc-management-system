@@ -28,9 +28,9 @@ function yearsOf(req) {
 }
 
 // The positions SASO fills for one organization: President first, then the officer positions it has
-// (Property Custodian only in the SSC, C19)
-function positionsFor(orgId) {
-  return ['president', ...orgMemberModel.requestablePositions(orgId)];
+// (Property Custodian only where items are lent, C19, C111)
+function positionsFor(org) {
+  return ['president', ...orgMemberModel.requestablePositions(org.id, org.category)];
 }
 
 function notFound(res) {
@@ -89,7 +89,7 @@ async function findOrg(req) {
 async function renderOfficers(res, status, org, year, years, old, errors) {
   res.status(status).render('saso/transition-officers', {
     title: `${org.acronym} officers ${year}`,
-    org, year, years, positions: positionsFor(org.id), old, errors
+    org, year, years, positions: positionsFor(org), old, errors
   });
 }
 
@@ -117,7 +117,7 @@ router.post('/:orgId/officers', async (req, res, next) => {
     if (![years.current, years.next].includes(year)) {
       return renderOfficers(res, 422, org, years.next, years, {}, ['Choose this school year or the next one.']);
     }
-    const positions = positionsFor(org.id);
+    const positions = positionsFor(org);
     const old = {};
     for (const p of positions) old[p] = String(req.body[p] ?? '').trim().toUpperCase();
 

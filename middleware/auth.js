@@ -40,6 +40,7 @@ async function loadUser(req, res, next) {
   req.user = null;
   req.org = null;
   req.sscPosition = null;
+  req.sscOrg = null;
   req.memberOrgIds = [];   // organizations where the user is an ACTIVE member (C55)
   res.locals.currentUser = null;
   res.locals.memberships = [];
@@ -74,6 +75,7 @@ async function loadUser(req, res, next) {
     }
     const ssc = active.find((m) => m.org_id === SSC_ORG_ID);
     req.sscPosition = ssc ? ssc.position : null;
+    req.sscOrg = ssc ? { id: ssc.org_id, name: ssc.org_name, acronym: ssc.org_acronym, position: ssc.position, category: ssc.org_category } : null;
     req.memberOrgIds = active.map((m) => m.org_id);
 
     req.user = user;
@@ -121,6 +123,34 @@ function requireSscRole(...positions) {
   return (req, res, next) => {
     if (!req.user) return toLogin(req, res);
     if (!positions.includes(req.sscPosition)) return forbidden(res);
+    next();
+  };
+}
+
+// C111: organizations that lend items: the SSC and every student council (college councils, Buhi Campus)
+function lendsItems(org) {
+  return Boolean(org) && (org.id === SSC_ORG_ID || org.category === 'student_government');
+}
+
+// C111: Items and Item Borrowing requests. The officer acts for the ACTIVE organization when it lends items
+// and they hold one of these positions there (C34); otherwise for the SSC when they hold one there (as before
+// C111, so an SSC officer whose active organization is another one keeps their SSC desk). Sets req.lendOrg;
+// every query on those pages is limited to req.lendOrg.id. Never read from a form or the address.
+function requireLendingRole(...positions) {
+  return (req, res, next) => {
+    if (!req.user) return toLogin(req, res);
+    if (lendsItems(req.org) && positions.includes(req.org.position)) req.lendOrg = req.org;
+    else if (req.sscOrg && positions.includes(req.sscPosition)) req.lendOrg = req.sscOrg;
+    else return forbidden(res);
+    res.locals.lendOrg = req.lendOrg;
+    next();
+  };
+}
+
+// The narrower check inside those pages (e.g. only the VP Internal or President approve), on req.lendOrg
+function requireLendingPosition(...positions) {
+  return (req, res, next) => {
+    if (!req.lendOrg || !positions.includes(req.lendOrg.position)) return forbidden(res);
     next();
   };
 }
@@ -177,4 +207,4 @@ function requireRecentPassword(req, res, next) {
   return res.redirect(303, `/confirm-password?next=${encodeURIComponent(back)}`);
 }
 
-module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, viewerOf, SASO_ROLES, refuseWhenSuspended, requireRecentPassword };
+module.exports = { loadUser, requireLogin, requireRole, requireOrgRole, requireSscRole, requireOfficer, lendsItems, requireLendingRole, requireLendingPosition, viewerOf, SASO_ROLES, refuseWhenSuspended, requireRecentPassword };

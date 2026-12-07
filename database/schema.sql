@@ -498,6 +498,8 @@ CREATE TABLE concerns (
 -- ---------------------------------------------------------------
 CREATE TABLE items (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  -- C111: whose items. The SSC (1) lends to every student; a student council lends to its own active members.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   name VARCHAR(100) NOT NULL,
   description VARCHAR(255) NULL,
   quantity INT UNSIGNED NOT NULL DEFAULT 1,
@@ -507,7 +509,8 @@ CREATE TABLE items (
   photo_path VARCHAR(255) NULL,             -- uploaded by the Property Custodian (C27); NULL = blank placeholder
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_items_name (name)
+  UNIQUE KEY uq_items_org_name (org_id, name),   -- C111: two councils may each have a "Projector"
+  CONSTRAINT fk_items_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------
@@ -519,6 +522,8 @@ CREATE TABLE transactions (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   reference_no VARCHAR(20) NULL,
   user_id INT UNSIGNED NOT NULL,
+  -- C111: the organization that handles it. Appointments are always the SSC (1); Item Borrowing takes its item's.
+  org_id INT UNSIGNED NOT NULL DEFAULT 1,
   type ENUM('clearance_appointment', 'item_borrowing', 'ssc_appointment') NOT NULL,
   purpose VARCHAR(500) NOT NULL,
   preferred_date DATE NOT NULL,
@@ -535,6 +540,8 @@ CREATE TABLE transactions (
   UNIQUE KEY uq_transactions_reference (reference_no),
   INDEX idx_transactions_user (user_id),
   INDEX idx_transactions_status (status),
+  INDEX idx_transactions_org (org_id, status),
+  CONSTRAINT fk_transactions_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT,
   CONSTRAINT fk_transactions_user FOREIGN KEY (user_id)
     REFERENCES users (id) ON DELETE RESTRICT,
   CONSTRAINT fk_transactions_item FOREIGN KEY (item_id)

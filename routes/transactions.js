@@ -7,6 +7,9 @@ const express = require('express');
 const transactionModel = require('../models/transactionModel');
 const itemModel = require('../models/itemModel');
 const dutyScheduleModel = require('../models/dutyScheduleModel');
+const orgMemberModel = require('../models/orgMemberModel');
+const { SSC_ORG_ID } = require('../models/organizationModel');
+const { useOrg } = require('../middleware/publicOrg');
 
 const router = express.Router();
 
@@ -175,10 +178,21 @@ async function renderAppointment(req, res, status, service, errors, old) {
 }
 
 // The borrowing page: the item's photo and details beside the form
-function renderBorrow(res, status, item, errors, old) {
+// C111: the item's organization (the SSC or a student council) gives the page its menu bar and office name
+function renderBorrow(res, status, item, org, errors, old) {
   res.status(status).render('transactions/borrow', {
-    title: `Borrow: ${item.name}`, item, errors, old, minDate: today()
+    title: `Borrow: ${item.name}`, item, org, errors, old, minDate: today()
   });
+}
+
+// C111: a student council lends only to its own active members (the SSC to everyone): 403 with the reason
+async function refuseBorrowing(req, res, org) {
+  if (await orgMemberModel.canBorrowFrom(org.id, req.user.id)) return false;
+  res.status(403).render('errors/403', {
+    title: 'Not allowed',
+    reason: `Only active members of ${org.acronym} can borrow its items. Students of other colleges or campuses can borrow from their own council, and every student can borrow from the SSC.`
+  });
+  return true;
 }
 
 // ---------- Validation ----------
@@ -207,6 +221,7 @@ async function validate(type, body) {
   // Fields that do not belong to this service are saved as NULL
   const record = {
     type,
+    orgId: SSC_ORG_ID,   // C111: appointments are the SSC's; Item Borrowing takes the item's organization below
     purpose: old.purpose,
     preferredDate: old.preferred_date,
     preferredTime: null,
@@ -257,6 +272,7 @@ async function validate(type, body) {
       errors.push('The return date cannot be before the pick-up date.');
     }
     record.itemId = itemId;
+    if (item) record.orgId = item.org_id;
     record.quantity = quantity;
     record.returnDate = old.return_date;
   }
@@ -292,7 +308,10 @@ router.get('/new/borrow', async (req, res, next) => {
     const itemId = parseId(req.query.item);
     const item = itemId ? await itemModel.findById(itemId) : null;
     if (!item) return res.redirect('/items');
-    renderBorrow(res, 200, item, [], { item_id: String(item.id), quantity: '1' });
+    const org = await useOrg(res, item.org_id);
+    if (!org) return notFound(res);
+    if (await refuseBorrowing(req, res, org)) return;
+    renderBorrow(res, 200, item, org, [], { item_id: String(item.id), quantity: '1' });
   } catch (err) {
     next(err);
   }
@@ -301,15 +320,16 @@ router.get('/new/borrow', async (req, res, next) => {
 router.post('/new/borrow', async (req, res, next) => {
   try {
     const { old, errors, record } = await validate('item_borrowing', req.body);
-    if (errors.length > 0) {
-      const item = record.itemId ? await itemModel.findById(record.itemId) : null;
-      if (!item) return notFound(res);
-      return renderBorrow(res, 422, item, errors, old);
-    }
+    const item = record.itemId ? await itemModel.findById(record.itemId) : null;
+    const org = item ? await useOrg(res, item.org_id) : null;
+    if (!item || !org) return notFound(res);
+    // Checked before the form errors, so a non-member never sees the form again
+    if (await refuseBorrowing(req, res, org)) return;
+    if (errors.length > 0) return renderBorrow(res, 422, item, org, errors, old);
     const id = await transactionModel.create(record, req.user.id);
     req.session.flash = {
       type: 'success',
-      message: 'Request sent. Once it is approved, pick the item up from the Property Custodian at the SSC office.'
+      message: `Request sent. Once it is approved, pick the item up from the Property Custodian at the ${org.acronym} office.`
     };
     res.redirect(303, `/transactions/${id}`);
   } catch (err) {

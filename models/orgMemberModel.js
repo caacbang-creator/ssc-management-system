@@ -3,15 +3,17 @@ const pool = require('../db');
 const { SSC_ORG_ID } = require('./organizationModel');
 
 // Positions an organization President may give. 'president' is assigned only by the SASO admin
-// (FR-OR-06); 'property_custodian' exists only in the SSC, which lends items (C19, C29).
+// (FR-OR-06); 'property_custodian' exists only where items are lent: the SSC and the student councils (C19, C111).
 // auditor (C69): checks financial reports before the President sends them to SASO
 const OFFICER_POSITIONS = ['president', 'vp_internal', 'pro', 'treasurer', 'secretary', 'property_custodian', 'auditor'];
 const POSITIONS = ['member', ...OFFICER_POSITIONS];
 
 // C74: the officer positions a student may ASK for in this organization, and that its President may
-// give. Never 'president' (the SASO head assigns it); 'property_custodian' only in the SSC (C19).
-function requestablePositions(orgId) {
-  return OFFICER_POSITIONS.filter((p) => p !== 'president' && (p !== 'property_custodian' || orgId === SSC_ORG_ID));
+// give. Never 'president' (the SASO head assigns it); 'property_custodian' only in an organization that
+// lends items (C19; C111: the SSC and every student council). category: the organization's category.
+function requestablePositions(orgId, category) {
+  const lends = orgId === SSC_ORG_ID || category === 'student_government';
+  return OFFICER_POSITIONS.filter((p) => p !== 'president' && (p !== 'property_custodian' || lends));
 }
 
 // C81: the school year the SASO head started (models/schoolYearModel.js keeps this up to date on every
@@ -402,7 +404,21 @@ async function findSscOfficer(userId) {
   return rows[0] || null;
 }
 
+// C111: may this user borrow this organization's items? The SSC lends to every student; a student council
+// only to its ACTIVE members this school year. Membership of a college council means the Governor confirmed
+// the student is from that college (C105); BUHI-SC's members are Buhi Campus students, so Nabua students
+// cannot borrow there.
+async function canBorrowFrom(orgId, userId, schoolYear = schoolYearOf()) {
+  if (orgId === SSC_ORG_ID) return true;
+  const [rows] = await pool.query(
+    `SELECT 1 FROM org_members WHERE org_id = ? AND user_id = ? AND school_year = ? AND status = 'active' LIMIT 1`,
+    [orgId, userId, schoolYear]
+  );
+  return rows.length > 0;
+}
+
 module.exports = {
+  canBorrowFrom,
   joinAtSignUp,
   changeSchoolDetails,
   alsoJoinSsc,

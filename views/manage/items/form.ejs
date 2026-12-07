@@ -25,7 +25,7 @@
         <label for="quantity">Quantity</label>
         <input type="text" id="quantity" name="quantity" value="<%= old.quantity || '' %>" inputmode="numeric"
           maxlength="4" aria-describedby="quantity-hint" required>
-        <p class="hint" id="quantity-hint">How many the SSC owns (1 to 9999)</p>
+        <p class="hint" id="quantity-hint">How many <%= lendOrg.acronym %> owns (1 to 9999)</p>
       </div>
 
       <fieldset class="form-group">

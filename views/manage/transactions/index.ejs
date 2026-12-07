@@ -23,7 +23,7 @@
 <main id="main" class="container">
   <div class="page-heading">
     <div>
-      <p class="eyebrow">Officer tools</p>
+      <p class="eyebrow"><%= lendOrg.acronym %> &middot; Officer tools</p>
       <h1>Requests</h1>
       <p class="page-lead">Appointments and item borrowing from students.</p>
     </div>
@@ -39,6 +39,8 @@
       <% }) %>
     </ul>
   </nav>
+  <%# C111: a student council handles Item Borrowing only, so it has no type filter %>
+  <% if (lendOrg.id === SSC_ORG_ID) { %>
   <nav aria-label="Filter by type">
     <ul class="filter-links">
       <li><a href="<%= link(status, '') %>"<% if (type === '') { %> aria-current="page"<% } %>>All types</a></li>
@@ -47,6 +49,7 @@
       <% }) %>
     </ul>
   </nav>
+  <% } %>
 
   <% if (transactions.length === 0) { %>
     <div class="card empty-state">

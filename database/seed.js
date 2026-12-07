@@ -604,6 +604,14 @@ async function main() {
       );
       itemIds.push(result.insertId);
     }
+    // C111: a student council lends its own items to its own members (fake sample items)
+    for (const [name, description, quantity] of [
+      ['Projector', 'CCS-CSC projector for class presentations', 1],
+      ['Extension cord', '5-meter extension cord', 3]
+    ]) {
+      await conn.query('INSERT INTO items (org_id, name, description, quantity) VALUES (?, ?, ?, ?)',
+        [orgIds['CCS-CSC'], name, description, quantity]);
+    }
 
     await conn.query(
       `INSERT INTO transactions (reference_no, user_id, type, purpose, preferred_date, preferred_time, status)

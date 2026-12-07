@@ -60,10 +60,16 @@ describe('positions inside an organization (wrong position -> 403)', () => {
     expect((await agent.get('/manage/announcements')).status).toBe(403);
     expect((await agent.get('/manage/members')).status).toBe(403);
   });
-  it('SSC services need an SSC position: a CCS-CSC officer is refused (concerns are per council, C52)', async () => {
+  it('SSC office duty needs an SSC position: a CCS-CSC officer is refused (concerns are per council, C52)', async () => {
     const agent = await login('ccsPresident');
-    for (const url of ['/manage/transactions', '/manage/items', '/manage/duty', '/office/check-in']) {
+    for (const url of ['/manage/duty', '/office/check-in']) {
       expect((await agent.get(url)).status).toBe(403);
+    }
+    // C111: borrowing is no longer SSC-only: the CCS-CSC President reaches CCS-CSC's own items and requests
+    for (const url of ['/manage/transactions', '/manage/items']) {
+      const res = await agent.get(url);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('CCS-CSC &middot;');
     }
   });
   it('the SSC President reaches the SSC services', async () => {

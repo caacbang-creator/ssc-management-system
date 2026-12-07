@@ -118,7 +118,7 @@ router.get('/:id', async (req, res, next) => {
       title: org.acronym, org, members, accreditations, schoolYear, rosterYear, years, completedEvents, notes, oldNote: '',
       statuses: organizationModel.STATUSES, oldStudentNo: '', errors: [],
       invitations: await invitationModel.listOpenForOrg(id, schoolYear),   // C105
-      invitePositions: ['president', ...orgMemberModel.requestablePositions(id)]
+      invitePositions: ['president', ...orgMemberModel.requestablePositions(id, org.category)]
     });
   } catch (err) {
     next(err);
@@ -198,7 +198,7 @@ router.post('/:id/invite', async (req, res, next) => {
     if (!org) return notFound(res);
     const studentNo = String(req.body.studentNo ?? '').trim();
     const position = String(req.body.position ?? '').trim() || 'president';
-    const positions = ['president', ...orgMemberModel.requestablePositions(id)];
+    const positions = ['president', ...orgMemberModel.requestablePositions(id, org.category)];
     const student = /^[A-Za-z0-9-]{4,20}$/.test(studentNo) ? await invitationModel.findStudent(studentNo) : null;
     const schoolYear = req.app.locals.schoolYearOf();
     const title = req.app.locals.positionTitle(position, org);   // 'Governor' for a college council (C71)

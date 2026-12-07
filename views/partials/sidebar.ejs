@@ -70,7 +70,21 @@
         ['My event registrations', '/events/my-registrations', 'calendar'], ['My concerns', '/concerns/my', 'chat'],
         ['SSC services', '/transactions', 'clipboard'], ['My profile', '/profile', 'check'], ['Settings', '/settings', 'building']]]]
     : [];
-  const myGroups = [...((org && orgGroups[org.position]) || []), ...(sscGroups[sscPosition] || []), ...(systemGroups[user.role] || []), ...meGroup];
+  // C111: a student council lends items too; its tools come first and the same links are not repeated for the SSC
+  // (the pages act for the active council when the officer holds the position there, middleware/auth.js)
+  const councilLends = org && org.id !== SSC_ORG_ID && org.category === 'student_government';
+  const borrowLinks = {
+    president: [['Requests', '/manage/transactions', 'clipboard'], ['Items', '/manage/items', 'box'], ['Borrowing desk', '/manage/items/loans', 'box']],
+    pro: [['Requests', '/manage/transactions', 'clipboard']],
+    vp_internal: [['Requests', '/manage/transactions', 'clipboard']],
+    property_custodian: [['Borrowing desk', '/manage/items/loans', 'box'], ['Items', '/manage/items', 'box']]
+  };
+  const councilGroups = councilLends && borrowLinks[org.position] ? [[org.acronym + ' borrowing', borrowLinks[org.position]]] : [];
+  const councilHrefs = councilGroups.flatMap(([, links]) => links.map(([, href]) => href));
+  const sscOwnGroups = (sscGroups[sscPosition] || [])
+    .map(([title, links]) => [title, links.filter(([, href]) => !councilHrefs.includes(href))])
+    .filter(([, links]) => links.length > 0);
+  const myGroups = [...((org && orgGroups[org.position]) || []), ...councilGroups, ...sscOwnGroups, ...(systemGroups[user.role] || []), ...meGroup];
   // Office accounts have no organization position: show their system role instead
   if (systemGroups[user.role]) {
     dashboardLinks.length = 0;

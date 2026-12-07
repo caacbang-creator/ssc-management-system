@@ -2484,3 +2484,36 @@ students; a new account must still enter the e-mailed code (two-factor on regist
   menu bar has it); "SASO forms" moved to the SASO column.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C111 — Student councils lend items to their own members (changes C29 for Item Borrowing)
+
+**Date:** 2026-12-07. Decided by the team.
+
+- **Who lends:** the SSC (as before) and every **student council**: the college councils and BUHI-SC. Clubs do not.
+- **Who may borrow:** the SSC lends to **every student**. A council lends only to its **active members** this school
+  year (`orgMemberModel.canBorrowFrom`). A college council's members are confirmed by its Governor as students of that
+  college (C105), so another department cannot borrow; BUHI-SC's members are Buhi Campus students, so **Nabua
+  students cannot borrow from BUHI-SC**. No campus field was added: membership already decides it.
+- **Who manages:** the same positions as in the SSC, inside the council. The Property Custodian (now a position a
+  council may have, by invitation) and the President manage items and the borrowing desk. The PRO puts requests
+  under review, and the VP Internal or President approves or rejects them. The pages stay `/manage/items` and
+  `/manage/transactions`. They act for the **active** council when the officer holds the position there, otherwise
+  for the SSC as before (`requireLendingRole`). Every query has `org_id = ?`, so another organization's item,
+  request or loan is **404**.
+- **Students:** `/items` is the SSC's list and `/items?org=<id>` a council's. Each council's menu bar has
+  "Borrow items". A non-member may look, but the Borrow button says "Members only", and the form and a typed POST
+  are **403**. Clearance and SSC appointments stay SSC-only (C29).
+- **Data:** `items.org_id` and `transactions.org_id` (default 1 = SSC). Item names are unique per organization.
+
+Live database (run once, before redeploying):
+
+```sql
+ALTER TABLE items ADD COLUMN org_id INT UNSIGNED NOT NULL DEFAULT 1 AFTER id,
+  DROP INDEX uq_items_name, ADD UNIQUE KEY uq_items_org_name (org_id, name),
+  ADD CONSTRAINT fk_items_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT;
+ALTER TABLE transactions ADD COLUMN org_id INT UNSIGNED NOT NULL DEFAULT 1 AFTER user_id,
+  ADD INDEX idx_transactions_org (org_id, status),
+  ADD CONSTRAINT fk_transactions_org FOREIGN KEY (org_id) REFERENCES organizations (id) ON DELETE RESTRICT;
+```
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

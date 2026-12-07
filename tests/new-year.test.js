@@ -45,10 +45,14 @@ describe('entering elected officers (C81: SASO staff and head)', () => {
     expect((await post(head, `/saso/new-year/${cea}/officers`, { year: '2035-2036', president: '2023-10002' })).status).toBe(422);
     expect(await holder(cea, next, 'president')).toBeUndefined();
   });
-  it('"president" cannot be typed for a position the organization does not have (Custodian outside the SSC)', async () => {
+  // (C111: student councils may now have a Property Custodian, so a position no organization has is typed instead)
+  it('a position the organization does not have cannot be typed in', async () => {
     const cas = await orgId('CAS-SC');
-    await post(await login('sasoAdmin'), `/saso/new-year/${cas}/officers`, { year: next, property_custodian: '2025-10011' });
-    expect(await holder(cas, next, 'property_custodian')).toBeUndefined();
+    const rowsNow = async () => (await pool.query(
+      'SELECT m.user_id, m.position, m.status FROM org_members m WHERE m.org_id = ? AND m.school_year = ? ORDER BY m.user_id', [cas, next]))[0];
+    const before = await rowsNow();
+    await post(await login('sasoAdmin'), `/saso/new-year/${cas}/officers`, { year: next, chairperson: '2025-10011' });
+    expect(await rowsNow()).toEqual(before);
   });
 });
 

@@ -19,9 +19,9 @@ function parseId(value) {
 }
 
 // Positions this President may give: member, or an officer position other than 'president'
-// (the SASO admin assigns it, FR-OR-06); 'property_custodian' only in the SSC (C19).
-function assignablePositions(orgId) {
-  return ['member', ...orgMemberModel.requestablePositions(orgId)];
+// (the SASO admin assigns it, FR-OR-06); 'property_custodian' only where items are lent (C19, C111).
+function assignablePositions(org) {
+  return ['member', ...orgMemberModel.requestablePositions(org.id, org.category)];
 }
 
 function notFound(res) {
@@ -61,7 +61,7 @@ async function renderMembers(req, res, next, status = 200, bulk = { errors: [], 
       isCurrent: schoolYear === currentYear,
       canCarryOver: schoolYear === currentYear && years.includes(lastYear),
       lastYear,
-      positions: assignablePositions(req.org.id)
+      positions: assignablePositions(req.org)
     });
   } catch (err) {
     next(err);
@@ -139,7 +139,7 @@ router.post('/invite', async (req, res, next) => {
     const unique = [...new Map(parts.map((p) => [p.toUpperCase(), p])).values()];
     const invalid = unique.filter((p) => !STUDENT_NO_PATTERN.test(p));
     // Allow-list: a typed 'president' or an unknown value is refused (the President is invited by SASO)
-    if (!assignablePositions(req.org.id).includes(position)) errors.push('Choose a position from the list.');
+    if (!assignablePositions(req.org).includes(position)) errors.push('Choose a position from the list.');
     if (text.length > 4000) errors.push('The list is too long: paste up to 100 student numbers at a time.');
     else if (unique.length === 0) errors.push('Paste at least one student number.');
     else if (unique.length > BULK_MAX) errors.push(`Paste up to ${BULK_MAX} student numbers at a time (you pasted ${unique.length}).`);
@@ -232,7 +232,7 @@ router.post('/:id/position', async (req, res, next) => {
     const id = parseId(req.params.id);
     const position = String(req.body.position ?? '').trim();
     // Allow-list: a typed 'president' or an unknown value is refused before any SQL runs
-    if (!assignablePositions(req.org.id).includes(position)) {
+    if (!assignablePositions(req.org).includes(position)) {
       req.session.flash = { type: 'error', message: 'Choose a position from the list.' };
       return res.redirect(303, '/manage/members');
     }
