@@ -2621,3 +2621,35 @@ On the host, the `ANTHROPIC_API_KEY` setting can be deleted.
   effects, the Windows built-in voice), so it uses no outside media and shows no real student data.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C115 — DAGI answers "what is DAGITAB / SASO / the SSC" and prefers focused questions on a tie
+
+**Date:** 2026-12-08. Reported by the team: "DAGI only says it cannot answer, ask SASO".
+
+- Checked: on a database with the C113 FAQ, DAGI answered 27 of 30 everyday questions. DAGI gives the "not sure"
+  reply to almost everything when the database it reads **has no FAQ entries yet**: run `node database/dagi-faq.js`
+  (or `npm run db:reset` on a demo copy) on that database.
+- **Five new starter entries** in `database/dagi-faq.js` (now 69: 64 questions and 5 tutorials):
+  What is DAGITAB?, What is SASO?, What is the SSC?, Where can I see upcoming activities?, Can I cancel my appointment?
+  `node database/dagi-faq.js` adds them to an existing database without touching SASO's own edits.
+- **Tie-break:** when two entries score the same, DAGI now picks the one with the shorter, more focused title
+  ("what is SASO" → "What is SASO?", not "Why can our organization not send a proposal to SASO?"), then the older one.
+  Tested in `tests/dagi.test.js`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C116 — DAGI stays floating: ask SASO staff from the panel
+
+**Date:** 2026-12-08. Decided by the team: "DAGI should stay floating unless the user chooses full page".
+
+- When DAGI is not sure, the floating panel offers **"Send this question to SASO staff"** (logged in) or
+  "log in to send it" (visitor). It posts to the same `POST /dagi/handoff` with `from=panel` and `back`, and comes
+  back to **the same page with the panel open**. DAGI confirms there ("Sent to SASO staff…") and the button
+  disappears, so the question is not sent twice. An error (e.g. too short, 5 questions already waiting) also returns
+  to the panel, as a flash message.
+- The full DAGI page opens only from "Full page" in the panel's header; its own "Ask SASO staff" form is unchanged.
+- What SASO sees is unchanged (C90): the question goes to `dagi_questions`, every active SASO staff member and the
+  SASO head gets a notification (and e-mail), they answer it in SASO > DAGI questions (`/saso/dagi`), and the student is
+  notified of the reply.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

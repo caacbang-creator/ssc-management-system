@@ -152,11 +152,30 @@ router.post('/handoff', requireLogin, handoffLimit, async (req, res, next) => {
     else if ((await dagiModel.listForUser(req.user.id)).filter((q) => q.status === 'open').length >= MAX_OPEN) {
       errors.push(`You already have ${MAX_OPEN} questions waiting for SASO. Please wait for their replies first.`);
     }
-    if (errors.length > 0) return renderPage(req, res, 422, { handoffErrors: errors, oldHandoff: question.slice(0, 500) });
+    // C116: sent from the floating panel: stay on the same page, with the panel open
+    const fromPanel = req.body.from === 'panel';
+    const back = localPath(req.body.back);
+    const panelBack = `${back.split('#')[0]}#dagi`;
+    if (errors.length > 0) {
+      if (fromPanel) {
+        req.session.flash = { type: 'error', message: errors[0] };
+        req.session.dagiOpen = true;
+        return res.redirect(303, panelBack);
+      }
+      return renderPage(req, res, 422, { handoffErrors: errors, oldHandoff: question.slice(0, 500) });
+    }
     await dagiModel.createQuestion(req.user.id, question);
     // Every SASO staff member is told (in-app + e-mail); a notification problem never breaks the action
     for (const staffId of await userModel.listSasoStaffIds()) {
       await notify(staffId, 'DAGI passed a student question to SASO.', '/saso/dagi', ['Open it to reply. You can save your reply as a new FAQ entry.']);
+    }
+    if (fromPanel) {
+      // The "not sure" answer stops offering the button, and DAGI confirms inside the panel
+      const turns = (req.session.dagi || []).map((t) => (t.unsure && t.q === question ? { ...t, handedOff: true } : t));
+      turns.push({ q: 'Send my question to SASO staff.', sent: true, question });
+      req.session.dagi = turns.slice(-MAX_TURNS);
+      req.session.dagiOpen = true;
+      return res.redirect(303, panelBack);
     }
     req.session.flash = { type: 'success', message: 'Sent to SASO staff. You will be notified when they reply.' };
     res.redirect(303, '/dagi#my-questions');

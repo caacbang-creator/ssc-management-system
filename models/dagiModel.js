@@ -87,8 +87,10 @@ function match(question, entries, contextId = null) {
       if (phrase.includes(' ') && askedText.includes(` ${phrase} `)) score += 3;
     }
     if (score > 0 && bonus.has(e.id)) score += bonus.get(e.id);
-    return { entry: e, score };
-  }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.entry.id - b.entry.id);
+    return { entry: e, score, titleSize: titleWords.size };
+  // A tie goes to the shorter, more focused title: "what is SASO?" -> "What is SASO?", not a long question
+  // that only mentions SASO. Then the older entry.
+  }).filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.titleSize - b.titleSize || a.entry.id - b.entry.id);
 
   const top = scored[0];
   if (!top || top.score < MIN_SCORE) {

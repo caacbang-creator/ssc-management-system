@@ -49,7 +49,7 @@
         <p class="dagi-bubble dagi-user"><span class="visually-hidden">You asked: </span><%= t.q %></p>
         <div class="dagi-bubble dagi-bot"<% if (i === turns.length - 1) { %> id="dagi-latest"<% } %>>
           <span class="visually-hidden">DAGI: </span>
-          <%- include('dagi-reply', { t, back, askSaso: '/dagi#ask-saso' }) %>
+          <%- include('dagi-reply', { t, back, askSaso: '/dagi#ask-saso', panel: true }) %>
         </div>
       <% }) %>
     </div>
@@ -61,6 +61,6 @@
       <input type="text" id="dagi-question" name="question" maxlength="300" placeholder="Ask DAGI a question" autocomplete="off" aria-describedby="dagi-warning" required>
       <button type="submit" class="btn btn-primary btn-sm">Ask</button>
     </form>
-    <p class="dagi-note" id="dagi-warning"><strong>DAGI can make mistakes.</strong> Check important details with SASO staff. It cannot see your records. <% if (turns.length > 0) { %><a href="/dagi#ask-saso">Ask SASO staff</a><% } %></p>
+    <p class="dagi-note" id="dagi-warning"><strong>DAGI can make mistakes.</strong> Check important details with SASO staff. It cannot see your records.</p>
   </section>
 </details>
