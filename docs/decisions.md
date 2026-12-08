@@ -2653,3 +2653,33 @@ On the host, the `ANTHROPIC_API_KEY` setting can be deleted.
   notified of the reply.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C117 — Pop-ups close only with the ×; election set-up buttons in one row
+
+**Date:** 2026-12-08. Decided by the team: "remove all click anywhere to cancel, just put x".
+
+- **Confirm pop-ups** (delete, lock, change dates, close a year…): a click on the dark background no longer closes
+  them, and the "Click outside this box to cancel." line is gone. The **×** in the top corner closes them; **Esc**
+  still works for keyboard users (WCAG 2.2: a dialog must be closable from the keyboard). `public/js/app.js` stops the
+  background click and now adds the × to every pop-up when the page loads, so a pop-up the page sends already open
+  (a form with errors) has its × too. Without JavaScript, the background click remains the only way to close one.
+- **SASO election set-up:** "Hand to the council", "Change the dates" and "Delete this election" sit in one
+  `.action-row` with even gaps and the same height.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C118 — The SASO head can start an election's voting now
+
+**Date:** 2026-12-08. Decided by the team: SASO may open an election at any time (needed for the presentation, and
+useful when SASO moves an election earlier).
+
+- On a **published** election whose voting has not started yet, the SASO head sees **"Start voting now"** (with a
+  confirm pop-up). `POST /saso/elections/:id/start-now` sets `voting_starts` to today; the end date does not change.
+  Members see the ballot at once and every voter is notified ("voting is open now"). It is recorded in the audit log
+  (`saso.election.start_now`).
+- Refused (flash message, nothing changes) when the election is a draft, already voting, or over. SASO staff: 403.
+- **The other rules stay:** publishing still needs the hand-over, at least one candidate and 3 COMELEC members;
+  secret ballot, one vote per member, 50% + 1 turnout, certification and proclamation are unchanged.
+- No schema change. Tested in `tests/elections.test.js`.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

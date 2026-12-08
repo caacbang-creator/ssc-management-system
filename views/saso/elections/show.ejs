@@ -44,13 +44,17 @@
       <% if (!election.handed_over_at) { %>
         <p class="muted">Handing over lets the <%= election.org_acronym %> President and Secretary see this draft and enter the approved
           candidates. Members still see nothing until you publish.</p>
+      <% } %>
+      <%# One row of buttons with even gaps (wraps on small screens) %>
+      <div class="action-row">
+      <% if (!election.handed_over_at) { %>
         <form method="post" action="/saso/elections/<%= election.id %>/handover">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" class="btn btn-primary">Hand to the council</button>
         </form>
       <% } %>
       <details class="confirm"<% if (errors.length > 0 && old.votingStarts) { %> open<% } %>>
-        <summary class="btn btn-secondary btn-sm">Change the dates</summary>
+        <summary class="btn btn-secondary">Change the dates</summary>
         <form method="post" action="/saso/elections/<%= election.id %>/dates" class="confirm-box" novalidate>
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="form-row">
@@ -67,13 +71,14 @@
         </form>
       </details>
       <details class="confirm">
-        <summary class="btn btn-danger btn-sm">Delete this election</summary>
+        <summary class="btn btn-danger">Delete this election</summary>
         <form method="post" action="/saso/elections/<%= election.id %>/delete" class="confirm-box">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <p>Delete the dates and the candidates? Nothing has been voted on.</p>
           <button type="submit" class="btn btn-danger btn-sm">Yes, delete</button>
         </form>
       </details>
+      </div>
     </section>
   <% } %>
 
@@ -124,6 +129,22 @@
         <button type="submit" class="btn <%= election.handed_over_at ? 'btn-primary' : 'btn-secondary' %>"<% if (!ready) { %> disabled aria-describedby="publish-hint"<% } %>>Publish the election</button>
       </form>
       <% if (!ready) { %><p class="hint" id="publish-hint"><%= !election.handed_over_at ? 'Hand it to the council first.' : (candidates.length === 0 ? 'The council has not entered any candidate yet.' : 'Name all ' + comelecSize + ' COMELEC members first.') %></p><% } %>
+    </section>
+  <% } %>
+  <%# ---------- C118: start voting today instead of on the planned date (SASO head) ---------- %>
+  <% if (isAdmin && phase === 'upcoming') { %>
+    <section class="card" aria-labelledby="start-now-title">
+      <h2 class="section-heading" id="start-now-title">Start voting now</h2>
+      <p class="muted">Voting is set to start on <%= formatDate(election.voting_starts) %>. Start it today instead: all
+        <%= election.eligible %> members see the ballot right away and are notified. Voting still ends on <%= formatDate(election.voting_ends) %>.</p>
+      <details class="confirm">
+        <summary class="btn btn-primary">Start voting now</summary>
+        <form method="post" action="/saso/elections/<%= election.id %>/start-now" class="confirm-box">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p>Start the <%= election.org_acronym %> election today? Members can vote from now until <%= formatDate(election.voting_ends) %>.</p>
+          <button type="submit" class="btn btn-primary btn-sm">Yes, start voting</button>
+        </form>
+      </details>
     </section>
   <% } %>
   <% if (isAdmin && ['upcoming', 'voting'].includes(phase) && Number(election.voted) === 0) { %>
