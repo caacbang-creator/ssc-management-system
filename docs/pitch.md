@@ -51,7 +51,7 @@
 
 ---
 
-## Part 1: Louis — the pain and the promise (0:00 – 2:30)
+## Part 1: Carl — the pain and the promise (0:00 – 2:30)
 
 ### The hook (0:00 – 0:20)
 
