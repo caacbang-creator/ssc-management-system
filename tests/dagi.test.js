@@ -24,6 +24,25 @@ describe('matching (no database)', () => {
     expect(dagiModel.match('', entries).best).toBeNull();
     expect(dagiModel.words('How do I ... the?')).toEqual([]);
   });
+  it('a tie goes to the shorter, more focused question, even when it was added later', () => {
+    const tied = [
+      { id: 10, kind: 'faq', question: 'Why can our organization not send a proposal to SASO?', keywords: 'saso, proposal' },
+      { id: 11, kind: 'faq', question: 'What is SASO?', keywords: 'saso, student affairs' }
+    ];
+    expect(dagiModel.match('what is saso', tied).best.id).toBe(11);
+    expect(dagiModel.match('proposal to saso', tied).best.id).toBe(10);   // a real topic word still wins
+  });
+  it('the starter FAQ answers the everyday questions about DAGITAB, SASO and the calendar', () => {
+    const { ENTRIES } = require('../database/dagi-faq');
+    const entries = ENTRIES.map(([, kind, question, , keywords], i) => ({ id: i + 1, kind, question, keywords }));
+    const answer = (q) => (dagiModel.match(q, entries).best || {}).question;
+    expect(answer('what is dagitab')).toBe('What is DAGITAB?');
+    expect(answer('ano ang dagitab')).toBe('What is DAGITAB?');
+    expect(answer('what is saso')).toBe('What is SASO?');
+    expect(answer('what is ssc')).toBe('What is the SSC?');
+    expect(answer('where can i see the calendar')).toBe('Where can I see upcoming activities?');
+    expect(answer('can i cancel my appointment')).toBe('Can I cancel my appointment?');
+  });
   it('only redirects back to a page of this site', () => {
     expect(localPath('/events?org=2')).toBe('/events?org=2');
     expect(localPath('//evil.example')).toBe('/dagi');
@@ -80,6 +99,30 @@ describe('passing a question to SASO staff', () => {
       "SELECT COUNT(*) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.role IN ('saso_moderator', 'saso_admin') AND n.message LIKE 'DAGI passed%'");
     expect(told.n).toBeGreaterThan(0);
     expect((await student.get('/dagi')).text).toContain('Waiting');
+  });
+
+  it('C116: from the floating panel the student stays on the page; DAGI confirms and SASO sees it', async () => {
+    const visitorPanel = await visitor();
+    await post(visitorPanel, '/dagi/ask', { question: 'is the canteen open on sundays', back: '/orgs' });
+    expect((await visitorPanel.get('/orgs')).text).toContain('log in</a> to send it to SASO staff');
+
+    const student = await login('student');
+    await post(student, '/dagi/ask', { question: 'is the canteen open on sundays', back: '/orgs' });
+    let page = (await student.get('/orgs')).text;
+    expect(page).toContain('Send this question to SASO staff');
+    const res = await post(student, '/dagi/handoff', { question: 'is the canteen open on sundays', back: '/orgs', from: 'panel' });
+    expect(res.status).toBe(303);
+    expect(res.headers.location).toBe('/orgs#dagi');
+    page = (await student.get('/orgs')).text;
+    expect(page).toContain('<details class="dagi-fab" id="dagi" open>');
+    expect(page).toContain('Sent to SASO staff.');
+    expect(page).not.toContain('Send this question to SASO staff');   // no second copy
+    // A too-short question comes back to the same page with the panel open, not the full DAGI page
+    const short = await post(student, '/dagi/handoff', { question: 'Hi', back: '/orgs', from: 'panel' });
+    expect(short.headers.location).toBe('/orgs#dagi');
+    // SASO staff see it in their DAGI questions
+    const staff = await login('sasoModerator');
+    expect((await staff.get('/saso/dagi')).text).toContain('is the canteen open on sundays');
   });
 
   it('SASO replies once, saving the reply as a FAQ; the student is told; DAGI can now answer it', async () => {

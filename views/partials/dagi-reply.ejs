@@ -4,13 +4,32 @@
 <% const followUps = t.followUps || []; const related = t.related || []; %>
 <% if (t.greeting) { %>
   <p>Hello! What would you like to know? You can ask about organizations, events, permits, proposals or accreditation.</p>
+<% } else if (t.sent) { %>
+  <p><strong>Sent to SASO staff.</strong> You will get a notification when they reply. Your question: "<%= t.question %>"</p>
+  <p><a href="/dagi#my-questions">See my questions</a></p>
 <% } else if (t.unsure) { %>
   <p>I'm not sure about that one.</p>
   <% if (related.length > 0) { %>
     <p>Maybe one of these helps:</p>
     <ul><% related.forEach((r) => { %><li><a href="/dagi/entries/<%= r.id %>"><%= r.title %></a></li><% }) %></ul>
   <% } %>
-  <p>You can also ask it in other words, or <a href="<%= askSaso %>">ask SASO staff</a>.</p>
+  <% if (!locals.panel) { %>
+    <p>You can also ask it in other words, or <a href="<%= askSaso %>">ask SASO staff</a>.</p>
+  <% } else if (t.handedOff) { %>
+    <p>You sent this question to SASO staff.</p>
+  <% } else if (locals.currentUser) { %>
+    <%# C116: pass the question to SASO without leaving the page (the panel stays open) %>
+    <p>You can ask it in other words, or send it to SASO staff:</p>
+    <form method="post" action="/dagi/handoff">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <input type="hidden" name="from" value="panel">
+      <input type="hidden" name="question" value="<%= t.q %>">
+      <button type="submit" class="btn btn-secondary btn-sm">Send this question to SASO staff</button>
+    </form>
+  <% } else { %>
+    <p>You can ask it in other words, or <a href="/login">log in</a> to send it to SASO staff.</p>
+  <% } %>
 <% } else { %>
   <p class="dagi-answer-title"><%= t.title %></p>
   <% if (t.steps) { %>

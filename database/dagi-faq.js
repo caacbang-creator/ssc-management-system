@@ -8,6 +8,19 @@
 //   - "node database/dagi-faq.js" adds to an existing database (the live one) only the entries whose question
 //     is not there yet, so SASO's own edits are never overwritten. Run it once after deploying C113.
 const ENTRIES = [
+  // ---------- About DAGITAB, SASO and the SSC ----------
+  ['about-dagitab', 'faq', 'What is DAGITAB?',
+    'DAGITAB ("spark" in Filipino) is CSPC\'s system for every student organization. Students join organizations, register for events and send concerns; officers run their organization; SASO reviews proposals, financial reports and accreditation in one place. The About DAGITAB page has a short video.',
+    'dagitab, about, system, website, app, what is this, purpose, spark', '/welcome', null],
+  ['about-saso', 'faq', 'What is SASO?',
+    'SASO is the Student Affairs and Services Office. It oversees every student organization in CSPC: it accredits them each school year, approves their activity proposals and acknowledges their financial reports.',
+    'saso, student affairs, services office, osa, who approves, oversee', '/dagi#ask-saso', 'about-dagitab'],
+  ['about-ssc', 'faq', 'What is the SSC?',
+    'The SSC is the Supreme Student Council, the student government of all CSPC students. Besides its own news and events, it runs services for every student: concerns, clearance and SSC appointments, and item borrowing. Its officers are on its organization page.',
+    'ssc, supreme student council, student council, student government, ssc officers, ssc president', '/orgs', 'about-dagitab'],
+  ['calendar', 'faq', 'Where can I see upcoming activities?',
+    'Open Calendar: it shows every published activity of every organization. Open an activity to read the details and register. Your own registrations are in My events.',
+    'calendar, upcoming, activities, schedule, events, coming, this week, this month, kalendaryo', '/calendar', null],
   // ---------- Joining an organization ----------
   ['join', 'faq', 'How do I join an organization?',
     'Open Organizations, choose the organization, and press "Join". You can also ask for an officer position there. The organization\'s President (or Governor) approves your request. Councils and college clubs accept only students of their college; the SSC is open to every student.',
@@ -126,6 +139,9 @@ const ENTRIES = [
   ['appointment', 'faq', 'How do I book a clearance or SSC appointment?',
     'Open Services, choose Clearance Appointment or SSC Appointment, and pick a date that is not in the past. Officers review it and you are notified when it is approved.',
     'appointment, clearance, book, schedule, meeting, ssc office, service', '/transactions', null],
+  ['appointment-cancel', 'faq', 'Can I cancel my appointment?',
+    'Yes, while it is still pending: open it in Services > My requests and press Cancel. After officers start reviewing it, contact the SSC instead.',
+    'cancel appointment, cancel, reschedule, cannot come, withdraw appointment', '/transactions', 'appointment'],
 
   // ---------- Concerns ----------
   ['concern', 'faq', 'How do I send a concern and follow it up?',
