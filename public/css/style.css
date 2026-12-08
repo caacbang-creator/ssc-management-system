@@ -7129,7 +7129,7 @@ textarea:focus { box-shadow: 0 0 0 4px rgba(242, 183, 5, 0.18); }
 
 /* ---------- Pop-ups: every confirm box (delete, lock, cancel, close a year) opens in the middle ----------
    It is a <details>: the button is its <summary>. When open, the summary draws a dark backdrop over the
-   page, so a click outside the box closes it again; Enter on the button also closes it. */
+   page. The × (and Esc) closes it; public/js/app.js stops a click on the backdrop from closing it (C117). */
 details.confirm[open] > summary::before {
   content: "";
   position: fixed;
@@ -7168,16 +7168,10 @@ details.confirm[open] > .confirm-box::before {
   font-weight: 700;
   color: var(--heading);
 }
-details.confirm[open] > .confirm-box::after {
-  content: "Click outside this box to cancel.";
-  display: block;
-  margin-top: 0.85rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
 details.confirm[open] > .confirm-box p { font-size: var(--text-base); margin-bottom: 1rem; }
 details.confirm[open] > .confirm-box .btn { min-height: 2.5rem; }
-/* C108: the × in the top corner (added by public/js/app.js; without the script, click outside or press the button again) */
+/* C108 / C117: the × in the top corner closes the pop-up (added by public/js/app.js, which also stops a click on
+   the dark background from closing it). Without the script, the background click is the only way to close it. */
 .confirm-close {
   position: absolute;
   top: 0.6rem;

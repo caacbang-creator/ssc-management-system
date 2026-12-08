@@ -28,11 +28,22 @@
     return Array.from(box.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null);
   }
 
-  document.addEventListener('toggle', (event) => {
-    const details = event.target;
-    if (!(details instanceof HTMLDetailsElement) || !details.classList.contains('confirm')) return;
+  // C108 / C117: the × closes it (Esc too, for keyboards). A click on the dark background no longer closes it.
+  function addClose(details, box) {
+    if (box.querySelector('.confirm-close')) return;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'confirm-close';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    close.addEventListener('click', () => { details.open = false; });
+    box.prepend(close);
+  }
+
+  function setUp(details) {
     const box = details.querySelector('.confirm-box');
     if (!box) return;
+    addClose(details, box);
     if (details.open) {
       // Only one pop-up at a time
       document.querySelectorAll('details.confirm[open]').forEach((other) => {
@@ -47,22 +58,33 @@
         if (el.matches('main#main > *, .card, .table-wrap, .section-heading, tbody tr')) el.classList.add('no-replay');
         el = el.parentElement;
       }
-      // C108: an × to close it (a click outside and Esc still work)
-      if (!box.querySelector('.confirm-close')) {
-        const close = document.createElement('button');
-        close.type = 'button';
-        close.className = 'confirm-close';
-        close.setAttribute('aria-label', 'Close');
-        close.textContent = '×';
-        close.addEventListener('click', () => { details.open = false; });
-        box.prepend(close);
-      }
       const first = focusables(box).find((item) => !item.classList.contains('confirm-close')) || focusables(box)[0];
       if (first) first.focus();
     } else {
       details.querySelector('summary').focus();
     }
+  }
+
+  document.addEventListener('toggle', (event) => {
+    const details = event.target;
+    if (details instanceof HTMLDetailsElement && details.classList.contains('confirm')) setUp(details);
   }, true);
+
+  // C117: the dark background is the open pop-up's <summary> (its ::before), so a click there would close it.
+  // Only the × (or Esc) closes it now.
+  document.addEventListener('click', (event) => {
+    const summary = event.target.closest('details.confirm[open] > summary');
+    if (summary) event.preventDefault();
+  }, true);
+
+  // Every pop-up gets its × now, not only when it opens: a pop-up the page sends already open (e.g. a form
+  // with errors) opened before this script ran, so its "toggle" was missed.
+  document.querySelectorAll('details.confirm').forEach((details) => {
+    const box = details.querySelector('.confirm-box');
+    if (!box) return;
+    if (details.open) setUp(details);
+    else addClose(details, box);
+  });
 
   document.addEventListener('keydown', (event) => {
     const open = document.querySelector('details.confirm[open]');
