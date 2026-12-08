@@ -9,6 +9,8 @@ let allPost;
 beforeAll(async () => {
   await resetDatabase();
   ctde = await one("SELECT id FROM organizations WHERE acronym = 'CTDE-SC'");
+  // C119: its public page (with the news list) exists only once it is accredited this school year
+  await pool.query("UPDATE accreditations SET status = 'approved' WHERE org_id = ?", [ctde.id]);
   const author = await one("SELECT user_id FROM org_members WHERE org_id = ? AND position = 'president' LIMIT 1", [ctde.id]);
   const add = async (title, audience) => {
     const [r] = await pool.query(

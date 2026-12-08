@@ -11,6 +11,8 @@ beforeAll(async () => {
   await resetDatabase();
   ccs = await one("SELECT id FROM organizations WHERE acronym = 'CCS-CSC'");
   ctde = await one("SELECT id FROM organizations WHERE acronym = 'CTDE-SC'");
+  // C119: only an organization accredited this school year can be chosen as a partner
+  await pool.query("UPDATE accreditations SET status = 'approved' WHERE org_id = ?", [ctde.id]);
   const author = await one("SELECT user_id FROM org_members WHERE org_id = ? AND position = 'president' LIMIT 1", [ccs.id]);
   const [r] = await pool.query(
     `INSERT INTO events (org_id, title, description, event_date, start_time, status, created_by)

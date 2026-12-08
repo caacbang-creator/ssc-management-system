@@ -2683,3 +2683,24 @@ useful when SASO moves an election earlier).
 - No schema change. Tested in `tests/elections.test.js`.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C119 — Only organizations accredited this school year are public
+
+**Date:** 2026-12-08. Asked by the team: "only active org is visible, so why is the not accredited org still
+visible?" Chosen option: **hide unless accredited**.
+
+- **Cause:** the public pages used only `organizations.status` (`active`, `probation`, `suspended`). Accreditation is
+  **per school year** (`accreditations`), and nothing reset the status at a new school year, so an `active`
+  organization without an approved accreditation for this year was still listed.
+- **Now:** the directory (`/orgs`), an organization's page, its type-ahead names, the calendar filter, the concern
+  form's council list, "My organizations" and the co-host partner list show an organization only when its status is
+  public **and** its accreditation for the **current school year** is `approved` (`organizationModel.accreditedNow()`).
+  The **SSC is always shown** (student government, exempt: C29, C78). Otherwise its page is a 404.
+- **Unchanged:** SASO's memo and election drop-downs use the new `listActiveNames()` (status only), because SASO must
+  still reach organizations that have not renewed. The registration form's council list, SASO registry, tracker and
+  reports are unchanged. Officers still use their own `/manage` pages.
+- **Seed:** CEA-SC, CHS-SC, CTHBM-CSC and BUHI-SC get an approved accreditation for this year; CTDE-SC (sent, waiting)
+  and CAS-SC (not sent) stay hidden until SASO approves them, which is a live demo step.
+- **Tests:** `tests/accredited-public.test.js` (5); `cohost-events` and `announcement-audience` approve CTDE-SC first.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

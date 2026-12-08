@@ -14,10 +14,24 @@ const PUBLIC_STATUSES = ['active', 'probation', 'suspended'];
 const COLUMNS = `o.id, o.name, o.acronym, o.category, o.status, o.status_reason, o.status_changed_at, o.description,
   o.adviser_name, o.adviser_email, o.logo_path, o.cover_path, o.semester_dues, o.college, o.created_at, o.updated_at`;
 
+// C119: the public sees an organization only when its accreditation for the CURRENT school year is
+// approved. The SSC is always shown (student government, exempt from accreditation: C29, C78).
+// Returns the SQL condition and its two values. Required here (not at the top) because
+// orgMemberModel itself requires this file.
+function accreditedNow() {
+  const schoolYear = require('./orgMemberModel').schoolYearOf();
+  return {
+    sql: `(o.id = ? OR EXISTS (SELECT 1 FROM accreditations a
+            WHERE a.org_id = o.id AND a.school_year = ? AND a.status = 'approved'))`,
+    params: [SSC_ORG_ID, schoolYear]
+  };
+}
+
 // Public directory, with an optional category (already allow-listed) and name search
 async function listPublic(category = '', search = '') {
-  const params = [PUBLIC_STATUSES];
-  let where = 'WHERE o.status IN (?)';
+  const accredited = accreditedNow();
+  const params = [PUBLIC_STATUSES, ...accredited.params];
+  let where = `WHERE o.status IN (?) AND ${accredited.sql}`;
   if (category) {
     where += ' AND o.category = ?';
     params.push(category);
@@ -34,11 +48,12 @@ async function listPublic(category = '', search = '') {
   return rows;
 }
 
-// One organization the public may see, or null (pending and inactive ones are hidden: 404)
+// One organization the public may see, or null (pending, inactive and not accredited this school year: 404)
 async function findPublicById(id) {
+  const accredited = accreditedNow();
   const [rows] = await pool.query(
-    `SELECT ${COLUMNS} FROM organizations o WHERE o.id = ? AND o.status IN (?)`,
-    [id, PUBLIC_STATUSES]
+    `SELECT ${COLUMNS} FROM organizations o WHERE o.id = ? AND o.status IN (?) AND ${accredited.sql}`,
+    [id, PUBLIC_STATUSES, ...accredited.params]
   );
   return rows[0] || null;
 }
@@ -55,8 +70,19 @@ async function listAllNames() {
   return rows;
 }
 
-// The short list used in drop-downs and filters
+// The short list used in public drop-downs and filters (accredited this school year, C119)
 async function listPublicNames() {
+  const accredited = accreditedNow();
+  const [rows] = await pool.query(
+    `SELECT o.id, o.name, o.acronym FROM organizations o WHERE o.status IN (?) AND ${accredited.sql} ORDER BY o.name`,
+    [PUBLIC_STATUSES, ...accredited.params]
+  );
+  return rows;
+}
+
+// SASO's own lists (memos, elections): every organization that is not pending or inactive,
+// accredited or not, because SASO must still reach the ones that have not renewed (C119)
+async function listActiveNames() {
   const [rows] = await pool.query(
     'SELECT id, name, acronym FROM organizations WHERE status IN (?) ORDER BY name',
     [PUBLIC_STATUSES]
@@ -188,5 +214,6 @@ module.exports = {
   listCollegeCouncils,
   findById,
   listPublicNames,
+  listActiveNames,
   listAllNames
 };
