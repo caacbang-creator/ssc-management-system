@@ -233,6 +233,17 @@ async function open(id) {
   return result.affectedRows;
 }
 
+// C118: the SASO head starts voting today instead of on the planned date. Only a published election whose
+// voting has not started yet (and whose end date is still ahead); the end date does not change.
+async function startNow(id) {
+  const [result] = await pool.query(
+    `UPDATE elections SET voting_starts = CURDATE()
+     WHERE id = ? AND status = 'open' AND voting_starts > CURDATE() AND voting_ends >= CURDATE()`,
+    [id]
+  );
+  return result.affectedRows;
+}
+
 // open -> draft (the SASO head), to fix a mistake: only while nobody has voted yet
 async function backToDraft(id) {
   const [result] = await pool.query(
@@ -393,7 +404,7 @@ module.exports = {
   findForTerm, findById, create, updateDates, handOver, removeDraft,
   listCandidates, isActiveMember, isCandidate, addCandidate, removeCandidate, findDraftCandidate, setCandidatePhoto,
   listComelec, isComelec, addComelec, removeComelec,
-  open, backToDraft, listVoterIds, listCouncilEntererIds,
+  open, startNow, backToDraft, listVoterIds, listCouncilEntererIds,
   votedAt, castBallot,
   extendVoting, certify,
   listForMember, listForSaso,

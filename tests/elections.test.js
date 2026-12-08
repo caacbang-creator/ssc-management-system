@@ -195,6 +195,17 @@ describe('C93d: the SASO head creates the election and hands it to the council; 
     // Published, but voting starts tomorrow: members do not see it yet (404, not on the list)
     expect((await joshua.get(`/elections/${election.id}`)).status).toBe(404);
     expect((await joshua.get('/elections')).text).not.toContain(`href="/elections/${election.id}"`);
+    // C118: the SASO head can start voting today instead; staff cannot (403)
+    expect((await head.get(`/saso/elections/${election.id}`)).text).toContain('Start voting now');
+    expect((await post(staff, `/saso/elections/${election.id}/start-now`)).status).toBe(403);
+    expect((await post(head, `/saso/elections/${election.id}/start-now`)).status).toBe(303);
+    const started = await one('SELECT voting_starts = CURDATE() AS today FROM elections WHERE id = ?', [election.id]);
+    expect(Number(started.today)).toBe(1);
+    expect((await joshua.get(`/elections/${election.id}`)).status).toBe(200);   // members can vote now
+    expect(await one("SELECT n.id FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.email = 'joshua.tan@my.cspc.edu.ph' AND n.message LIKE '%voting is open now%'")).toBeDefined();
+    expect((await head.get(`/saso/elections/${election.id}`)).text).not.toContain('Start voting now');   // already started
+    await post(head, `/saso/elections/${election.id}/start-now`);   // a second time changes nothing
+    expect(Number((await one('SELECT voting_starts = CURDATE() AS today FROM elections WHERE id = ?', [election.id])).today)).toBe(1);
     // Locked after publishing
     expect((await post(head, `/saso/elections/${election.id}/dates`, { votingStarts: isoDaysFromToday(2), votingEnds: isoDaysFromToday(4) })).status).toBe(422);
     expect((await post(head, `/saso/elections/${election.id}/delete`)).status).toBe(303);

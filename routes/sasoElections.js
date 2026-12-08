@@ -5,6 +5,7 @@
 //   - hands it to the council, whose President or Secretary then enters the candidates SASO approved;
 //   - names the 3 COMELEC members (active members of that organization, not candidates);
 //   - publishes the election (and unpublishes it to fix a mistake, before anyone votes);
+//   - C118: starts voting today instead of on the planned date ("Start voting now");
 //   - gives more voting days when fewer than 50% + 1 of the members voted;
 //   - proclaims the winners once the COMELEC has certified the count (ties: the SASO office decides).
 // The winners become officers of the NEXT school year (C81): they get their officer pages only when the
@@ -275,6 +276,27 @@ router.post('/:id/open', headOnly, async (req, res, next) => {
       await notify(userId, `${election.org_acronym} election: vote for your ${election.term_year} officers, ${dates}.`, '/elections');
     }
     req.session.flash = { type: 'success', message: 'Election published. Every member was told the dates; they see the ballot when voting starts.' };
+    res.redirect(303, `/saso/elections/${election.id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C118: start voting today instead of on the planned date (e.g. SASO moves the election earlier)
+router.post('/:id/start-now', headOnly, async (req, res, next) => {
+  try {
+    const election = await findElection(req);
+    if (!election) return notFound(res);
+    if (!(await electionModel.startNow(election.id))) {
+      req.session.flash = { type: 'error', message: 'Voting can be started early only on a published election whose voting has not started yet.' };
+      return res.redirect(303, `/saso/elections/${election.id}`);
+    }
+    await auditModel.record(req, 'saso.election.start_now', { orgId: election.org_id, targetType: 'election', targetId: election.id });
+    const ends = req.app.locals.formatDate(election.voting_ends);
+    for (const userId of await electionModel.listVoterIds(election.org_id, election.school_year)) {
+      await notify(userId, `${election.org_acronym} election: voting is open now, until ${ends}.`, '/elections');
+    }
+    req.session.flash = { type: 'success', message: 'Voting started today. Every member was told, and they can vote now.' };
     res.redirect(303, `/saso/elections/${election.id}`);
   } catch (err) {
     next(err);
