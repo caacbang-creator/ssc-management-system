@@ -2683,3 +2683,61 @@ useful when SASO moves an election earlier).
 - No schema change. Tested in `tests/elections.test.js`.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C119 — Only organizations accredited this school year are public
+
+**Date:** 2026-12-08. Asked by the team: "only active org is visible, so why is the not accredited org still
+visible?" Chosen option: **hide unless accredited**.
+
+- **Cause:** the public pages used only `organizations.status` (`active`, `probation`, `suspended`). Accreditation is
+  **per school year** (`accreditations`), and nothing reset the status at a new school year, so an `active`
+  organization without an approved accreditation for this year was still listed.
+- **Now:** the directory (`/orgs`), an organization's page, its type-ahead names, the calendar filter, the concern
+  form's council list, "My organizations" and the co-host partner list show an organization only when its status is
+  public **and** its accreditation for the **current school year** is `approved` (`organizationModel.accreditedNow()`).
+  The **SSC is always shown** (student government, exempt: C29, C78). Otherwise its page is a 404.
+- **Unchanged:** SASO's memo and election drop-downs use the new `listActiveNames()` (status only), because SASO must
+  still reach organizations that have not renewed. The registration form's council list, SASO registry, tracker and
+  reports are unchanged. Officers still use their own `/manage` pages.
+- **Seed:** CEA-SC, CHS-SC, CTHBM-CSC and BUHI-SC get an approved accreditation for this year; CTDE-SC (sent, waiting)
+  and CAS-SC (not sent) stay hidden until SASO approves them, which is a live demo step.
+- **Tests:** `tests/accredited-public.test.js` (5); `cohost-events` and `announcement-audience` approve CTDE-SC first.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C120 — Uploaded photos are checked for 18+ content on our own server
+
+**Date:** 2026-12-08. Asked by the team: "I uploaded a girl in a bikini and it was not flagged. Can the system check
+uploads itself, without waiting for reports?" Chosen: a **local detector** (nothing is sent to an outside service,
+so the C113 promise stays true). Google Cloud Vision was considered and dropped.
+
+**Packages (approved by the team before `npm install`):**
+
+| Package | Version | Licence | Why |
+|---|---|---|---|
+| `nsfwjs` | 4.4.0 | MIT | the open-source detector and its bundled model (Neutral, Drawing, Sexy, Porn, Hentai) |
+| `@tensorflow/tfjs` | 4.22.0 | Apache-2.0 | runs the model in plain JavaScript (peer dependency of nsfwjs) |
+| `buffer` | 6.x | MIT | peer dependency of nsfwjs |
+| `sharp` | 0.35.6 | Apache-2.0 | turns an uploaded JPG, PNG or WebP into pixels for the model |
+
+- **When:** right after multer saves a photo (`middleware/upload.js`: event and completion photos, news posters,
+  profile pictures, candidate photos, item photos, logos, covers, resolution photos). The upload never waits:
+  `imageCheck.js` queues the photo and a **worker thread** (`imageCheckWorker.js`) scores it, about 6 seconds per
+  photo, so the website never freezes. The model loads when the server starts (`warmUp`, about 35 seconds).
+  PDFs, videos and private accreditation files are not checked.
+- **Rule (`imageCheck.verdict`):** the model gives Neutral, Drawing, Sexy, Porn and Hentai scores. Held when
+  Porn + Hentai ≥ 0.50, or Sexy ≥ 0.70 (swimwear, underwear, revealing poses), or Sexy + Porn + Hentai ≥ 0.80.
+- **Held = the C112 rules:** hidden at once ("Under review" picture), listed on the superadmin's Flagged uploads
+  with the reason (e.g. "Auto-check: revealing or suggestive (92%)"), audited as `upload.auto_hold`; the superadmin
+  and the uploader are notified. **Never deleted automatically.** A photo the superadmin released is not held again.
+  User reports (3 people) still work as before.
+- **Accuracy (honest limit):** on the demo's 97 real, normal event photos, 94 passed and **3 were held wrongly**
+  (about 3%; one clothed student scored Porn 0.95). Scoring the whole photo as well did not fix it. The superadmin
+  releases a wrong hold in one click. The bundled smaller model (MobileNetV2) was faster but wrong more often.
+- **Never breaks an upload (W13):** if the model fails, times out (2 minutes) or is off, the photo stays and the
+  error is only logged. Settings: `UPLOAD_CHECK=off`, `UPLOAD_CHECK_MODEL=MobileNetV2` (small host).
+- **Privacy notice** updated: photos are checked automatically on this server; nothing is sent anywhere.
+- **Tests:** `tests/image-check.test.js` (8) with a fake detector (the real model is never loaded in the tests).
+- **`npm audit --omit=dev`:** 0 vulnerabilities.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

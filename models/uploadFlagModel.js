@@ -59,7 +59,25 @@ async function report(fileKey, userId, reason) {
   }
 }
 
-const LIST_COLUMNS = `f.id, f.file_key, f.reason, f.report_count, f.status, f.created_at, f.reviewed_at,
+// C120: the automatic check found a photo that may be 18+: hold it at once (no reports needed).
+// A file the superadmin already released or removed keeps that decision. Returns the flag id, or null.
+async function autoHold(fileKey, uploaderId, reason) {
+  await pool.query(
+    `INSERT IGNORE INTO upload_flags (file_key, uploaded_by, reason, status) VALUES (?, ?, ?, 'held')`,
+    [fileKey, uploaderId, reason]
+  );
+  // Already reported by someone: the automatic check holds it too
+  await pool.query(
+    `UPDATE upload_flags SET status = 'held', reason = ?, uploaded_by = COALESCE(uploaded_by, ?)
+     WHERE file_key = ? AND status = 'reported'`,
+    [reason, uploaderId, fileKey]
+  );
+  const [rows] = await pool.query('SELECT id, status FROM upload_flags WHERE file_key = ?', [fileKey]);
+  await loadHidden();
+  return rows[0] && rows[0].status === 'held' ? rows[0].id : null;
+}
+
+const LIST_COLUMNS =`f.id, f.file_key, f.reason, f.report_count, f.status, f.created_at, f.reviewed_at,
   f.uploaded_by, CONCAT(u.first_name, ' ', u.last_name) AS uploader_name, u.email AS uploader_email,
   CONCAT(r.first_name, ' ', r.last_name) AS reviewer_name`;
 const LIST_JOINS = `FROM upload_flags f
@@ -118,6 +136,6 @@ async function markRemoved(id, reviewerId) {
 }
 
 module.exports = {
-  REPORTS_TO_HOLD, isHidden, loadHidden, report, listOpen, listReviewed, findById, countOpen,
+  REPORTS_TO_HOLD, isHidden, loadHidden, report, autoHold, listOpen, listReviewed, findById, countOpen,
   release, markRemoved
 };

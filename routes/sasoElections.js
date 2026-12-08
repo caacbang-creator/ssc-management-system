@@ -64,7 +64,7 @@ async function renderList(req, res, status = 200, errors = [], old = {}) {
   const isAdmin = req.user.role === 'saso_admin';
   const elections = await electionModel.listForSaso(schoolYear, isAdmin);
   const taken = new Set(elections.map((e) => e.org_id));
-  const orgs = isAdmin ? (await organizationModel.listPublicNames()).filter((o) => !taken.has(o.id)) : [];
+  const orgs = isAdmin ? (await organizationModel.listActiveNames()).filter((o) => !taken.has(o.id)) : [];
   res.status(status).render('saso/elections/index', {
     title: 'Officer elections', elections, orgs, isAdmin, schoolYear,
     termYear: orgMemberModel.nextSchoolYear(schoolYear), errors,
@@ -88,7 +88,7 @@ router.post('/', headOnly, async (req, res, next) => {
     const errors = [];
     const orgId = /^[1-9]\d*$/.test(old.orgId) ? Number(old.orgId) : null;
     // SASO oversees every organization, so the head may choose any one that is listed publicly
-    const org = orgId ? (await organizationModel.listPublicNames()).find((o) => o.id === orgId) : null;
+    const org = orgId ? (await organizationModel.listActiveNames()).find((o) => o.id === orgId) : null;
     if (!org) errors.push('Choose an organization from the list.');
     errors.push(...dateErrors(old, schoolYear));
     if (errors.length > 0) return renderList(req, res, 422, errors, old);

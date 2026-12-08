@@ -962,6 +962,23 @@ async function main() {
         [sscAccr.insertId, key, ids.sasoModerator, dayFromToday(-57)]
       );
     }
+    // C119: only organizations accredited THIS school year are public. These councils renewed early
+    // (paper documents received by SASO). Hidden until SASO approves: CTDE-SC (sent, waiting) and
+    // CAS-SC (nothing sent yet, so the "Not sent yet" lists have an example).
+    for (const acronym of ['CEA-SC', 'CHS-SC', 'CTHBM-CSC', 'BUHI-SC']) {
+      const [accr] = await conn.query(
+        `INSERT INTO accreditations (org_id, school_year, status, submitted_by, submitted_at, reviewed_by, decided_by, decided_at)
+         VALUES (?, ?, 'approved', NULL, ?, ?, ?, ?)`,
+        [orgIds[acronym], schoolYear, dayFromToday(-50), ids.sasoModerator, ids.sasoAdmin, dayFromToday(-45)]
+      );
+      for (const key of ITEM_KEYS) {
+        await conn.query(
+          `INSERT INTO accreditation_items (accreditation_id, item_key, is_received, received_by, received_at)
+           VALUES (?, ?, 1, ?, ?)`,
+          [accr.insertId, key, ids.sasoModerator, dayFromToday(-47)]
+        );
+      }
+    }
     // CCS-CSC's roster last school year (FR-TRM-01): Aisha was a member then, so "carry over" adds her
     for (const [userKey, position] of [['mika', 'secretary'], ['rafael', 'member'], ['aisha', 'member']]) {
       await conn.query(

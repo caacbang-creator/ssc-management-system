@@ -24,7 +24,7 @@ router.get('/', async (req, res, next) => {
 });
 
 async function renderForm(res, status, old, errors) {
-  const organizations = await organizationModel.listPublicNames();
+  const organizations = await organizationModel.listActiveNames();
   return res.status(status).render('saso/memos/new', { title: 'New memo', old, errors, organizations });
 }
 
@@ -50,7 +50,7 @@ router.post('/', attachmentUpload, async (req, res, next) => {
     if (old.title === '' || old.title.length > 150) errors.push('Title is required (up to 150 characters).');
     if (old.body === '' || old.body.length > 10000) errors.push('The memo text is required (up to 10,000 characters).');
     // Only organizations the public may see can receive memos; any other id in the form is ignored
-    const organizations = await organizationModel.listPublicNames();
+    const organizations = await organizationModel.listActiveNames();
     const allowed = organizations.map((o) => o.id);
     const targets = old.audience === 'all'
       ? allowed
