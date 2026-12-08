@@ -13,14 +13,18 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
     "bcrypt": "^6.0.0",
+    "buffer": "^6.0.3",
     "dotenv": "^18.0.5",
     "ejs": "^6.0.1",
     "express": "^4.22.3",
     "express-session": "^1.19.0",
     "multer": "^2.4.0",
     "mysql2": "^3.24.5",
-    "nodemailer": "10.3.1"
+    "nodemailer": "10.3.1",
+    "nsfwjs": "^4.4.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",

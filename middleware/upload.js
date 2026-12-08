@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { csrfMatches, csrfRefused } = require('./security');
+const imageCheck = require('../imageCheck');   // C120: the automatic 18+ photo check
 
 // Every file multer saved for this request: req.file, a req.files list, or req.files by field name
 function savedFiles(req) {
@@ -59,6 +60,7 @@ function photoUpload(folder) {
   return (req, res, next) => {
     upload.array('photos', MAX_FILES)(req, res, (err) => {
       if (refuseForgedUpload(req, res)) return;
+      if (!err) imageCheck.checkUploads(req, folder);
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'Each photo must be 5 MB or smaller.'
@@ -94,6 +96,7 @@ function singlePhotoUpload(folder) {
   return (req, res, next) => {
     upload.single('photo')(req, res, (err) => {
       if (refuseForgedUpload(req, res)) return;
+      if (!err) imageCheck.checkUploads(req, folder);
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'The photo must be 5 MB or smaller.'
@@ -186,6 +189,7 @@ function resolutionFilesUpload() {
   return (req, res, next) => {
     upload.fields([{ name: 'photo', maxCount: 1 }, { name: 'pdf', maxCount: 1 }])(req, res, (err) => {
       if (refuseForgedUpload(req, res)) return;
+      if (!err) imageCheck.checkUploads(req, 'resolutions');
       if (err instanceof multer.MulterError) {
         req.uploadError = err.code === 'LIMIT_FILE_SIZE'
           ? 'Each file must be 10 MB or smaller.'

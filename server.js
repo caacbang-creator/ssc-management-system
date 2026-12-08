@@ -23,3 +23,6 @@ server.requestTimeout = 30 * 60 * 1000;
 // Day-before event reminders (C49): checked now and every hour. Started here, not in app.js,
 // so the automated tests never send any on their own.
 startReminders();
+
+// C120: load the 18+ photo detector now (in its own thread), so the first upload does not wait for it
+require('./imageCheck').warmUp();
