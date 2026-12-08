@@ -2605,3 +2605,19 @@ DROP TABLE IF EXISTS dagi_ai_usage;
 On the host, the `ANTHROPIC_API_KEY` setting can be deleted.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C114 — Promo video on the About DAGITAB page
+
+**Date:** 2026-12-08. Decided by the team: "add it in About DAGITAB".
+
+- The 1:53 promo explainer (hook, the four top features, a short "much more" montage) is a new section of `/welcome`,
+  before "You're ready". It is a web copy: `public/video/dagitab-promo.mp4` (720p, 12 MB) and a poster image.
+  The full-quality file stays outside the repository.
+- Plain HTML `<video controls>`: no autoplay, `preload="none"` (nothing downloads until Play), no new package,
+  no outside service. The CSP already allows `media-src 'self'`.
+- Accessibility (WCAG 2.2): subtitles are burned into the picture, and the full narration is in a "Read the
+  transcript" section under the video. A download link is the fallback for browsers that cannot play it.
+- The video was made with code (screenshots of the app with fake seed data, original synthesized music and sound
+  effects, the Windows built-in voice), so it uses no outside media and shows no real student data.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

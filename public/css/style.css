@@ -8012,6 +8012,13 @@ html:has(.story) { scroll-snap-type: y proximity; scroll-padding-top: 64px; }   
 .scene-text { font-size: clamp(1.05rem, 2vw, 1.3rem); line-height: 1.6; color: #D3DBEA; max-width: 36rem; margin: 0 0 1rem; }
 .scene-inner .scene-text { margin-left: auto; margin-right: auto; }
 .scene-small { font-size: 0.95rem; color: #CBD5E1; }
+/* C114: the promo video on the About DAGITAB page */
+.promo-video { margin: 1.5rem auto 1rem; max-width: 960px; border-radius: var(--radius); overflow: hidden;
+  border: 2px solid rgba(242, 183, 5, 0.6); box-shadow: var(--shadow-lg); background: #061833; }
+.promo-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.promo-transcript { max-width: 48rem; margin: 1rem auto 0; text-align: left; color: #D3DBEA; }
+.promo-transcript summary { cursor: pointer; font-weight: 700; color: #F2C14E; text-align: center; }
+.promo-transcript p { margin: 0.75rem 0 0; line-height: 1.6; }
 .scene a:not(.btn) { color: #F2C14E; }
 .story-skip { font-weight: 700; }
 
