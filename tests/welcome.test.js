@@ -36,6 +36,17 @@ describe('C98: the DAGITAB story page', () => {
     expect((await (await login('student')).get('/dashboard')).text).toContain('href="/welcome"');
   });
 
+  it('C114: the promo video plays from this site, never by itself, with a transcript', async () => {
+    const res = await (await visitor()).get('/welcome');
+    expect(res.text).toContain('<source src="/video/dagitab-promo.mp4" type="video/mp4">');
+    expect(res.text).toMatch(/<video controls preload="none"/);
+    expect(res.text).not.toMatch(/<video[^>]*autoplay/);
+    expect(res.text).toContain('Read the transcript');
+    const file = await (await visitor()).get('/video/dagitab-promo.mp4').set('Range', 'bytes=0-99');
+    expect([200, 206]).toContain(file.status);
+    expect(file.headers['content-type']).toBe('video/mp4');
+  });
+
   it('C98b: a first visit to the front page opens the story, with the thunder intro; then Home stays Home', async () => {
     const browser = request.agent(app);
     const first = await browser.get('/');

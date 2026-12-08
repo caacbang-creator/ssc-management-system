@@ -157,6 +157,43 @@
     </div>
   </section>
 
+  <%# ---------- C114: the promo video. Never autoplays; the subtitles are burned in, and the full
+       narration is in the transcript below for anyone who cannot watch or hear it. ---------- %>
+  <section class="scene scene-tone-a" id="scene-video" aria-labelledby="scene-video-title">
+    <p class="scene-word" aria-hidden="true">WATCH</p>
+    <div class="scene-inner">
+      <p class="scene-kicker">DAGITAB in under two minutes</p>
+      <h2 id="scene-video-title" class="scene-title">See it in action</h2>
+      <div class="promo-video">
+        <video controls preload="none" playsinline poster="/video/dagitab-promo-poster.jpg" width="1280" height="720"
+               aria-describedby="promo-video-note">
+          <source src="/video/dagitab-promo.mp4" type="video/mp4">
+          Your browser cannot play this video. <a href="/video/dagitab-promo.mp4">Download it (MP4, 12 MB)</a>.
+        </video>
+      </div>
+      <p class="scene-small" id="promo-video-note">The video has subtitles on screen. It has music and sound effects; check your volume first.</p>
+      <details class="promo-transcript">
+        <summary>Read the transcript</summary>
+        <p>Paper forms. Lost approvals. Endless group chats. Sound familiar? What if every student organization in
+          CSPC worked from one place? Meet DAGITAB.</p>
+        <p>First: approvals that move on their own. An officer drafts an activity proposal or a financial report, the
+          organization's President approves it, and it goes straight to SASO. Staff review it, the SASO head gives
+          the final approval, and every step is tracked.</p>
+        <p>Next: accreditation, without the folders. Organizations upload every required document to one checklist,
+          and SASO ticks them off online. Anything missing is returned with remarks, and a tracker shows who still
+          needs to comply.</p>
+        <p>Then: one calendar for the whole campus. Every published activity from every organization appears in one
+          place. And venue schedules stop two organizations from booking the same hall at the same time.</p>
+        <p>And when anyone needs help, there's DAGI. The built-in assistant answers from SASO's own FAQ, and suggests
+          the follow-up questions people usually ask next. Anything it can't answer goes straight to SASO staff.</p>
+        <p>And there's much more. Student dashboards, item borrowing, anonymous concerns, financial reports, member
+          rosters, notifications and statistics. All protected by organization-only access, two-step sign-in and a
+          full audit log.</p>
+        <p>Less paperwork. Faster approvals. Every organization, in one place. DAGITAB. Built for the students of CSPC.</p>
+      </details>
+    </div>
+  </section>
+
   <%# ---------- The finale ---------- %>
   <section class="scene scene-end" id="scene-ready" aria-labelledby="story-ready">
     <div class="end-rays" aria-hidden="true"></div>
