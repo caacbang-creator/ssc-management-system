@@ -53,7 +53,7 @@
       <div class="card">
         <h2 id="next-title">Next step</h2>
         <%- include('../../partials/steps', {
-          steps: ['Draft', 'Waiting for approval', 'Published'],
+          steps: ['Draft', 'VP or President approves', 'Published'],
           current: ['draft', 'pending', 'published'].indexOf(a.status),
           stopped: false
         }) %>
