@@ -1,6 +1,6 @@
 // C98: the DAGITAB story page. An account's first login opens /welcome (once); later logins go Home as before.
 // The thunder intro (C82) plays for visitors only.
-const { pool, request, app, login, visitor, one, resetDatabase, ACCOUNTS, PASSWORD } = require('./helpers');
+const { pool, request, app, login, visitor, post, one, resetDatabase, ACCOUNTS, PASSWORD } = require('./helpers');
 
 beforeAll(() => resetDatabase());
 afterAll(() => pool.end());
@@ -13,7 +13,7 @@ describe('C98: the DAGITAB story page', () => {
     expect(page.status).toBe(200);
     expect(page.text).toContain('id="story-title"');
     expect(page.text).toContain('href="/dashboard">Go to Home');
-    expect(page.text).toContain('Skip to Home');
+    expect(page.text).toContain('Skip the story: go to my dashboard');
     const row = await one('SELECT welcome_seen_at FROM users WHERE email = ?', [ACCOUNTS.student]);
     expect(row.welcome_seen_at).not.toBeNull();
   });
@@ -108,5 +108,32 @@ describe('C99: the public front page', () => {
     } finally {
       organizationModel.storyNumbers = real;
     }
+  });
+});
+
+describe('C125: accessibility fixes on the story page', () => {
+  it('the title is written once, the main logo is described, labels are separated and the video has captions', async () => {
+    const text = (await (await visitor()).get('/welcome')).text;
+    expect(text).not.toContain('<span class="visually-hidden">DAGITAB</span>');
+    expect(text).toContain('aria-label="DAGITAB"');
+    expect(text).toContain('alt="DAGITAB logo: a gold lightning bolt and a silver letter D"');
+    expect(text).not.toMatch(/<\/span><span class="(path-note|number-label)">/);
+    expect(text).toContain('<track kind="captions" src="/video/dagitab-promo.en.vtt" srclang="en" label="English">');
+    expect(text).toContain('Download the promo video (MP4, 12 MB)</a>');
+    expect(text).not.toContain('Skip to Home');
+    const vtt = await request(app).get('/video/dagitab-promo.en.vtt');
+    expect(vtt.status).toBe(200);
+    expect(vtt.text.startsWith('WEBVTT')).toBe(true);
+  });
+
+  it('once a theme is chosen, only the button that applies is in the page', async () => {
+    const v = await visitor();
+    const before = (await v.get('/orgs')).text;
+    expect(before).toContain('Switch to light mode');   // no choice yet: both, CSS shows one
+    expect(before).toContain('Switch to dark mode');
+    await post(v, '/theme', { theme: 'light', returnTo: '/orgs' });
+    const after = (await v.get('/orgs')).text;
+    expect(after).toContain('Switch to dark mode');
+    expect(after).not.toContain('Switch to light mode');
   });
 });

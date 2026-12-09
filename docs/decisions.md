@@ -2808,3 +2808,29 @@ other parts put SASO in the middle. The code already follows C105; only the word
 - **Tests:** `tests/dagi-faq-refresh.test.js` (2); `tests/dagi.test.js` updated.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C125 — Accessibility fixes from a review of the story page
+
+**Date:** 2026-12-09. Six points from a review of `/welcome` read without its styles (as a screen reader or search
+engine meets it).
+
+1. **"DAGITAB DAGITAB":** the title had a hidden copy plus the animated letters. Now the word is written once (the
+   letters, which still animate) with `aria-label="DAGITAB"` on the `<h1>`. The thunder intro's letters stay
+   `aria-hidden` (decoration, first visit only).
+2. **Logo text:** the main logo on `/welcome` and on the home banner now has
+   `alt="DAGITAB logo: a gold lightning bolt and a silver letter D"`. The smaller repeats (header has its own alt,
+   DAGI button, chat bubbles, footer) stay `alt=""` because the name is printed beside them.
+3. **Words running together:** a space between the two parts of "Draft / Your plan and documents", the numbers and
+   their labels (story page and home banner). The layout is grid/block, so nothing moves on screen.
+4. **Video:** a real **caption track** `public/video/dagitab-promo.en.vtt` (21 cues, the same words and times as the
+   burned-in subtitles, made from the video's build timeline), off by default (CC to turn on). The download is a
+   visible link "Download the promo video (MP4, 12 MB)"; the text inside `<video>` only points to it.
+5. **Theme button:** once a theme was chosen, only the button that applies is written into the page. With no
+   choice yet (the computer's setting decides) both stay and CSS hides one; `display: none` also hides it from
+   screen readers.
+6. **"Skip to Home"** is now "Skip the story: go to the home page" (or "… go to my dashboard" when logged in), so it
+   is not confused with the "Skip to main content" link.
+
+**Tests:** `tests/welcome.test.js` (+2, 1 updated).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
