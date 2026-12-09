@@ -17,6 +17,9 @@
     .map((key) => ({ key, label: orgCategoryLabels[key], orgs: organizations.filter((o) => o.category === key) }))
     .filter((g) => g.orgs.length > 0);
   const year = schoolYearOf().replace('-', '–');
+  // C122: the totals strip appears only once the numbers look like a whole college (a near-empty count
+  // makes the site look unused); until then the banner ends with its buttons.
+  const showNumbers = Number(numbers.members) >= 100;
 %>
 
 <main id="main" class="home">
@@ -43,15 +46,14 @@
             <a class="btn btn-outline-light" href="/register">Create your account</a>
           <% } %>
         </div>
-        <% if (!currentUser) { %>
-          <p class="home-hero-login">Already registered? <a href="/login">Log in</a></p>
-        <% } %>
       </div>
+      <% if (showNumbers) { %>
       <ul class="home-stats fade-up fade-up-delay-1" aria-label="DAGITAB in numbers">
         <li><span class="home-stat-number"><%= numbers.orgs %></span><span class="home-stat-label">recognized organizations</span></li>
         <li><span class="home-stat-number"><%= numbers.members %></span><span class="home-stat-label">student members</span></li>
         <li><span class="home-stat-number"><%= numbers.events %></span><span class="home-stat-label">activities shared</span></li>
       </ul>
+      <% } %>
     </div>
   </section>
 

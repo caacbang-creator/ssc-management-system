@@ -8383,8 +8383,6 @@ main#main > .home-hero {
 
 .home-hero-cta { justify-content: center; margin: 0; }
 
-.home-hero-login { margin: 0.75rem 0 0; color: #D6DEF5; }
-.home-hero-login a { color: #FFFFFF; }
 
 /* The totals: one strip across the bottom of the banner, split by thin lines */
 .home-stats {
@@ -8493,6 +8491,39 @@ main#main > .home-hero {
   .home-hero-logo img,
   .home-logo-orbit,
   .home-logo-spark { animation: none; }
+}
+
+/* C122: front-page polish after a design review */
+/* 1. The main action is a solid white button with navy text (gold stays an accent, never behind text) */
+.home-hero .btn-light {
+  background: #FFFFFF;
+  border-color: #FFFFFF;
+  color: var(--night-deep, #050A2E);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.home-hero .btn-light:hover {
+  background: #FFFFFF;
+  border-color: var(--gold);
+  color: var(--night-deep, #050A2E);
+}
+
+/* 2. More room between the gold underline and the paragraph below it */
+.home-hero-accent { display: inline-block; padding-bottom: 0.3em; }   /* inline-block: the padding pushes the paragraph down */
+.home-hero-title { margin-bottom: clamp(1rem, 3vh, 1.6rem); }
+
+/* 3. A soft fade from the dark banner into the light page instead of a hard edge */
+main#main > .home-hero { padding-bottom: 3.5rem; }
+main#main > .home-hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5rem;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--page));
 }
 
 
