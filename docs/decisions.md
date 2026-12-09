@@ -2866,3 +2866,20 @@ engine meets it).
   approves)* → Published. The statuses and the server checks are unchanged (labels only).
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C128 — Fix: Office check-in and the duty pages showed the error page
+
+**Date:** 2026-12-09. Reported by the team from the live site: an SSC officer (Treasurer) opening *Office check-in*
+got "Something went wrong" (500).
+
+- **Cause:** C112 (profile pictures) rewrote `views/partials/avatar.ejs` to take a `cls` value, but the office-duty
+  pages still called it the older way (`size`, `duty`). The template stopped at `cls is not defined`. Broken since
+  C112: `/office/check-in`, `/manage/duty/now`, `/manage/duty/performance`, and the officer pictures on the
+  appointment calendar. No test opened those pages, so it was not caught.
+- **Fix:** the partial accepts both ways again: `cls` when the page gives one, otherwise `avatar` + `avatar-<size>`
+  + `avatar-duty`. Pictures stay decorative (`alt=""`, the name is written beside them, C112).
+- **Tests:** `tests/avatar-pages.test.js` (5): both ways of calling it, and the check-in and duty pages open (200).
+- **Defect log:** add a row (found on the live site in UAT; cause: a shared partial changed without checking its
+  other callers).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
