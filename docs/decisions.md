@@ -2789,3 +2789,22 @@ so the C113 promise stays true). Google Cloud Vision was considered and dropped.
 - CSS only (C123 lines in `public/css/style.css`) and `views/partials/head.ejs`; no JavaScript.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C124 — One story for how students become members (wording follows C105)
+
+**Date:** 2026-12-09. Reported by the team: one part of the system said the council President approves joins,
+other parts put SASO in the middle. The code already follows C105; only the words were mixed.
+
+- **The rule (C105, unchanged):** sign-up places the student in their college council as *Pending*; the council's
+  **Governor confirms** them (then they are also an SSC member). Clubs and other organizations take members **by
+  invitation**: the organization's **President invites members**; **SASO invites the President (Governor) and
+  officers**. The student accepts or declines in My organizations. There is no "Join" button and no join request.
+- **Fixed wording:** DAGI's answers (join, join-wait, join-many, join-officer, join-declined, the sign-up tutorial),
+  the organization page note (it said SASO invites members), the welcome page's DAGI bubble ("press Join"), the home
+  card ("ask to join") and the user guide ("Ask to join").
+- **Existing databases (local and live):** run `node database/dagi-faq.js` once. It now also replaces these
+  answers, but only while they are still exactly an old text (`OUTDATED`, older versions included), so an answer
+  SASO edited is never overwritten. No reset needed; nothing else changes.
+- **Tests:** `tests/dagi-faq-refresh.test.js` (2); `tests/dagi.test.js` updated.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

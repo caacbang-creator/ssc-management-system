@@ -60,7 +60,7 @@
     <% } else if (org.college) { %>
       <p class="card org-membership org-join-note"><%= org.college %> students join when they sign up; the <%= positionTitle('president', org) %> confirms them. Officers are invited.</p>
     <% } else { %>
-      <p class="card org-membership org-join-note">Membership is by invitation: the <%= positionTitle('president', org) %> of <%= org.acronym %> or SASO invites members and officers.</p>
+      <p class="card org-membership org-join-note">Membership is by invitation: the <%= positionTitle('president', org) %> of <%= org.acronym %> invites members, and SASO invites its <%= positionTitle('president', org) %> and officers. Invitations appear in My organizations.</p>
     <% } %>
     </div>
   </header>
