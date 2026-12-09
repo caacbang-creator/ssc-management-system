@@ -188,6 +188,8 @@ async function setCover(id, coverPath) {
 // C121: they follow the same rule as the Organizations page (C119), so the numbers match what a visitor can see:
 // organizations shown publicly (active and accredited this school year, or the SSC), students who are active
 // members of one of them THIS school year, and those organizations' activities that went public.
+const SHOW_NUMBERS_FROM = 100;   // student members
+
 async function storyNumbers() {
   const accredited = accreditedNow();
   const shown = `SELECT o.id FROM organizations o WHERE o.status IN (?) AND ${accredited.sql}`;
@@ -200,11 +202,15 @@ async function storyNumbers() {
               WHERE e.status IN ('published', 'completed') AND e.org_id IN (${shown})) AS events`,
     [...shownParams, require('./orgMemberModel').schoolYearOf(), ...shownParams, ...shownParams]
   );
+  // C122/C126: the totals are shown only once they look like a whole college; a near-empty count makes the
+  // site look unused. One rule for the home banner and the story page.
+  row.show = Number(row.members) >= SHOW_NUMBERS_FROM;
   return row;
 }
 
 module.exports = {
   storyNumbers,
+  SHOW_NUMBERS_FROM,
   setCollege,
   listAll,
   nameOrAcronymTaken,
