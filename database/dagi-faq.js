@@ -23,25 +23,25 @@ const ENTRIES = [
     'calendar, upcoming, activities, schedule, events, coming, this week, this month, kalendaryo', '/calendar', null],
   // ---------- Joining an organization ----------
   ['join', 'faq', 'How do I join an organization?',
-    'Open Organizations, choose the organization, and press "Join". You can also ask for an officer position there. The organization\'s President (or Governor) approves your request. Councils and college clubs accept only students of their college; the SSC is open to every student.',
+    'There is no "Join" button. Your college council: you are placed in it when you sign up, and its Governor confirms you; then you are also a member of the SSC. Clubs and other organizations: membership is by invitation. The organization\'s President invites members, and SASO invites its President (or Governor) and officers. You accept or decline in My organizations, under Invitations. Councils and college clubs take only students of their college.',
     'join, member, membership, apply, organization, club, council, become member', '/orgs', null],
   ['join-wait', 'faq', 'How long does it take before my membership is approved?',
-    'There is no fixed waiting time: the organization\'s President (or Governor) decides. You get a notification as soon as they accept or decline. Until then the organization shows "Pending" in My organizations.',
+    'There is no fixed waiting time: your college council\'s Governor confirms new members after checking your college, program, year and section. You get a notification as soon as they confirm or decline. Until then the council shows "Pending" in My organizations.',
     'how long, wait, waiting, pending, approved, approval, days, still pending, not yet', '/my-organizations', 'join'],
   ['join-many', 'faq', 'Can I join more than one organization?',
-    'Yes. You may be a member of the SSC, your college council and any clubs of your college at the same time. Each organization approves its own members.',
+    'Yes. You are a member of your college council and of the SSC, and you can also be in any club of your college that invites you. Each organization invites or confirms its own members.',
     'more than one, many, several, multiple, two, other organization, another', '/orgs', 'join'],
   ['join-other-college', 'faq', 'Why can I not join an organization of another college?',
     'College councils and college clubs are only for students of that college (for example, CCS students cannot join a CTHBM club). The SSC is open to every student. Check that your college and program are correct in Settings.',
     'college, department, cannot, restriction, other college, not allowed, ccs, cthbm, ctde, program', '/settings', 'join'],
   ['join-officer', 'faq', 'Can I ask to be an officer?',
-    'Yes. When you join (or when you register) you may ask for an officer position. The President decides which position you get, if any. Officers are also chosen in the yearly election.',
+    'Officer positions are not asked for; they come by invitation. SASO invites an organization\'s President (or Governor) and officers, and the President can invite a member to an officer position. You accept or decline the invitation in My organizations. Officers are also chosen in the yearly election.',
     'officer, position, president, secretary, treasurer, pro, become officer, run', '/orgs', 'join'],
   ['join-leave', 'faq', 'How do I leave an organization?',
     'Ask your organization\'s President (or Governor). They can remove you from the member list for this school year.',
     'leave, quit, remove, exit, withdraw, unjoin, alis, umalis', '/my-organizations', 'join'],
   ['join-declined', 'faq', 'My membership request was declined. What now?',
-    'Ask the organization\'s officers why, for example through its page or the council\'s concerns form. If your college or program was wrong, fix it in Settings first, then ask to join again.',
+    'Ask the organization\'s officers why, for example through the council\'s concerns form. If your college, program, year or section is wrong, ask the SASO office to correct it. The President (or Governor) can then invite you.',
     'declined, rejected, denied, not accepted, refused', '/my-organizations', 'join'],
   ['join-fee', 'faq', 'Do I have to pay a membership fee?',
     'Some organizations have one; it is shown on the organization\'s page under "At a glance". You pay it to the organization\'s Treasurer, who records it. Your dues for this school year are shown on your Profile.',
@@ -49,7 +49,7 @@ const ENTRIES = [
 
   // ---------- Account ----------
   ['register', 'tutorial', 'Tutorial: creating your account',
-    'Press "Register" at the top of the page (or "Continue with Google").\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nYour request to join your college council is sent for you (you may ask for an officer position), then finish and log in.',
+    'Press "Register" at the top of the page (or "Continue with Google").\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nFinish and log in. You are placed in your college council as "Pending"; its Governor confirms you, and then you are also a member of the SSC.',
     'register, account, create account, new student, how to, tutorial, new account', '/register', null],
   ['register-email', 'faq', 'Can I register with my personal Gmail?',
     'No. Student accounts use your CSPC school e-mail (@my.cspc.edu.ph). "Continue with Google" works with that school account too.',
@@ -237,6 +237,41 @@ const ENTRIES = [
     'forms, form, download, pdf, template, blank form', '/forms', 'saso-office']
 ];
 
+// C124: answers written before C105 (join requests); a list holds older versions too (before C103 / C113). On an
+// existing database refreshOutdated() replaces an answer only while it is still exactly one of these old texts, so
+// an answer SASO edited is never overwritten.
+const OUTDATED = {
+  "join":
+    [
+      "Open Organizations, choose the organization, and press \"Join\". You can also ask for an officer position there. The organization's President (or Governor) approves your request. Councils and college clubs accept only students of their college; the SSC is open to every student.",
+      "Open Organizations, choose the organization, and press \"Join\". You can also ask for an officer position there. The organization's President approves your request. Councils and college clubs accept only students of their college."
+    ],
+  "join-wait":
+    "There is no fixed waiting time: the organization's President (or Governor) decides. You get a notification as soon as they accept or decline. Until then the organization shows \"Pending\" in My organizations.",
+  "join-many":
+    "Yes. You may be a member of the SSC, your college council and any clubs of your college at the same time. Each organization approves its own members.",
+  "join-officer":
+    "Yes. When you join (or when you register) you may ask for an officer position. The President decides which position you get, if any. Officers are also chosen in the yearly election.",
+  "join-declined":
+    "Ask the organization's officers why, for example through its page or the council's concerns form. If your college or program was wrong, fix it in Settings first, then ask to join again.",
+  "register":
+    [
+      "Press \"Register\" at the top of the page (or \"Continue with Google\").\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nYour request to join your college council is sent for you (you may ask for an officer position), then finish and log in.",
+      "Press \"Register\" at the top of the page.\nUse your @my.cspc.edu.ph school e-mail and your student number.\nChoose your college, program, year and section.\nOptionally ask to join an organization, then finish and log in."
+    ]
+};
+
+// Replaces the outdated answers above with the current ones. Returns how many were changed.
+async function refreshOutdated(conn) {
+  let changed = 0;
+  for (const [key, old] of Object.entries(OUTDATED)) {
+    const entry = ENTRIES.find((e) => e[0] === key);
+    const [result] = await conn.query('UPDATE dagi_faqs SET answer = ? WHERE question = ? AND answer IN (?)', [entry[3], entry[2], [].concat(old)]);
+    changed += result.affectedRows;
+  }
+  return changed;
+}
+
 // Inserts every entry whose question is not in dagi_faqs yet, then links follow-ups to their parent.
 // conn: a mysql2 connection or pool. userId: who is recorded as the author (SASO staff). Returns how many were added.
 async function addMissing(conn, userId) {
@@ -262,9 +297,9 @@ async function addMissing(conn, userId) {
   return added;
 }
 
-module.exports = { ENTRIES, addMissing };
+module.exports = { ENTRIES, OUTDATED, addMissing, refreshOutdated };
 
-// node database/dagi-faq.js  -> adds the missing entries to the database in .env
+// node database/dagi-faq.js  -> adds the missing entries to the database in .env and updates outdated answers (C124)
 if (require.main === module) {
   require('dotenv').config({ quiet: true });
   const pool = require('../db');
@@ -272,6 +307,8 @@ if (require.main === module) {
     const [[staff]] = await pool.query("SELECT id FROM users WHERE role IN ('saso_admin', 'saso_moderator') ORDER BY role = 'saso_admin' DESC, id LIMIT 1");
     const added = await addMissing(pool, staff ? staff.id : null);
     console.log(`DAGI FAQ: ${added} new entr${added === 1 ? 'y' : 'ies'} added; follow-ups linked.`);
+    const changed = await refreshOutdated(pool);
+    console.log(`DAGI FAQ: ${changed} outdated answer(s) updated (C124).`);
     await pool.end();
   })().catch((err) => {
     console.error('Could not update the DAGI FAQ:', err.message);

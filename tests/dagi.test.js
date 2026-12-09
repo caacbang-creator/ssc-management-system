@@ -59,7 +59,7 @@ describe('asking DAGI', () => {
     expect(res.headers.location).toBe('/orgs#dagi');
     const page = (await v.get('/orgs')).text;
     expect(page).toContain('<details class="dagi-fab" id="dagi" open>');
-    expect(page).toContain('The organization&#39;s President (or Governor) approves your request');
+    expect(page).toContain('its Governor confirms you');
     // The panel opens only once; the answer stays in the session conversation
     expect((await v.get('/orgs')).text).not.toContain('id="dagi" open');
   });

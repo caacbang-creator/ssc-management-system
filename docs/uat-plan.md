@@ -18,7 +18,7 @@ consent to take notes (no recording without written consent; RA 10173).
 ## Tasks
 | ID | Role | Task (read it to them; do not show them where to click) | Success = |
 |---|---|---|---|
-| U1 | Student | "Create an account and ask to join the College of Computer Studies Student Council." | Request sent |
+| U1 | Student | "Create an account as a College of Computer Studies student." | Placed in CCS-CSC as Pending; the Governor is notified to confirm (C105) |
 | U2 | Student | "Find out when the Leadership Training Seminar is and register for it." | Registered |
 | U3 | Org President | "Approve the student who asked to join, and make another member your Secretary." | Both done |
 | U4 | Org officer | "Write a financial report for a coding bootcamp with two receipts, and send it to your President." | Status "With the President" |

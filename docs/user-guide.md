@@ -16,8 +16,10 @@ For students, organization officers and SASO staff of CSPC. Find your role below
 **Create an account:** *Join now* → fill in your name, student number and your **@my.cspc.edu.ph** e-mail →
 read the privacy notice and tick the box → *Create account*. You can use it right away.
 
-**Join an organization:** open the organization → *Ask to join*. Its President decides; you get an e-mail, and
-*My profile* shows your memberships and their status. You can ask once per organization each school year.
+**Become a member (C105):** when you sign up you are placed in your college council as *Pending*; its Governor
+confirms you, and then you are also a member of the SSC. Clubs and other organizations take members **by invitation**:
+the organization's President invites members, and SASO invites its President and officers. Accept or decline in
+*My organizations → Invitations*. There is no "Ask to join" button.
 
 **Register for an event:** open the event → *Register*. You can register only for published events that have not
 happened yet and still have room.
