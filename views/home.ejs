@@ -29,10 +29,10 @@
     <div class="home-hero-glow" aria-hidden="true"></div>
     <div class="container home-hero-inner">
       <div class="home-hero-text fade-up">
-        <div class="home-hero-logo" aria-hidden="true">
-          <span class="home-logo-orbit"></span>
-          <span class="home-logo-spark"></span>
-          <img src="/img/dagitab-logo.png" alt="" width="96" height="96">
+        <div class="home-hero-logo">
+          <span class="home-logo-orbit" aria-hidden="true"></span>
+          <span class="home-logo-spark" aria-hidden="true"></span>
+          <img src="/img/dagitab-logo.png" alt="DAGITAB logo: a gold lightning bolt and a silver letter D" width="96" height="96">
         </div>
         <p class="eyebrow">Student Affairs and Services Office &middot; School year <%= year %></p>
         <h1 id="hero-title" class="home-hero-title">CSPC Student <span class="home-hero-accent">Organizations</span></h1>
@@ -49,9 +49,9 @@
       </div>
       <% if (showNumbers) { %>
       <ul class="home-stats fade-up fade-up-delay-1" aria-label="DAGITAB in numbers">
-        <li><span class="home-stat-number"><%= numbers.orgs %></span><span class="home-stat-label">recognized organizations</span></li>
-        <li><span class="home-stat-number"><%= numbers.members %></span><span class="home-stat-label">student members</span></li>
-        <li><span class="home-stat-number"><%= numbers.events %></span><span class="home-stat-label">activities shared</span></li>
+        <li><span class="home-stat-number"><%= numbers.orgs %></span> <span class="home-stat-label">recognized organizations</span></li>
+        <li><span class="home-stat-number"><%= numbers.members %></span> <span class="home-stat-label">student members</span></li>
+        <li><span class="home-stat-number"><%= numbers.events %></span> <span class="home-stat-label">activities shared</span></li>
       </ul>
       <% } %>
     </div>

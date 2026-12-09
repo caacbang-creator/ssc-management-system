@@ -16,19 +16,20 @@
     <div class="open-aurora" aria-hidden="true"></div>
     <div class="open-stars" aria-hidden="true"></div>
     <div class="scene-inner open-inner">
-      <div class="open-logo-wrap" aria-hidden="true">
-        <span class="open-ring"></span>
-        <img class="open-logo" src="/img/dagitab-logo.png" alt="" width="140" height="140">
+      <div class="open-logo-wrap">
+        <span class="open-ring" aria-hidden="true"></span>
+        <%# C125: the main logo is described; the smaller repeats elsewhere stay alt="" (their name is printed beside them) %>
+        <img class="open-logo" src="/img/dagitab-logo.png" alt="DAGITAB logo: a gold lightning bolt and a silver letter D" width="140" height="140">
       </div>
       <p class="scene-kicker open-kicker">Welcome<% if (locals.currentUser) { %>, <%= currentUser.first_name %><% } %> · This is</p>
-      <h1 id="story-title" class="open-title">
-        <span class="visually-hidden">DAGITAB</span>
-        <span class="open-letters" aria-hidden="true"><span>D</span><span>A</span><span>G</span><span>I</span><span>T</span><span>A</span><span>B</span></span>
+      <%# C125: the word is written once (the letters animate one by one); no hidden second copy %>
+      <h1 id="story-title" class="open-title" aria-label="DAGITAB">
+        <span class="open-letters"><span>D</span><span>A</span><span>G</span><span>I</span><span>T</span><span>A</span><span>B</span></span>
       </h1>
       <p class="open-lead">One place for every student organization in CSPC.</p>
       <div class="open-actions">
         <a class="open-scroll" href="#scene-what"><span class="open-mouse" aria-hidden="true"></span> Scroll to begin</a>
-        <a class="story-skip" href="<%= locals.currentUser ? '/dashboard' : '/' %>">Skip to Home</a>
+        <a class="story-skip" href="<%= locals.currentUser ? '/dashboard' : '/' %>"><%= locals.currentUser ? 'Skip the story: go to my dashboard' : 'Skip the story: go to the home page' %></a>
       </div>
     </div>
   </section>
@@ -88,10 +89,10 @@
       </div>
       <div class="scene-visual" aria-hidden="true">
         <ol class="path">
-          <li><span class="path-dot"></span><span class="path-label">Draft</span><span class="path-note">Your plan and documents</span></li>
-          <li><span class="path-dot"></span><span class="path-label">Submitted</span><span class="path-note">Sent to SASO</span></li>
-          <li><span class="path-dot"></span><span class="path-label">SASO review</span><span class="path-note">Checked, with remarks</span></li>
-          <li class="path-done"><span class="path-dot"></span><span class="path-label">Approved</span><span class="path-note">Published for everyone</span></li>
+          <li><span class="path-dot"></span><span class="path-label">Draft</span> <span class="path-note">Your plan and documents</span></li>
+          <li><span class="path-dot"></span><span class="path-label">Submitted</span> <span class="path-note">Sent to SASO</span></li>
+          <li><span class="path-dot"></span><span class="path-label">SASO review</span> <span class="path-note">Checked, with remarks</span></li>
+          <li class="path-done"><span class="path-dot"></span><span class="path-label">Approved</span> <span class="path-note">Published for everyone</span></li>
         </ol>
       </div>
     </div>
@@ -149,9 +150,9 @@
       <p class="scene-kicker">Right now on DAGITAB</p>
       <h2 id="scene-numbers-title" class="scene-title">Already working together</h2>
       <ul class="numbers">
-        <li><span class="number" data-count-to="<%= numbers.orgs %>"><%= numbers.orgs %></span><span class="number-label">organizations</span></li>
-        <li><span class="number" data-count-to="<%= numbers.members %>"><%= numbers.members %></span><span class="number-label">student members</span></li>
-        <li><span class="number" data-count-to="<%= numbers.events %>"><%= numbers.events %></span><span class="number-label">activities shared</span></li>
+        <li><span class="number" data-count-to="<%= numbers.orgs %>"><%= numbers.orgs %></span> <span class="number-label">organizations</span></li>
+        <li><span class="number" data-count-to="<%= numbers.members %>"><%= numbers.members %></span> <span class="number-label">student members</span></li>
+        <li><span class="number" data-count-to="<%= numbers.events %>"><%= numbers.events %></span> <span class="number-label">activities shared</span></li>
       </ul>
       <p class="scene-small">Your data is handled under the Data Privacy Act (RA 10173). <a href="/privacy">Read the privacy notice</a>.</p>
     </div>
@@ -168,10 +169,13 @@
         <video controls preload="none" playsinline poster="/video/dagitab-promo-poster.jpg" width="1280" height="720"
                aria-describedby="promo-video-note">
           <source src="/video/dagitab-promo.mp4" type="video/mp4">
-          Your browser cannot play this video. <a href="/video/dagitab-promo.mp4">Download it (MP4, 12 MB)</a>.
+          <%# C125: a real caption track (same words and times as the burned-in subtitles); turn it on with CC %>
+          <track kind="captions" src="/video/dagitab-promo.en.vtt" srclang="en" label="English">
+          Your browser cannot play this video; use the download link below.
         </video>
       </div>
-      <p class="scene-small" id="promo-video-note">The video has subtitles on screen. It has music and sound effects; check your volume first.</p>
+      <p class="scene-small" id="promo-video-note">The video has subtitles on screen and English captions you can turn on (CC). It has music and sound effects; check your volume first.
+        <a href="/video/dagitab-promo.mp4" download>Download the promo video (MP4, 12 MB)</a></p>
       <details class="promo-transcript">
         <summary>Read the transcript</summary>
         <p>Paper forms. Lost approvals. Endless group chats. Sound familiar? What if every student organization in
