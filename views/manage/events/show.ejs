@@ -8,7 +8,7 @@
   const canReview = ['vp_internal', 'president'].includes(orgPosition);
   const flow = ['draft', 'pending', 'saso_review', 'published', 'completed'];
   const stopped = e.status === 'cancelled';
-  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'Waiting for approval', 'With SASO', 'Published', 'Completed'];
+  const steps = stopped ? ['Draft', 'Approved', 'Cancelled'] : ['Draft', 'VP or President approves', 'SASO review (staff check, SASO head approves)', 'Published', 'Completed'];
   const current = stopped ? 2 : flow.indexOf(e.status);
 %>
 

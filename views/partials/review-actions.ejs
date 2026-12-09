@@ -10,7 +10,7 @@
 <div class="card">
   <h2>Next step</h2>
   <%- include('steps', {
-    steps: withSaso ? ['Draft', 'With the President', 'With SASO', 'Published'] : ['Draft', 'With the President', 'Published'],
+    steps: withSaso ? ['Draft', 'With the President', 'SASO review (staff check, SASO head approves)', 'Published'] : ['Draft', 'With the President', 'Published'],
     current: flow.indexOf(status),
     stopped: false
   }) %>

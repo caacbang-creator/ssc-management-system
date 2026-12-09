@@ -2853,3 +2853,16 @@ engine meets it).
 - **Tests:** `tests/welcome.test.js` (+1, 2 updated).
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C127 — The officers' "Next step" trackers name who approves
+
+**Date:** 2026-12-09. The team saw an approval timeline that seemed to skip the President.
+
+- `/welcome` already showed Draft → President approves → SASO review → SASO head approves (C126, live).
+- The officers' trackers did not name anyone: events showed "Draft → Waiting for approval → With SASO → Published".
+  Now: **events** Draft → *VP or President approves* → *SASO review (staff check, SASO head approves)* → Published →
+  Completed; **announcements** Draft → *VP or President approves* → Published; **financial reports, resolutions and
+  documents** (shared `review-actions` partial) Draft → With the President → *SASO review (staff check, SASO head
+  approves)* → Published. The statuses and the server checks are unchanged (labels only).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
