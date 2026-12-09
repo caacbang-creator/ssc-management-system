@@ -1,6 +1,13 @@
 <%#
   C112: a person's profile picture, or their initials when they have none. The name is always written next to
-  it, so the picture is decorative (alt=""). Usage: include('avatar', { person, cls: 'account-initials' })
-  person needs first_name, last_name and photo_path. A held picture is replaced by the server ("Under review").
+  it, so the picture is decorative (alt=""). person needs first_name, last_name and photo_path. A held picture is
+  replaced by the server ("Under review").
+  Two ways to call it (C128: both must work; the office-duty pages use the second one):
+    include('avatar', { person, cls: 'account-initials' })          a class chosen by the page
+    include('avatar', { person, size: 'sm' | 'lg' | '', duty })      the round .avatar; duty adds the gold ring
 %>
-<% if (person.photo_path) { %><img class="<%= cls %> avatar-photo" src="<%= person.photo_path %>" alt="" width="40" height="40" aria-hidden="true"><% } else { %><span class="<%= cls %>" aria-hidden="true"><%= ((person.first_name || '?')[0] + (person.last_name || '')[0] || '').toUpperCase() %></span><% } %>
+<%
+  const avatarClass = locals.cls
+    || ['avatar', locals.size ? 'avatar-' + locals.size : '', locals.duty ? 'avatar-duty' : ''].filter(Boolean).join(' ');
+%>
+<% if (person.photo_path) { %><img class="<%= avatarClass %> avatar-photo" src="<%= person.photo_path %>" alt="" width="40" height="40" aria-hidden="true"><% } else { %><span class="<%= avatarClass %>" aria-hidden="true"><%= ((person.first_name || '?')[0] + (person.last_name || '')[0] || '').toUpperCase() %></span><% } %>
