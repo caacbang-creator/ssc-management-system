@@ -2741,3 +2741,34 @@ so the C113 promise stays true). Google Cloud Vision was considered and dropped.
 - **`npm audit --omit=dev`:** 0 vulnerabilities.
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C121 — The home banner numbers count only what the public sees
+
+**Date:** 2026-12-09. Reported by the team: the banner's totals did not match the database as the site shows it.
+
+- **Cause:** `storyNumbers()` counted every active organization (also those not accredited this school year, hidden
+  since C119), members of **every** school year, and activities of hidden organizations.
+- **Now:** organizations = the same list as the Organizations page (`accreditedNow()`, C119); members = students
+  who are active members of one of those organizations **this school year** (each counted once); activities =
+  published or completed activities of those organizations. Same numbers on the home page and `/welcome`.
+- **Tests:** `tests/accredited-public.test.js` (+1): the count equals the public list; an old-year membership and a
+  hidden organization's member are not counted; once that organization is accredited it is.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C122 — Front-page polish after a design review
+
+**Date:** 2026-12-09. Asked for by the team (five points from a review of the home page).
+
+- **Main button:** "Browse organizations" is a **solid white** button with navy text (it looked disabled). The
+  review offered gold or white; white was chosen because gold is never a background behind text (CLAUDE.md 8a).
+- **Fewer sign-in links:** the hero's "Already registered? Log in" line is gone; the header has Log in and Join now.
+- **Heading underline:** the gold line under "Organizations" has more room above the paragraph.
+- **Totals strip:** shown only from **100 student members** up; with the small demo data it is hidden, so the site
+  does not look empty to a panel. The numbers themselves are C121. The `/welcome` story page is unchanged.
+- **Banner edge:** a short fade from the dark banner into the page background (`var(--page)`, so it also works in
+  dark mode) instead of a hard edge.
+- CSS only in `public/css/style.css` (C122 block, home banner only); no JavaScript.
+- **Tests:** `tests/welcome.test.js`: strip hidden below 100 members, shown with 1,450; no "Already registered?".
+
+**Assisted-by:** Claude Code (to be reviewed by the team).

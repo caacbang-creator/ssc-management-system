@@ -65,9 +65,9 @@ describe('C98: the DAGITAB story page', () => {
   });
 
   it('C98c: the numbers scene shows the real totals (they count up with app.js); the pictures are hidden from screen readers', async () => {
-    const [[n]] = await pool.query(
-      "SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs, (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members"
-    );
+    // C121: the same totals as the public sees (accredited organizations, this school year's members)
+    const n = await require('../models/organizationModel').storyNumbers();
+    expect(Number(n.orgs)).toBe((await require('../models/organizationModel').listPublic()).length);
     const text = (await (await visitor()).get('/welcome')).text;
     expect(text).toContain(`data-count-to="${n.orgs}">${n.orgs}</span>`);
     expect(text).toContain(`data-count-to="${n.members}">${n.members}</span>`);
@@ -82,19 +82,31 @@ describe('C98: the DAGITAB story page', () => {
 });
 
 describe('C99: the public front page', () => {
-  it('shows the real totals, the six services, the three steps, the organizations by kind and help', async () => {
-    const [[n]] = await pool.query(
-      "SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs, (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members"
-    );
+  it('shows the six services, the three steps, the organizations by kind and help', async () => {
     const res = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');
     expect(res.status).toBe(200);
-    expect(res.text).toContain(`<span class="home-stat-number">${n.orgs}</span>`);
-    expect(res.text).toContain(`<span class="home-stat-number">${n.members}</span>`);
+    // C122: the demo data has fewer than 100 members, so the totals strip stays hidden;
+    // the hero has no second "Log in" link (the header already has one)
+    expect(res.text).not.toContain('class="home-stats');
+    expect(res.text).not.toContain('Already registered?');
     for (const href of ['/orgs', '/calendar', '/forms', '/venues', '/concerns', '/dagi', '/privacy']) {
       expect(res.text).toContain(`href="${href}"`);
     }
     expect(res.text).toContain('Get started in three steps');
     expect(res.text).toContain('Student government <span class="home-group-count">');
     expect(res.text.match(/class="btn btn-primary"/g)).toHaveLength(1);   // one main action per page
+  });
+
+  it('C122: shows the totals strip once there are at least 100 members', async () => {
+    const organizationModel = require('../models/organizationModel');
+    const real = organizationModel.storyNumbers;
+    organizationModel.storyNumbers = async () => ({ orgs: 12, members: 1450, events: 37 });
+    try {
+      const res = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');
+      expect(res.text).toContain('<span class="home-stat-number">1450</span>');
+      expect(res.text).toContain('<span class="home-stat-number">37</span>');
+    } finally {
+      organizationModel.storyNumbers = real;
+    }
   });
 });

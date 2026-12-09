@@ -184,13 +184,21 @@ async function setCover(id, coverPath) {
   return rows[0] ? rows[0].cover_path : null;
 }
 
-// C98c: three numbers for the DAGITAB story page: recognized organizations, students who are active members of
-// at least one, and activities that went public (published or done). Totals only, no names.
+// C98c: three numbers for the home banner and the DAGITAB story page. Totals only, no names.
+// C121: they follow the same rule as the Organizations page (C119), so the numbers match what a visitor can see:
+// organizations shown publicly (active and accredited this school year, or the SSC), students who are active
+// members of one of them THIS school year, and those organizations' activities that went public.
 async function storyNumbers() {
+  const accredited = accreditedNow();
+  const shown = `SELECT o.id FROM organizations o WHERE o.status IN (?) AND ${accredited.sql}`;
+  const shownParams = [PUBLIC_STATUSES, ...accredited.params];
   const [[row]] = await pool.query(
-    `SELECT (SELECT COUNT(*) FROM organizations WHERE status IN ('active', 'probation')) AS orgs,
-            (SELECT COUNT(DISTINCT user_id) FROM org_members WHERE status = 'active') AS members,
-            (SELECT COUNT(*) FROM events WHERE status IN ('published', 'completed')) AS events`
+    `SELECT (SELECT COUNT(*) FROM (${shown}) s) AS orgs,
+            (SELECT COUNT(DISTINCT m.user_id) FROM org_members m
+              WHERE m.status = 'active' AND m.school_year = ? AND m.org_id IN (${shown})) AS members,
+            (SELECT COUNT(*) FROM events e
+              WHERE e.status IN ('published', 'completed') AND e.org_id IN (${shown})) AS events`,
+    [...shownParams, require('./orgMemberModel').schoolYearOf(), ...shownParams, ...shownParams]
   );
   return row;
 }
