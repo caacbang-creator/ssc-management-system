@@ -68,10 +68,22 @@ describe('C98: the DAGITAB story page', () => {
     // C121: the same totals as the public sees (accredited organizations, this school year's members)
     const n = await require('../models/organizationModel').storyNumbers();
     expect(Number(n.orgs)).toBe((await require('../models/organizationModel').listPublic()).length);
+    expect(n.show).toBe(Number(n.members) >= 100);
     const text = (await (await visitor()).get('/welcome')).text;
-    expect(text).toContain(`data-count-to="${n.orgs}">${n.orgs}</span>`);
-    expect(text).toContain(`data-count-to="${n.members}">${n.members}</span>`);
     expect(text).toContain('class="scene-visual chaos" aria-hidden="true"');
+    // C126: the demo data has fewer than 100 members, so a sentence takes the place of the totals
+    expect(text).not.toContain('data-count-to=');
+    expect(text).toContain('every accredited organization of CSPC');
+    // ... and with a college-sized count the real totals appear
+    const organizationModel = require('../models/organizationModel');
+    const real = organizationModel.storyNumbers;
+    organizationModel.storyNumbers = async () => ({ orgs: 12, members: 1450, events: 37, show: true });
+    try {
+      const big = (await (await visitor()).get('/welcome')).text;
+      expect(big).toContain('data-count-to="1450">1450</span>');
+    } finally {
+      organizationModel.storyNumbers = real;
+    }
   });
 
   it('the thunder intro plays for visitors, never for someone logged in', async () => {
@@ -100,7 +112,7 @@ describe('C99: the public front page', () => {
   it('C122: shows the totals strip once there are at least 100 members', async () => {
     const organizationModel = require('../models/organizationModel');
     const real = organizationModel.storyNumbers;
-    organizationModel.storyNumbers = async () => ({ orgs: 12, members: 1450, events: 37 });
+    organizationModel.storyNumbers = async () => ({ orgs: 12, members: 1450, events: 37, show: true });
     try {
       const res = await request(app).get('/').set('Cookie', 'dagitab.welcomed=1');
       expect(res.text).toContain('<span class="home-stat-number">1450</span>');
@@ -135,5 +147,14 @@ describe('C125: accessibility fixes on the story page', () => {
     const after = (await v.get('/orgs')).text;
     expect(after).toContain('Switch to dark mode');
     expect(after).not.toContain('Switch to light mode');
+  });
+});
+
+describe('C126: story page wording', () => {
+  it('the eyebrow is just "Welcome" and the officer path names both approvals', async () => {
+    const text = (await (await visitor()).get('/welcome')).text;
+    expect(text).not.toContain('This is</p>');
+    expect(text).toContain('<span class="path-label">President approves</span>');
+    expect(text).toContain('<span class="path-label">SASO head approves</span>');
   });
 });

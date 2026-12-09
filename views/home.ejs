@@ -17,9 +17,9 @@
     .map((key) => ({ key, label: orgCategoryLabels[key], orgs: organizations.filter((o) => o.category === key) }))
     .filter((g) => g.orgs.length > 0);
   const year = schoolYearOf().replace('-', '–');
-  // C122: the totals strip appears only once the numbers look like a whole college (a near-empty count
-  // makes the site look unused); until then the banner ends with its buttons.
-  const showNumbers = Number(numbers.members) >= 100;
+  // C122: the totals strip appears only once the numbers look like a whole college (numbers.show, set by
+  // organizationModel.storyNumbers); until then the banner ends with its buttons.
+  const showNumbers = Boolean(numbers.show);
 %>
 
 <main id="main" class="home">

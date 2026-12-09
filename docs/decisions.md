@@ -2834,3 +2834,22 @@ engine meets it).
 **Tests:** `tests/welcome.test.js` (+2, 1 updated).
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C126 — Story page: "Welcome", both approvals on the officer path, totals from 100 members
+
+**Date:** 2026-12-09. Second review of the live `/welcome` page.
+
+- **Eyebrow:** "Welcome · This is" read like an unfinished sentence; now just "Welcome" ("Welcome, <first name>"
+  when logged in).
+- **Officer path:** matches the narration and C35/C74: Draft → **President approves** (then it goes to SASO) →
+  SASO review → **SASO head approves** (published). Still four steps, so the scroll animation is unchanged.
+- **Totals:** the story page follows the home banner rule (C122): the numbers show only from **100 student members**
+  (`organizationModel.SHOW_NUMBERS_FROM`; `storyNumbers()` returns `show`). Below that the scene says that every
+  accredited organization joins as its accreditation is approved. One rule, one place, for both pages.
+- **Not changed (checked on the live page):** the video path appears only in `src`/`href`, never as text (the link
+  reads "Download the promo video (MP4, 12 MB)"); the `<track>` caption element is there (C125); both theme
+  labels are in the HTML only before a visitor chooses a theme, and CSS `display: none` keeps the other one from
+  screen readers (C125).
+- **Tests:** `tests/welcome.test.js` (+1, 2 updated).
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
