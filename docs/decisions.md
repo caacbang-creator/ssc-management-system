@@ -2772,3 +2772,20 @@ so the C113 promise stays true). Google Cloud Vision was considered and dropped.
 - **Tests:** `tests/welcome.test.js`: strip hidden below 100 members, shown with 1,450; no "Already registered?".
 
 **Assisted-by:** Claude Code (to be reviewed by the team).
+
+## C123 — Gold main button, DAGITAB tab title, clearer home-page cards
+
+**Date:** 2026-12-09. Asked for by the team after a second design review of the front page.
+
+- **Main button:** "Browse organizations" is **solid gold with dark navy text** (#050A2E on #F2B705, about 10:1).
+  The white button of C122 still read as washed out. **This is the one exception** to "gold is an accent only,
+  never a background behind text" (CLAUDE.md 8a): only this hero button, and the text is navy, not white.
+- **Tab title:** every page is now "<page> | DAGITAB" (was "| SSC Student Organization Management System"); the
+  meta description names DAGITAB instead of the Supreme Student Council.
+- **Cards:** on the home page, the service and step cards are see-through navy with a thin gold border and a soft
+  shadow in dark mode, so they stand apart from the blue page; white in light mode (`--home-card` variables).
+- **Texture:** the banner's dot pattern is covered by a dark oval in the middle, so it shows only near the edges
+  and not behind the heading and text.
+- CSS only (C123 lines in `public/css/style.css`) and `views/partials/head.ejs`; no JavaScript.
+
+**Assisted-by:** Claude Code (to be reviewed by the team).
