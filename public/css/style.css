@@ -89,6 +89,9 @@
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
   --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.40);
   --shadow-lg: 0 16px 36px rgba(0, 0, 0, 0.50);
+  /* C123: home-page cards: see-through navy with a thin gold edge, so they stand apart from the blue page */
+  --home-card: rgba(3, 8, 36, 0.62);
+  --home-card-line: rgba(242, 193, 78, 0.38);
 }
 
 /* Things of the whole page (not repeated inside the navy areas) */
@@ -117,6 +120,8 @@
   --hero-bg: var(--night-deep);
   --panel: #FFFFFF;
   --panel-top: #FFFFFF;
+  --home-card: #FFFFFF;
+  --home-card-line: var(--line);
   --field: #FFFFFF;
   --line: #D5DCEB;
   --field-line: #5A6690;  /* input borders: 5.6:1 on white */
@@ -159,6 +164,8 @@
     --hero-bg: var(--night-deep);
     --panel: #FFFFFF;
     --panel-top: #FFFFFF;
+    --home-card: #FFFFFF;
+    --home-card-line: var(--line);
     --field: #FFFFFF;
     --line: #D5DCEB;
     --field-line: #5A6690;
@@ -8494,18 +8501,19 @@ main#main > .home-hero {
 }
 
 /* C122: front-page polish after a design review */
-/* 1. The main action is a solid white button with navy text (gold stays an accent, never behind text) */
+/* 1. C123: the main action is a solid gold button with dark navy text (about 10:1), the one exception to
+   "gold is an accent only" (team decision C123). The focus ring keeps its navy part, so it still shows. */
 .home-hero .btn-light {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-  color: var(--night-deep, #050A2E);
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #050A2E;
   font-weight: 700;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 .home-hero .btn-light:hover {
-  background: #FFFFFF;
-  border-color: var(--gold);
-  color: var(--night-deep, #050A2E);
+  background: #FFC93C;
+  border-color: #FFC93C;
+  color: #050A2E;
 }
 
 /* 2. More room between the gold underline and the paragraph below it */
@@ -8524,6 +8532,26 @@ main#main > .home-hero::after {
   z-index: 0;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--page));
+}
+
+/* C123: the banner's dot texture stays near the edges: a dark oval in the middle covers it behind the text
+   (the blue glow is the top layer, so it still shows) */
+main#main > .home-hero {
+  background-image:
+    radial-gradient(ellipse 60% 70% at 50% 0%, rgba(30, 90, 255, 0.55) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 50% 100%, rgba(242, 193, 78, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 60% at 50% 48%, var(--night-deep, #050A2E) 55%, transparent 100%),
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.5px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* C123: the home-page cards stand apart from the page: see-through navy with a thin gold edge in dark mode
+   (white in light mode, the --home-card variables), and a soft shadow */
+.home .home-service,
+.home .home-steps .card {
+  background: var(--home-card);
+  border-color: var(--home-card-line);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
 }
 
 
